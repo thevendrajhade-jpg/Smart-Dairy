@@ -923,6 +923,60 @@
       font-size: 0.92rem;
     }
 
+    /* Welcome Passcode Lock Overlay */
+    .passcode-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+    .passcode-overlay.open {
+      display: flex;
+    }
+    .passcode-card {
+      background: #ffffff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+      padding: 28px 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .passcode-logo {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 14px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+    }
+    .passcode-input {
+      text-align: center;
+      font-size: 1.5rem;
+      letter-spacing: 8px;
+      font-weight: 800;
+      padding: 12px 16px;
+      margin: 14px 0 10px;
+      width: 100%;
+    }
+    .passcode-err {
+      color: var(--danger);
+      font-size: 0.85rem;
+      font-weight: 600;
+      min-height: 20px;
+      margin-bottom: 10px;
+    }
+
     /* Print View for Statements */
     @media print {
       body {
@@ -948,6 +1002,20 @@
   </style>
 </head>
 <body>
+
+  <!-- Welcome Passcode Lock Popup -->
+  <div id="passcodeOverlay" class="passcode-overlay no-print">
+    <div class="passcode-card">
+      <div class="passcode-logo">🥛</div>
+      <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text);" data-i18n="welcomeTitle">Welcome to Dairy Mitra ERP</h2>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;" data-i18n="welcomeSub">Enter 4 to 6 digit passcode to continue</p>
+      <form id="passcodeUnlockForm" onsubmit="handlePasscodeUnlock(event)">
+        <input type="password" id="unlockPasscodeInput" class="form-control passcode-input" inputmode="numeric" minlength="4" maxlength="6" placeholder="••••" autocomplete="off" required>
+        <div id="passcodeErrorMsg" class="passcode-err"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;" data-i18n="btnUnlock">🔓 Unlock &amp; Enter</button>
+      </form>
+    </div>
+  </div>
 
   <!-- Sidebar -->
   <aside class="sidebar no-print">
@@ -1010,6 +1078,7 @@
         <button class="btn btn-outline btn-sm" onclick="openSyncModal()">⚙️ <span data-i18n="btnSheetSync">Google Sheet</span></button>
         <button class="btn btn-outline btn-sm" onclick="exportDataToJSON()">💾 <span data-i18n="btnBackup">बैकअप डेटा</span></button>
         <button class="btn btn-outline btn-sm" onclick="resetToDemoData()">🔄 <span data-i18n="btnReset">रीसेट डेटा</span></button>
+        <button class="btn btn-outline btn-sm" onclick="switchTab('settings')">⚙️ <span data-i18n="btnSettings">Settings</span></button>
         <div class="lang-switch" role="group" aria-label="Language Switcher">
           <button type="button" id="langBtnHi" class="lang-btn" onclick="setLanguage('hi')">हिंदी</button>
           <button type="button" id="langBtnEn" class="lang-btn active" onclick="setLanguage('en')">EN</button>
@@ -1724,6 +1793,65 @@
         </div>
       </section>
 
+      <!-- ================= TAB 9: SETTINGS (ADMIN PASSCODE MANAGEMENT) ================= -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🔐</span> <span id="adminFormTitle" data-i18n="adminMgrTitle">Admin Passcode Management (Add / Edit)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="lockAppNow()">🔒 <span data-i18n="btnLockNow">Lock App Now</span></button>
+          </div>
+          <div class="card-body">
+            <form id="adminPasscodeForm" onsubmit="handleSaveAdminPasscode(event)">
+              <input type="hidden" id="editAdminId" value="">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="adminNameInput" data-i18n="lblAdminName">Admin Name</label>
+                  <input type="text" id="adminNameInput" class="form-control" data-i18n-placeholder="phAdminName" placeholder="e.g. Rajesh Kumar" required>
+                </div>
+                <div class="form-group">
+                  <label for="adminRoleInput" data-i18n="lblAdminRole">Role</label>
+                  <select id="adminRoleInput" class="form-control" required>
+                    <option value="Owner / Admin">Owner / Admin</option>
+                    <option value="Manager">Manager</option>
+                    <option value="Operator">Operator</option>
+                    <option value="Accountant">Accountant</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Passcode (4 to 6 Digits)</label>
+                  <input type="text" id="adminPasscodeInput" class="form-control" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" placeholder="e.g. 2026" required>
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveAdminBtn" class="btn btn-primary" data-i18n="btnSaveAdmin">💾 Save Passcode</button>
+                <button type="button" id="cancelAdminEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAdminEdit()" data-i18n="btnCancel">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🛡️</span> <span data-i18n="adminListTitle">Registered Admin Passcodes</span></h3>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thAdminName">Admin Name</th>
+                    <th data-i18n="thRole">Role</th>
+                    <th data-i18n="thPasscode">Passcode</th>
+                    <th data-i18n="thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="adminPasscodesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -2071,6 +2199,23 @@
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
         btnReset: "रीसेट डेटा",
+        btnSettings: "सेटिंग्स",
+        welcomeTitle: "डेयरी मित्र ERP में स्वागत है",
+        welcomeSub: "आगे बढ़ने के लिए 4 से 6 अंकों का पासकोड दर्ज करें",
+        btnUnlock: "🔓 अनलॉक करें (Unlock)",
+        adminMgrTitle: "एडमिन पासकोड प्रबंधन (Add / Edit)",
+        adminMgrEditTitle: "एडमिन पासकोड संपादित करें (Edit)",
+        btnLockNow: "अभी लॉक करें",
+        lblAdminName: "एडमिन का नाम (Admin Name)",
+        phAdminName: "उदा. राजेश कुमार",
+        lblAdminRole: "भूमिका (Role)",
+        lblAdminPasscode: "पासकोड (4 से 6 अंक)",
+        btnSaveAdmin: "💾 पासकोड सेव करें",
+        btnUpdateAdmin: "💾 पासकोड अपडेट करें",
+        adminListTitle: "पंजीकृत एडमिन पासकोड सूची",
+        thAdminName: "एडमिन नाम",
+        thRole: "भूमिका (Role)",
+        thPasscode: "पासकोड",
         syncLocal: "Sheet: Local",
         syncSyncing: "सिंक हो रहा है...",
         syncSynced: "Sheet Synced",
@@ -2154,7 +2299,8 @@
           statement: "सदस्य भुगतान विवरण व पर्ची (Member Statement & Passbook)",
           reports: "आँकड़े एवं आवधिक रिपोर्ट्स (Periodic Reports & Analytics)",
           calculator: "दूध दर कैलकुलेटर (Milk Rate Calculator)",
-          "sales-items": "बिक्री आइटम व श्रेणी प्रबंधन (Sales Items)"
+          "sales-items": "बिक्री आइटम व श्रेणी प्रबंधन (Sales Items)",
+          settings: "सेटिंग्स व एडमिन पासकोड (Settings)"
         }
       },
       en: {
@@ -2309,6 +2455,23 @@
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
         btnReset: "Reset Demo",
+        btnSettings: "Settings",
+        welcomeTitle: "Welcome to Dairy Mitra ERP",
+        welcomeSub: "Enter 4 to 6 digit passcode to continue",
+        btnUnlock: "🔓 Unlock & Enter",
+        adminMgrTitle: "Admin Passcode Management (Add / Edit)",
+        adminMgrEditTitle: "Edit Admin Passcode",
+        btnLockNow: "Lock App Now",
+        lblAdminName: "Admin Name",
+        phAdminName: "e.g. Rajesh Kumar",
+        lblAdminRole: "Role",
+        lblAdminPasscode: "Passcode (4 to 6 Digits)",
+        btnSaveAdmin: "💾 Save Passcode",
+        btnUpdateAdmin: "💾 Update Passcode",
+        adminListTitle: "Registered Admin Passcodes",
+        thAdminName: "Admin Name",
+        thRole: "Role",
+        thPasscode: "Passcode",
         syncLocal: "Sheet: Local",
         syncSyncing: "Syncing...",
         syncSynced: "Sheet Synced",
@@ -2392,7 +2555,8 @@
           statement: "Member Statement & Passbook",
           reports: "Periodic Reports & Analytics",
           calculator: "Milk Rate Calculator",
-          "sales-items": "Sales Items & Category Management"
+          "sales-items": "Sales Items & Category Management",
+          settings: "Settings & Admin Passcode Management"
         }
       }
     };
@@ -2811,6 +2975,7 @@ function writeObjects(ss, sheetName, headers, list) {
       if (tabId === 'reports') generatePeriodicReports();
       if (tabId === 'calculator') renderCalculatorTab();
       if (tabId === 'sales-items') renderSalesItemsTab();
+      if (tabId === 'settings') renderSettingsTab();
     }
 
     // --- UNIFIED MILK RATE CALCULATOR & PURCHASE FORMULA ---
@@ -4439,11 +4604,189 @@ function writeObjects(ss, sheetName, headers, list) {
       showToast(getCurrentLang()==="en"?"CSV report downloaded!":"CSV रिपोर्ट डाउनलोड हो गई!", "📥");
     }
 
+    // --- PASSCODE LOCK & ADMIN MANAGEMENT ---
+    const DEFAULT_ADMINS = [
+      { id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcode: "2026" }
+    ];
+
+    function getAdminUsers() {
+      const stored = safeGetStorage("dairy_erp_admins");
+      if (!stored) {
+        safeSetStorage("dairy_erp_admins", JSON.stringify(DEFAULT_ADMINS));
+        return JSON.parse(JSON.stringify(DEFAULT_ADMINS));
+      }
+      try {
+        const list = JSON.parse(stored);
+        return Array.isArray(list) && list.length > 0 ? list : JSON.parse(JSON.stringify(DEFAULT_ADMINS));
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_ADMINS));
+      }
+    }
+
+    function saveAdminUsers(list) {
+      safeSetStorage("dairy_erp_admins", JSON.stringify(list));
+    }
+
+    function checkPasscodeLock() {
+      let unlocked = false;
+      try {
+        unlocked = sessionStorage.getItem("dairy_erp_unlocked") === "true";
+      } catch (e) {}
+      const overlay = document.getElementById("passcodeOverlay");
+      if (overlay) {
+        if (!unlocked) {
+          overlay.classList.add("open");
+          setTimeout(() => {
+            const inp = document.getElementById("unlockPasscodeInput");
+            if (inp) inp.focus();
+          }, 100);
+        } else {
+          overlay.classList.remove("open");
+        }
+      }
+    }
+
+    function handlePasscodeUnlock(e) {
+      e.preventDefault();
+      const inp = document.getElementById("unlockPasscodeInput");
+      const errEl = document.getElementById("passcodeErrorMsg");
+      const code = (inp.value || "").trim();
+      const isEn = getCurrentLang() === "en";
+
+      if (!/^[0-9]{4,6}$/.test(code)) {
+        errEl.innerText = isEn ? "Passcode must be 4 to 6 digits." : "पासकोड 4 से 6 अंकों का होना चाहिए।";
+        return;
+      }
+
+      const admins = getAdminUsers();
+      const matched = admins.find(a => String(a.passcode) === code);
+      if (!matched) {
+        errEl.innerText = isEn ? "Incorrect passcode! Try again." : "गलत पासकोड! कृपया पुनः प्रयास करें।";
+        inp.value = "";
+        inp.focus();
+        return;
+      }
+
+      errEl.innerText = "";
+      inp.value = "";
+      try {
+        sessionStorage.setItem("dairy_erp_unlocked", "true");
+        sessionStorage.setItem("dairy_erp_active_admin", matched.name);
+      } catch (err) {}
+      document.getElementById("passcodeOverlay").classList.remove("open");
+      showToast(isEn ? `Welcome, ${matched.name} (${matched.role})!` : `स्वागत है, ${matched.name} (${matched.role})!`, "👋");
+    }
+
+    function lockAppNow() {
+      try { sessionStorage.removeItem("dairy_erp_unlocked"); } catch (e) {}
+      document.getElementById("passcodeErrorMsg").innerText = "";
+      document.getElementById("unlockPasscodeInput").value = "";
+      document.getElementById("passcodeOverlay").classList.add("open");
+    }
+
+    function renderSettingsTab() {
+      const admins = getAdminUsers();
+      const tbody = document.getElementById("adminPasscodesTbody");
+      if (!tbody) return;
+      const isEn = getCurrentLang() === "en";
+      tbody.innerHTML = "";
+      admins.forEach(a => {
+        const masked = "•".repeat(String(a.passcode || "").length);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${a.name}</strong></td>
+          <td><span class="badge badge-blue">${a.role}</span></td>
+          <td><code>${masked}</code> <small style="color:var(--text-muted);">(${a.passcode})</small></td>
+          <td style="white-space: nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 8px;" onclick="editAdminPasscode('${a.id}')">✏️ ${isEn ? "Edit" : "बदलें"}</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="deleteAdminPasscode('${a.id}')">🗑️</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function handleSaveAdminPasscode(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editAdminId").value.trim();
+      const name = document.getElementById("adminNameInput").value.trim();
+      const role = document.getElementById("adminRoleInput").value.trim();
+      const passcode = document.getElementById("adminPasscodeInput").value.trim();
+      const isEn = getCurrentLang() === "en";
+
+      if (!/^[0-9]{4,6}$/.test(passcode)) {
+        showConfirmModal(isEn ? "Passcode must be 4 to 6 numeric digits (e.g. 2026)." : "पासकोड 4 से 6 अंकों (0-9) का होना चाहिए (उदा. 2026)।", true);
+        return;
+      }
+
+      const admins = getAdminUsers();
+      if (editId) {
+        const idx = admins.findIndex(a => a.id === editId);
+        if (idx !== -1) {
+          admins[idx] = { ...admins[idx], name, role, passcode };
+        }
+        saveAdminUsers(admins);
+        showToast(isEn ? `Admin "${name}" updated!` : `एडमिन "${name}" अपडेट हो गया!`, "🔐");
+        cancelAdminEdit();
+      } else {
+        admins.push({
+          id: "ADM-" + Date.now().toString().slice(-4),
+          name,
+          role,
+          passcode
+        });
+        saveAdminUsers(admins);
+        showToast(isEn ? `Admin "${name}" added!` : `एडमिन "${name}" जोड़ा गया!`, "🔐");
+        document.getElementById("adminPasscodeForm").reset();
+      }
+      renderSettingsTab();
+    }
+
+    function editAdminPasscode(adminId) {
+      const admins = getAdminUsers();
+      const a = admins.find(item => item.id === adminId);
+      if (!a) return;
+      document.getElementById("editAdminId").value = a.id;
+      document.getElementById("adminNameInput").value = a.name || "";
+      document.getElementById("adminRoleInput").value = a.role || "Owner / Admin";
+      document.getElementById("adminPasscodeInput").value = a.passcode || "";
+
+      const dict = i18n[getCurrentLang()] || i18n.en;
+      document.getElementById("adminFormTitle").innerText = dict.adminMgrEditTitle;
+      document.getElementById("saveAdminBtn").innerText = dict.btnUpdateAdmin;
+      document.getElementById("cancelAdminEditBtn").style.display = "inline-flex";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelAdminEdit() {
+      document.getElementById("adminPasscodeForm").reset();
+      document.getElementById("editAdminId").value = "";
+      const dict = i18n[getCurrentLang()] || i18n.en;
+      document.getElementById("adminFormTitle").innerText = dict.adminMgrTitle;
+      document.getElementById("saveAdminBtn").innerText = dict.btnSaveAdmin;
+      document.getElementById("cancelAdminEditBtn").style.display = "none";
+    }
+
+    async function deleteAdminPasscode(adminId) {
+      const admins = getAdminUsers();
+      const isEn = getCurrentLang() === "en";
+      if (admins.length <= 1) {
+        showConfirmModal(isEn ? "At least one admin passcode must remain!" : "कम से कम एक एडमिन पासकोड रहना आवश्यक है!", true);
+        return;
+      }
+      if (await showConfirmModal(isEn ? "Delete this admin passcode?" : "क्या आप इस एडमिन पासकोड को हटाना चाहते हैं?")) {
+        saveAdminUsers(admins.filter(a => a.id !== adminId));
+        renderSettingsTab();
+        showToast(isEn ? "Admin passcode deleted" : "एडमिन पासकोड हटाया गया", "🗑️");
+      }
+    }
+
     // --- INITIALIZE APPLICATION ---
     let hasInitialPulled = false;
     function initApp() {
       setLanguage(getCurrentLang());
       updateSyncBadge();
+      checkPasscodeLock();
       if (!hasInitialPulled) {
         hasInitialPulled = true;
         const cfg = getSyncConfig();
