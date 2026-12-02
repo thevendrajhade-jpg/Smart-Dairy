@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1011,8 +1011,8 @@
         <button class="btn btn-outline btn-sm" onclick="exportDataToJSON()">💾 <span data-i18n="btnBackup">बैकअप डेटा</span></button>
         <button class="btn btn-outline btn-sm" onclick="resetToDemoData()">🔄 <span data-i18n="btnReset">रीसेट डेटा</span></button>
         <div class="lang-switch" role="group" aria-label="Language Switcher">
-          <button type="button" id="langBtnHi" class="lang-btn active" onclick="setLanguage('hi')">हिंदी</button>
-          <button type="button" id="langBtnEn" class="lang-btn" onclick="setLanguage('en')">EN</button>
+          <button type="button" id="langBtnHi" class="lang-btn" onclick="setLanguage('hi')">हिंदी</button>
+          <button type="button" id="langBtnEn" class="lang-btn active" onclick="setLanguage('en')">EN</button>
         </div>
       </div>
     </header>
@@ -1276,10 +1276,11 @@
       <section id="tab-members" class="tab-pane">
         <div class="card">
           <div class="card-header">
-            <h3><span>👤</span> <span data-i18n="addMemberCardTitle">नया सदस्य / किसान जोड़ें (Add New Member)</span></h3>
+            <h3><span>👤</span> <span id="memberFormTitle" data-i18n="addMemberCardTitle">नया सदस्य / किसान जोड़ें (Add New Member)</span></h3>
           </div>
           <div class="card-body">
             <form id="addMemberForm" onsubmit="handleAddMember(event)">
+              <input type="hidden" id="editMemberOldId" value="">
               <div class="form-grid">
                 <div class="form-group">
                   <label for="memberCode" data-i18n="lblMemberCode">सदस्य कोड (Member Code / ID)</label>
@@ -1310,7 +1311,10 @@
                   <input type="text" id="memberBank" class="form-control" data-i18n-placeholder="phBank" placeholder="SBI A/c या UPI ID">
                 </div>
               </div>
-              <button type="submit" class="btn btn-primary" data-i18n="btnRegisterMember">+ सदस्य पंजीकृत करें (Register Member)</button>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveMemberBtn" class="btn btn-primary" data-i18n="btnRegisterMember">+ सदस्य पंजीकृत करें (Register Member)</button>
+                <button type="button" id="cancelMemberEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelMemberEdit()" data-i18n="btnCancel">रद्द करें</button>
+              </div>
             </form>
           </div>
         </div>
@@ -1331,6 +1335,7 @@
                     <th data-i18n="thVillage">गाँव</th>
                     <th data-i18n="thMilkCat">दूध श्रेणी</th>
                     <th data-i18n="thBank">बैंक / UPI</th>
+                    <th data-i18n="thEdit">Edit</th>
                     <th data-i18n="thViewStmt">स्टेटमेंट देखें</th>
                   </tr>
                 </thead>
@@ -2107,6 +2112,9 @@
         productCatalogTitle: "उत्पाद सूची व स्टॉक दरें (Product Catalog)",
         salesHistoryTitle: "हालिया उत्पाद बिक्री रिकॉर्ड (Product Sales History)",
         addMemberCardTitle: "नया सदस्य / किसान जोड़ें (Add New Member)",
+        editMemberCardTitle: "सदस्य संपादित करें (Edit Member)",
+        btnUpdateMember: "💾 सदस्य अपडेट करें (Update Member)",
+        thEdit: "संपादित करें",
         lblMemberCode: "सदस्य कोड (Member Code / ID)",
         lblFullName: "पूरा नाम (Full Name)",
         lblMobile: "मोबाइल नंबर (Mobile No.)",
@@ -2342,6 +2350,9 @@
         productCatalogTitle: "Product Catalog & Rates",
         salesHistoryTitle: "Recent Product Sales History",
         addMemberCardTitle: "Add New Member / Farmer",
+        editMemberCardTitle: "Edit Member / Farmer",
+        btnUpdateMember: "💾 Update Member",
+        thEdit: "Edit",
         lblMemberCode: "Member Code / ID",
         lblFullName: "Full Name",
         lblMobile: "Mobile Number",
@@ -2388,7 +2399,7 @@
 
     let currentTab = "dashboard";
     function getCurrentLang() {
-      return safeGetStorage("dairy_erp_lang", "hi") || "hi";
+      return safeGetStorage("dairy_erp_lang", "en") || "en";
     }
 
     function setLanguage(lang) {
@@ -3039,9 +3050,10 @@ function writeObjects(ss, sheetName, headers, list) {
       }
     }
 
-    // --- MEMBER HANDLER ---
+    // --- MEMBER HANDLER (ADD & EDIT) ---
     function handleAddMember(e) {
       e.preventDefault();
+      const oldId = document.getElementById("editMemberOldId").value.trim();
       const code = document.getElementById("memberCode").value.trim().toUpperCase();
       const name = document.getElementById("memberName").value.trim();
       const phone = document.getElementById("memberPhone").value.trim();
@@ -3050,18 +3062,65 @@ function writeObjects(ss, sheetName, headers, list) {
       const bank = document.getElementById("memberBank").value.trim();
 
       const data = getAppData();
-      if (data.members.some(m => m.id === code)) {
-        showConfirmModal(getCurrentLang() === "en" ? "Member code already exists! Please enter a new code." : "यह सदस्य कोड पहले से मौजूद है! कृपया नया कोड डालें।", true);
-        return;
+      if (oldId) {
+        if (code !== oldId && data.members.some(m => m.id === code)) {
+          showConfirmModal(getCurrentLang() === "en" ? "Member code already exists! Please enter a different code." : "यह सदस्य कोड पहले से मौजूद है! कृपया दूसरा कोड डालें।", true);
+          return;
+        }
+        const idx = data.members.findIndex(m => m.id === oldId);
+        if (idx !== -1) {
+          data.members[idx] = { id: code, name, phone, village, milkType, bank };
+          if (code !== oldId) {
+            (data.milkCollections || []).forEach(c => { if (c.memberId === oldId) c.memberId = code; });
+            (data.memberPayments || []).forEach(p => { if (p.memberId === oldId) p.memberId = code; });
+          }
+        }
+        saveAppData(data);
+        showToast(getCurrentLang()==="en" ? `Member ${name} updated!` : `सदस्य ${name} अपडेट हो गया!`, "✏️");
+        cancelMemberEdit();
+      } else {
+        if (data.members.some(m => m.id === code)) {
+          showConfirmModal(getCurrentLang() === "en" ? "Member code already exists! Please enter a new code." : "यह सदस्य कोड पहले से मौजूद है! कृपया नया कोड डालें।", true);
+          return;
+        }
+        data.members.push({ id: code, name, phone, village, milkType, bank });
+        saveAppData(data);
+        showToast(getCurrentLang()==="en" ? `Member ${name} registered!` : `सदस्य ${name} सफलतापूर्वक पंजीकृत!`, "👤");
+        document.getElementById("addMemberForm").reset();
       }
 
-      data.members.push({ id: code, name, phone, village, milkType, bank });
-      saveAppData(data);
-
-      showToast(getCurrentLang()==="en" ? `Member ${name} registered!` : `सदस्य ${name} सफलतापूर्वक पंजीकृत!`, "👤");
-      document.getElementById("addMemberForm").reset();
       renderMembersTable();
       populateMemberDropdowns();
+      renderDashboard();
+    }
+
+    function editMember(mid) {
+      const data = getAppData();
+      const m = data.members.find(mem => mem.id === mid);
+      if (!m) return;
+
+      document.getElementById("editMemberOldId").value = m.id;
+      document.getElementById("memberCode").value = m.id;
+      document.getElementById("memberName").value = m.name || "";
+      document.getElementById("memberPhone").value = m.phone || "";
+      document.getElementById("memberVillage").value = m.village || "";
+      document.getElementById("memberMilkPref").value = m.milkType || "Cow & Buffalo";
+      document.getElementById("memberBank").value = m.bank || "";
+
+      const dict = i18n[getCurrentLang()] || i18n.en;
+      document.getElementById("memberFormTitle").innerText = dict.editMemberCardTitle;
+      document.getElementById("saveMemberBtn").innerText = dict.btnUpdateMember;
+      document.getElementById("cancelMemberEditBtn").style.display = "inline-flex";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelMemberEdit() {
+      document.getElementById("addMemberForm").reset();
+      document.getElementById("editMemberOldId").value = "";
+      const dict = i18n[getCurrentLang()] || i18n.en;
+      document.getElementById("memberFormTitle").innerText = dict.addMemberCardTitle;
+      document.getElementById("saveMemberBtn").innerText = dict.btnRegisterMember;
+      document.getElementById("cancelMemberEditBtn").style.display = "none";
     }
 
     
@@ -3519,7 +3578,7 @@ function writeObjects(ss, sheetName, headers, list) {
       );
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #64748b; padding: 20px;">${getCurrentLang()==="en"?"No members found.":"कोई सदस्य नहीं मिला।"}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #64748b; padding: 20px;">${getCurrentLang()==="en"?"No members found.":"कोई सदस्य नहीं मिला।"}</td></tr>`;
         return;
       }
 
@@ -3532,6 +3591,9 @@ function writeObjects(ss, sheetName, headers, list) {
           <td>${trData(m.village)}</td>
           <td><span class="badge badge-blue">${trData(m.milkType)}</span></td>
           <td><small>${m.bank || '-'}</small></td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 10px;" title="${getCurrentLang()==="en"?"Edit Member":"सदस्य संपादित करें"}" onclick="editMember('${m.id}')">✏️</button>
+          </td>
           <td>
             <button class="btn btn-primary btn-sm" onclick="viewMemberStatement('${m.id}')">${getCurrentLang()==="en"?"📜 Statement":"📜 स्टेटमेंट"}</button>
           </td>
