@@ -826,6 +826,76 @@
       }
     }
 
+    
+    /* Milk Rate Calculator Segmented Toggle */
+    .seg-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      border-radius: 9999px;
+      padding: 4px;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    .calc-result-panel {
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    
+    /* Category Chips */
+    .cat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .cat-chip button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.82rem;
+      padding: 0 2px;
+      color: var(--text-muted);
+    }
+    .cat-chip button:hover {
+      color: var(--primary);
+    }
+
     /* Print View for Statements */
     @media print {
       body {
@@ -885,6 +955,14 @@
       <li class="nav-item" onclick="switchTab('reports')">
         <span class="nav-icon">📈</span>
         <span data-i18n="navReports">रिपोर्ट्स (Reports)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('calculator')">
+        <span class="nav-icon">🧮</span>
+        <span data-i18n="navCalculator">दूध कैलकुलेटर (Calculator)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('sales-items')">
+        <span class="nav-icon">📦</span>
+        <span data-i18n="navSalesItems">बिक्री आइटम (Sales Items)</span>
       </li>
     </ul>
     <div class="sidebar-footer">
@@ -986,7 +1064,7 @@
         <div class="card">
           <div class="card-header">
             <h3><span>📥</span> <span data-i18n="milkEntryCardTitle">दूध खरीद / संकलन प्रविष्टि (Milk Purchase & Collection Entry)</span></h3>
-            <span class="badge badge-blue" data-i18n="autoRateBadge">ऑटो फैट/एसएनएफ दर कैलकुलेटर</span>
+            <span id="purchaseFormulaBadge" class="badge badge-blue" style="cursor:pointer;" onclick="switchTab('calculator')" title="Click to edit Fat/SNF Rates">🧮 <span id="purchaseFormulaText">Fat×₹6 + SNF×₹2</span></span>
           </div>
           <div class="card-body">
             <form id="milkEntryForm" onsubmit="handleMilkEntrySubmit(event)">
@@ -1085,6 +1163,7 @@
         <div class="card">
           <div class="card-header">
             <h3><span>🛍️</span> <span data-i18n="productSaleCardTitle">डेयरी उत्पाद बिक्री प्रविष्टि (Dairy Product Sell & Purchase)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
           </div>
           <div class="card-body">
             <form id="productSaleForm" onsubmit="handleProductSaleSubmit(event)">
@@ -1105,11 +1184,11 @@
                 </div>
                 <div class="form-group">
                   <label for="saleRate" data-i18n="lblRateUnit">दर प्रति इकाई (Rate ₹)</label>
-                  <input type="number" step="0.5" id="saleRate" class="form-control" required oninput="calcProductTotal()">
+                  <input type="number" step="0.01" min="0" id="saleRate" class="form-control" placeholder="0.00" required oninput="calcProductTotal()">
                 </div>
                 <div class="form-group">
                   <label for="saleQty" data-i18n="lblQuantity">मात्रा (Quantity)</label>
-                  <input type="number" step="0.25" min="0.1" id="saleQty" class="form-control" placeholder="1" required oninput="calcProductTotal()">
+                  <input type="number" step="0.01" min="0.01" id="saleQty" class="form-control" value="1" placeholder="1" required oninput="calcProductTotal()">
                 </div>
                 <div class="form-group">
                   <label for="salePaymentMode" data-i18n="lblPaymentMode">भुगतान माध्यम (Payment Mode)</label>
@@ -1440,6 +1519,153 @@
         </div>
       </section>
 
+
+      <!-- ================= TAB 7: MILK RATE CALCULATOR ================= -->
+      <section id="tab-calculator" class="tab-pane">
+        <div class="card" style="max-width: 760px; margin: 0 auto;">
+          <div class="card-header">
+            <h3><span>🧮</span> <span data-i18n="calcCardTitle">दूध दर कैलकुलेटर (Milk Rate Calculator)</span></h3>
+            <span class="badge badge-green" data-i18n="calcSyncedBadge">● दूध खरीद से जुड़ा हुआ (Linked to Purchase)</span>
+          </div>
+          <div class="card-body">
+            <div class="seg-toggle" role="tablist">
+              <button type="button" id="calcTypeCowBtn" class="seg-btn active" onclick="setCalcMilkType('cow')" data-i18n="calcCowBtn">Cow Milk</button>
+              <button type="button" id="calcTypeBuffBtn" class="seg-btn" onclick="setCalcMilkType('buffalo')" data-i18n="calcBuffBtn">Buffalo Milk</button>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
+              <div class="form-group">
+                <label for="toolFatPct" data-i18n="lblFatPct">फैट प्रतिशत (Fat %)</label>
+                <input type="number" step="0.1" min="0" id="toolFatPct" class="form-control" value="4" oninput="updateCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolSnfPct" data-i18n="lblSnfPct">एस.एन.एफ (SNF %)</label>
+                <input type="number" step="0.1" min="0" id="toolSnfPct" class="form-control" value="8.5" oninput="updateCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolFatRate" data-i18n="lblFatRate">फैट दर (Fat Rate ₹)</label>
+                <input type="number" step="0.1" min="0" id="toolFatRate" class="form-control" value="6" oninput="saveAndRunCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolSnfRate" data-i18n="lblSnfRate">SNF दर (SNF Rate ₹)</label>
+                <input type="number" step="0.1" min="0" id="toolSnfRate" class="form-control" value="2" oninput="saveAndRunCalculatorTool()">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+              <label for="toolQtyLtr" data-i18n="lblCalcQty">दूध की मात्रा - लीटर (Milk Quantity Litre)</label>
+              <input type="number" step="0.1" min="0" id="toolQtyLtr" class="form-control" value="1" oninput="updateCalculatorTool()">
+            </div>
+
+            <div class="calc-result-panel">
+              <div>
+                <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;" data-i18n="lblTotalMilkAmt">कुल दूध राशि (Total Milk Amount)</div>
+                <div id="toolTotalAmount" style="font-size: 2rem; font-weight: 800; color: var(--secondary); margin: 4px 0;">₹41.00</div>
+                <div style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="lblRatePerLitre">दर प्रति लीटर (Rate per litre)</div>
+              </div>
+              <div style="text-align: right;">
+                <div id="toolRatePerLitre" style="font-size: 1.25rem; font-weight: 800; color: var(--text);">₹41.00</div>
+                <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" onclick="applyCalcToPurchase()" data-i18n="btnUseInPurchase">
+                  📥 दूध खरीद में उपयोग करें (Use in Purchase)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= TAB 8: SALES ITEMS MANAGEMENT ================= -->
+      <section id="tab-sales-items" class="tab-pane">
+        <!-- Category Add / Edit Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🏷️</span> <span data-i18n="catMgrTitle">श्रेणी प्रबंधन (Category Add / Edit)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
+          </div>
+          <div class="card-body">
+            <form id="categoryForm" onsubmit="handleSaveCategory(event)" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+              <input type="hidden" id="editCategoryOldName" value="">
+              <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="categoryNameInput" data-i18n="lblCategoryName">श्रेणी का नाम (Category Name)</label>
+                <input type="text" id="categoryNameInput" class="form-control" data-i18n-placeholder="phCategoryName" placeholder="उदा. Ghee, Paneer, Sweets" required>
+              </div>
+              <button type="submit" id="saveCategoryBtn" class="btn btn-primary btn-sm" style="min-height: 40px;" data-i18n="btnAddCategory">+ श्रेणी जोड़ें (Add Category)</button>
+              <button type="button" id="cancelCategoryEditBtn" class="btn btn-outline btn-sm" style="display:none; min-height: 40px;" onclick="cancelCategoryEdit()" data-i18n="btnCancel">रद्द करें</button>
+            </form>
+            <div id="categoryChipsList" class="cat-chips"></div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Sales Item Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📦</span> <span id="salesItemFormTitle" data-i18n="salesItemFormAddTitle">नया बिक्री आइटम जोड़ें (Add / Edit Sales Item)</span></h3>
+          </div>
+          <div class="card-body">
+            <form id="salesItemForm" onsubmit="handleSaveSalesItem(event)">
+              <input type="hidden" id="editItemId" value="">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="itemNameInput" data-i18n="lblItemName">आइटम का नाम (Item Name)</label>
+                  <input type="text" id="itemNameInput" class="form-control" data-i18n-placeholder="phItemName" placeholder="उदा. Desi Cow Ghee" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemCategorySelect" data-i18n="lblItemCategory">श्रेणी (Category)</label>
+                  <select id="itemCategorySelect" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="itemUnitInput" data-i18n="lblItemUnit">इकाई / पैक (Unit / KG / ML)</label>
+                  <input type="text" id="itemUnitInput" class="form-control" data-i18n-placeholder="phItemUnit" placeholder="उदा. 500Ml, 500G, Kg, Ltr" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemStockInput" data-i18n="lblItemQty">स्टॉक मात्रा (Stock Qty)</label>
+                  <input type="number" step="0.1" min="0" id="itemStockInput" class="form-control" value="0" placeholder="100">
+                </div>
+                <div class="form-group">
+                  <label for="itemRateInput" data-i18n="lblItemRate">विक्रय दर (Rate ₹)</label>
+                  <input type="number" step="0.01" min="0" id="itemRateInput" class="form-control" placeholder="0.00" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemDescInput" data-i18n="lblItemDesc">विवरण (Description)</label>
+                  <input type="text" id="itemDescInput" class="form-control" data-i18n-placeholder="phItemDesc" placeholder="उदा. Pure A2 Cow Ghee 500ml jar">
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveItemBtn" class="btn btn-primary" data-i18n="btnSaveItem">💾 आइटम सेव करें (Save Item)</button>
+                <button type="button" id="cancelItemEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelSalesItemEdit()" data-i18n="btnCancel">रद्द करें</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Sales Items Table -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📋</span> <span data-i18n="salesItemsTableTitle">बिक्री आइटम सूची (Sales_Items Table)</span></h3>
+            <input type="text" id="searchSalesItemInput" class="form-control" style="width: 240px; padding: 6px 12px;" data-i18n-placeholder="phSearchItem" placeholder="आइटम या श्रेणी खोजें..." oninput="renderSalesItemsTab()">
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thItemName">आइटम नाम (Item Name)</th>
+                    <th data-i18n="thCategory">श्रेणी (Category)</th>
+                    <th data-i18n="thUnit">इकाई (Unit)</th>
+                    <th data-i18n="thStockQty">स्टॉक (Qty)</th>
+                    <th data-i18n="thRate">दर (₹)</th>
+                    <th data-i18n="thDesc">विवरण (Description)</th>
+                    <th data-i18n="thAction">कार्रवाई</th>
+                  </tr>
+                </thead>
+                <tbody id="salesItemsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -1731,6 +1957,46 @@
         navMembers: "सदस्य सूची (Members)",
         navStatement: "सदस्य स्टेटमेंट (Passbook)",
         navReports: "रिपोर्ट्स (Reports)",
+        navCalculator: "दूध कैलकुलेटर (Calculator)",
+        navSalesItems: "बिक्री आइटम (Sales Items)",
+        catMgrTitle: "श्रेणी प्रबंधन (Category Add / Edit)",
+        lblCategoryName: "श्रेणी का नाम (Category Name)",
+        phCategoryName: "उदा. Ghee, Paneer, Sweets",
+        btnAddCategory: "+ श्रेणी जोड़ें (Add Category)",
+        btnUpdateCategory: "💾 श्रेणी अपडेट करें",
+        btnCancel: "रद्द करें",
+        salesItemFormAddTitle: "नया बिक्री आइटम जोड़ें (Add / Edit Sales Item)",
+        salesItemFormEditTitle: "आइटम संपादित करें (Edit Sales Item)",
+        lblItemName: "आइटम का नाम (Item Name)",
+        phItemName: "उदा. Desi Cow Ghee",
+        lblItemCategory: "श्रेणी (Category)",
+        lblItemUnit: "इकाई / पैक (Unit / KG / ML)",
+        phItemUnit: "उदा. 500Ml, 500G, Kg, Ltr",
+        lblItemQty: "स्टॉक मात्रा (Stock Qty)",
+        lblItemRate: "विक्रय दर (Rate ₹)",
+        lblItemDesc: "विवरण (Description)",
+        phItemDesc: "उदा. Pure A2 Cow Ghee 500ml jar",
+        btnSaveItem: "💾 आइटम सेव करें (Save Item)",
+        btnUpdateItem: "💾 आइटम अपडेट करें (Update Item)",
+        salesItemsTableTitle: "बिक्री आइटम सूची (Sales_Items Table)",
+        phSearchItem: "आइटम या श्रेणी खोजें...",
+        thItemName: "आइटम नाम",
+        thCategory: "श्रेणी",
+        thUnit: "इकाई",
+        thStockQty: "स्टॉक",
+        thDesc: "विवरण",
+
+        calcCardTitle: "दूध दर कैलकुलेटर (Milk Rate Calculator)",
+        calcSyncedBadge: "● दूध खरीद से जुड़ा हुआ",
+        calcCowBtn: "गाय का दूध (Cow Milk)",
+        calcBuffBtn: "भैंस का दूध (Buffalo Milk)",
+        lblFatRate: "फैट दर (Fat Rate ₹)",
+        lblSnfRate: "SNF दर (SNF Rate ₹)",
+        lblCalcQty: "दूध की मात्रा - लीटर (Milk Quantity Litre)",
+        lblTotalMilkAmt: "कुल दूध राशि (Total Milk Amount)",
+        lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
+        btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
+
         footerVer: "संस्करण: v2.5 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
@@ -1773,6 +2039,7 @@
         lblPaymentMode: "भुगतान माध्यम (Payment Mode)",
         lblBillAmount: "बिल राशि (Bill Amount)",
         btnRecordSale: "🛒 बिल जनरेट करें (Record Sale)",
+        btnSyncSalesItems: "Sales_Items सिंक करें",
         productCatalogTitle: "उत्पाद सूची व स्टॉक दरें (Product Catalog)",
         salesHistoryTitle: "हालिया उत्पाद बिक्री रिकॉर्ड (Product Sales History)",
         addMemberCardTitle: "नया सदस्य / किसान जोड़ें (Add New Member)",
@@ -1813,7 +2080,9 @@
           store: "डेयरी उत्पाद बिक्री (Dairy Products Sell & Purchase)",
           members: "सदस्य / किसान प्रबंधन (Members Directory)",
           statement: "सदस्य भुगतान विवरण व पर्ची (Member Statement & Passbook)",
-          reports: "आँकड़े एवं आवधिक रिपोर्ट्स (Periodic Reports & Analytics)"
+          reports: "आँकड़े एवं आवधिक रिपोर्ट्स (Periodic Reports & Analytics)",
+          calculator: "दूध दर कैलकुलेटर (Milk Rate Calculator)",
+          "sales-items": "बिक्री आइटम व श्रेणी प्रबंधन (Sales Items)"
         }
       },
       en: {
@@ -1912,6 +2181,46 @@
         navMembers: "Members Directory",
         navStatement: "Member Statement",
         navReports: "Reports & Analytics",
+        navCalculator: "Milk Rate Calculator",
+        navSalesItems: "Sales Items Management",
+        catMgrTitle: "Category Management (Add / Edit)",
+        lblCategoryName: "Category Name",
+        phCategoryName: "e.g. Ghee, Paneer, Sweets",
+        btnAddCategory: "+ Add Category",
+        btnUpdateCategory: "💾 Update Category",
+        btnCancel: "Cancel",
+        salesItemFormAddTitle: "Add / Edit Sales Item",
+        salesItemFormEditTitle: "Edit Sales Item",
+        lblItemName: "Item Name",
+        phItemName: "e.g. Desi Cow Ghee",
+        lblItemCategory: "Category",
+        lblItemUnit: "Unit / Pack (KG / ML)",
+        phItemUnit: "e.g. 500Ml, 500G, Kg, Ltr",
+        lblItemQty: "Stock Qty",
+        lblItemRate: "Rate (₹)",
+        lblItemDesc: "Description",
+        phItemDesc: "e.g. Pure A2 Cow Ghee 500ml jar",
+        btnSaveItem: "💾 Save Item",
+        btnUpdateItem: "💾 Update Item",
+        salesItemsTableTitle: "Sales Items Table (Sales_Items)",
+        phSearchItem: "Search item or category...",
+        thItemName: "Item Name",
+        thCategory: "Category",
+        thUnit: "Unit",
+        thStockQty: "Stock",
+        thDesc: "Description",
+
+        calcCardTitle: "Milk Rate Calculator",
+        calcSyncedBadge: "● Linked to Milk Purchase",
+        calcCowBtn: "Cow Milk",
+        calcBuffBtn: "Buffalo Milk",
+        lblFatRate: "Fat Rate (₹)",
+        lblSnfRate: "SNF Rate (₹)",
+        lblCalcQty: "Milk Quantity (Litre)",
+        lblTotalMilkAmt: "Total Milk Amount",
+        lblRatePerLitre: "Rate per litre",
+        btnUseInPurchase: "📥 Use in Milk Purchase",
+
         footerVer: "Version: v2.5 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
@@ -1954,6 +2263,7 @@
         lblPaymentMode: "Payment Mode",
         lblBillAmount: "Total Bill Amount",
         btnRecordSale: "🛒 Generate Bill (Record Sale)",
+        btnSyncSalesItems: "Sync Sales_Items",
         productCatalogTitle: "Product Catalog & Rates",
         salesHistoryTitle: "Recent Product Sales History",
         addMemberCardTitle: "Add New Member / Farmer",
@@ -1994,7 +2304,9 @@
           store: "Dairy Products Sell & Purchase",
           members: "Members Directory",
           statement: "Member Statement & Passbook",
-          reports: "Periodic Reports & Analytics"
+          reports: "Periodic Reports & Analytics",
+          calculator: "Milk Rate Calculator",
+          "sales-items": "Sales Items & Category Management"
         }
       }
     };
@@ -2031,6 +2343,8 @@
       renderMembersTable();
       generateMemberStatement();
       generatePeriodicReports();
+      calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
     }
 
     // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
@@ -2039,7 +2353,8 @@
   var result = {
     members: sheetToObjects(ss.getSheetByName("सदस्य सूची (Members Directory)")),
     milkCollections: sheetToObjects(ss.getSheetByName("दूध संकलन (Milk Purchase)")),
-    productSales: sheetToObjects(ss.getSheetByName("उत्पाद बिक्री (Product Sales)"))
+    productSales: sheetToObjects(ss.getSheetByName("उत्पाद बिक्री (Product Sales)")),
+    salesItems: sheetToObjects(ss.getSheetByName("Sales_Items"))
   };
   return ContentService.createTextOutput(JSON.stringify({ status: "success", data: result }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -2052,6 +2367,7 @@ function doPost(e) {
   if (data.members) writeObjects(ss, "सदस्य सूची (Members Directory)", ["id","name","phone","village","milkType","bank"], data.members);
   if (data.milkCollections) writeObjects(ss, "दूध संकलन (Milk Purchase)", ["date","shift","memberId","milkType","qty","fat","snf","rate","total"], data.milkCollections);
   if (data.productSales) writeObjects(ss, "उत्पाद बिक्री (Product Sales)", ["id","date","customer","productName","qty","rate","total","payment"], data.productSales);
+  if (data.salesItems) writeObjects(ss, "Sales_Items", ["Catagory","productName","Unit_KG_ML","qty","Sale_rate","Description"], data.salesItems);
   return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -2180,7 +2496,15 @@ function writeObjects(ss, sheetName, headers, list) {
         lang: lang,
         members: (raw.members || []).map(m => ({ ...m, name: trData(m.name), village: trData(m.village), milkType: trData(m.milkType) })),
         milkCollections: (raw.milkCollections || []).map(c => ({ ...c, shift: trData(c.shift), milkType: trData(c.milkType) })),
-        productSales: (raw.productSales || []).map(s => ({ ...s, customer: trData(s.customer), productName: trData(s.productName), payment: trData(s.payment) }))
+        productSales: (raw.productSales || []).map(s => ({ ...s, customer: trData(s.customer), productName: trData(s.productName), payment: trData(s.payment) })),
+        salesItems: (raw.products || []).map(p => ({
+          Catagory: p.category || "General",
+          productName: trData(p.name),
+          Unit_KG_ML: p.unit || "Unit",
+          qty: p.stock || 0,
+          Sale_rate: p.rate || 0,
+          Description: p.description || ""
+        }))
       };
       updateSyncBadge("syncing");
       try {
@@ -2233,6 +2557,35 @@ function writeObjects(ss, sheetName, headers, list) {
               rate: parseFloat(s.rate) || 0,
               total: parseFloat(s.total) || 0
             }));
+          }
+          if (Array.isArray(json.data.salesItems) && json.data.salesItems.length > 0) {
+            current.products = json.data.salesItems
+              .filter(item => item.productName || item.name)
+              .map((item, idx) => {
+                const pName = String(item.productName || item.name || "").trim();
+                const cat = String(item.Catagory || item.Category || item.category || "").trim();
+                const unit = String(item.Unit_KG_ML || item.unit || "Unit").trim();
+                const stock = parseFloat(item.qty) || 0;
+                const saleRate = parseFloat(item.Sale_rate !== undefined && item.Sale_rate !== "" ? item.Sale_rate : item.rate) || 0;
+                const low = (cat + " " + pName).toLowerCase();
+                let icon = "📦";
+                if (low.includes("milk") || low.includes("दूध")) icon = "🥛";
+                else if (low.includes("ghee") || low.includes("घी")) icon = "🧈";
+                else if (low.includes("paneer") || low.includes("पनीर")) icon = "🧀";
+                else if (low.includes("curd") || low.includes("dahi") || low.includes("दही")) icon = "🥣";
+                else if (low.includes("butter") || low.includes("chaas") || low.includes("छाछ")) icon = "🍶";
+                else if (low.includes("khoya") || low.includes("mawa") || low.includes("sweet")) icon = "🧆";
+                return {
+                  id: "SI-" + (idx + 1),
+                  category: cat,
+                  name: pName,
+                  unit: unit,
+                  rate: saleRate,
+                  icon: icon,
+                  stock: stock,
+                  description: String(item.Description || item.description || "").trim()
+                };
+              });
           }
           safeSetStorage("dairy_erp_data", JSON.stringify(current));
           initApp();
@@ -2344,7 +2697,7 @@ function writeObjects(ss, sheetName, headers, list) {
 
       // Update sidebar active class
       const navLinks = {
-        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5
+        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5, 'calculator': 6, 'sales-items': 7
       };
       const items = document.querySelectorAll(".nav-item");
       if (items[navLinks[tabId]]) items[navLinks[tabId]].classList.add("active");
@@ -2359,28 +2712,115 @@ function writeObjects(ss, sheetName, headers, list) {
       if (tabId === 'members') renderMembersTable();
       if (tabId === 'statement') renderStatementTab();
       if (tabId === 'reports') generatePeriodicReports();
+      if (tabId === 'calculator') renderCalculatorTab();
+      if (tabId === 'sales-items') renderSalesItemsTab();
     }
 
-    // --- RATE CALCULATION FORMULA ---
-    // Standard Dairy Rate Chart Formula based on Fat and SNF:
-    // Cow Milk Base Rate @ 3.5 Fat / 8.5 SNF: ₹35
-    // Buffalo Milk Base Rate @ 6.0 Fat / 9.0 SNF: ₹50
-    // Rate = (Fat * FatFactor) + (SNF * SnfFactor)
+    // --- UNIFIED MILK RATE CALCULATOR & PURCHASE FORMULA ---
+    const defaultRateConfig = {
+      cow: { fatRate: 6, snfRate: 2 },
+      buffalo: { fatRate: 6.5, snfRate: 2.2 }
+    };
+
+    function getRateConfig() {
+      const stored = safeGetStorage("dairy_erp_rate_config");
+      if (!stored) return JSON.parse(JSON.stringify(defaultRateConfig));
+      try {
+        const parsed = JSON.parse(stored);
+        return {
+          cow: {
+            fatRate: parseFloat(parsed?.cow?.fatRate) || 6,
+            snfRate: parseFloat(parsed?.cow?.snfRate) || 2
+          },
+          buffalo: {
+            fatRate: parseFloat(parsed?.buffalo?.fatRate) || 6.5,
+            snfRate: parseFloat(parsed?.buffalo?.snfRate) || 2.2
+          }
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultRateConfig));
+      }
+    }
+
+    function saveRateConfig(cfg) {
+      safeSetStorage("dairy_erp_rate_config", JSON.stringify(cfg));
+    }
+
+    let activeCalcType = "cow";
+    function setCalcMilkType(type) {
+      activeCalcType = type;
+      document.getElementById("calcTypeCowBtn").classList.toggle("active", type === "cow");
+      document.getElementById("calcTypeBuffBtn").classList.toggle("active", type === "buffalo");
+      const cfg = getRateConfig();
+      const rates = cfg[type] || cfg.cow;
+      document.getElementById("toolFatRate").value = rates.fatRate;
+      document.getElementById("toolSnfRate").value = rates.snfRate;
+      updateCalculatorTool();
+    }
+
+    function renderCalculatorTab() {
+      setCalcMilkType(activeCalcType);
+    }
+
+    function saveAndRunCalculatorTool() {
+      const cfg = getRateConfig();
+      const fatRate = parseFloat(document.getElementById("toolFatRate").value) || 0;
+      const snfRate = parseFloat(document.getElementById("toolSnfRate").value) || 0;
+      cfg[activeCalcType] = { fatRate, snfRate };
+      saveRateConfig(cfg);
+      updateCalculatorTool();
+      calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
+    }
+
+    function updateCalculatorTool() {
+      const fat = parseFloat(document.getElementById("toolFatPct").value) || 0;
+      const snf = parseFloat(document.getElementById("toolSnfPct").value) || 0;
+      const fatRate = parseFloat(document.getElementById("toolFatRate").value) || 0;
+      const snfRate = parseFloat(document.getElementById("toolSnfRate").value) || 0;
+      const qty = parseFloat(document.getElementById("toolQtyLtr").value) || 0;
+
+      const ratePerLitre = (fat * fatRate) + (snf * snfRate);
+      const totalAmount = qty * ratePerLitre;
+
+      document.getElementById("toolRatePerLitre").innerText = `₹${ratePerLitre.toFixed(2)}`;
+      document.getElementById("toolTotalAmount").innerText = `₹${totalAmount.toFixed(2)}`;
+    }
+
+    function applyCalcToPurchase() {
+      saveAndRunCalculatorTool();
+      const fat = document.getElementById("toolFatPct").value;
+      const snf = document.getElementById("toolSnfPct").value;
+      const qty = document.getElementById("toolQtyLtr").value;
+      switchTab("purchase");
+      document.getElementById("entryMilkType").value = activeCalcType === "cow" ? "Cow (गाय)" : "Buffalo (भैंस)";
+      document.getElementById("entryFat").value = fat;
+      document.getElementById("entrySnf").value = snf;
+      document.getElementById("entryQty").value = qty;
+      calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
+      showToast(getCurrentLang() === "en" ? "Calculator values applied to Milk Purchase!" : "कैलकुलेटर का मान दूध खरीद में लागू हो गया!", "🧮");
+    }
+
+    // Connected to Milk Rate Calculator: Rate = (Fat % * Fat Rate) + (SNF % * SNF Rate)
     function calculateRate() {
       const type = document.getElementById("entryMilkType").value;
       const qty = parseFloat(document.getElementById("entryQty").value) || 0;
       const fat = parseFloat(document.getElementById("entryFat").value) || 0;
       const snf = parseFloat(document.getElementById("entrySnf").value) || 0;
 
+      const cfg = getRateConfig();
+      const isCow = type.includes("Cow");
+      const rates = isCow ? cfg.cow : cfg.buffalo;
+
+      const badgeTextEl = document.getElementById("purchaseFormulaText");
+      if (badgeTextEl) {
+        badgeTextEl.innerText = `Fat×₹${rates.fatRate} + SNF×₹${rates.snfRate}`;
+      }
+
       let rate = 0;
-      if (fat > 0 && snf > 0) {
-        if (type.includes("Cow")) {
-          // Cow formula: (Fat * 5.2) + (SNF * 2.1)
-          rate = (fat * 5.2) + (snf * 2.1);
-        } else {
-          // Buffalo formula: (Fat * 5.8) + (SNF * 2.0)
-          rate = (fat * 5.8) + (snf * 2.0);
-        }
+      if (fat > 0 || snf > 0) {
+        rate = (fat * rates.fatRate) + (snf * rates.snfRate);
       }
 
       const total = qty * rate;
@@ -2428,6 +2868,7 @@ function writeObjects(ss, sheetName, headers, list) {
       document.getElementById("entryFat").value = "";
       document.getElementById("entrySnf").value = "";
       calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
       renderMilkEntriesTable();
     }
 
@@ -2448,7 +2889,11 @@ function writeObjects(ss, sheetName, headers, list) {
       const data = getAppData();
       const prod = data.products.find(p => p.id === pid);
       if (prod) {
-        document.getElementById("saleRate").value = prod.rate;
+        document.getElementById("saleRate").value = prod.rate > 0 ? prod.rate : "";
+        const qtyInput = document.getElementById("saleQty");
+        if (!qtyInput.value || parseFloat(qtyInput.value) <= 0) {
+          qtyInput.value = "1";
+        }
         calcProductTotal();
       }
     }
@@ -2480,7 +2925,7 @@ function writeObjects(ss, sheetName, headers, list) {
         date,
         customer,
         productId,
-        productName: prod.name,
+        productName: prod.unit ? `${prod.name} (${prod.unit})` : prod.name,
         qty,
         rate,
         total,
@@ -2531,6 +2976,228 @@ function writeObjects(ss, sheetName, headers, list) {
       document.getElementById("addMemberForm").reset();
       renderMembersTable();
       populateMemberDropdowns();
+    }
+
+    
+    // --- SALES ITEMS & CATEGORY MANAGEMENT ---
+    function getCategories(data) {
+      const defaults = ["Milk", "Ghee", "Paneer", "Curd", "Sweets"];
+      const list = Array.isArray(data.categories) ? [...data.categories] : [...defaults];
+      (data.products || []).forEach(p => {
+        if (p.category && !list.includes(p.category)) list.push(p.category);
+      });
+      return list;
+    }
+
+    function pickProductIcon(cat, name) {
+      const low = ((cat || "") + " " + (name || "")).toLowerCase();
+      if (low.includes("milk") || low.includes("दूध")) return "🥛";
+      if (low.includes("ghee") || low.includes("घी")) return "🧈";
+      if (low.includes("paneer") || low.includes("पनीर")) return "🧀";
+      if (low.includes("curd") || low.includes("dahi") || low.includes("दही")) return "🥣";
+      if (low.includes("butter") || low.includes("chaas") || low.includes("छाछ")) return "🍶";
+      if (low.includes("khoya") || low.includes("mawa") || low.includes("sweet")) return "🧆";
+      return "📦";
+    }
+
+    function renderSalesItemsTab() {
+      const data = getAppData();
+      const categories = getCategories(data);
+      const isEn = getCurrentLang() === "en";
+
+      // Render Category Chips
+      const chipsEl = document.getElementById("categoryChipsList");
+      if (chipsEl) {
+        chipsEl.innerHTML = "";
+        categories.forEach(cat => {
+          const chip = document.createElement("span");
+          chip.className = "cat-chip";
+          chip.innerHTML = `
+            <span>${cat}</span>
+            <button type="button" title="Edit" onclick="editCategory('${cat.replace(/'/g, "\\'")}')">✏️</button>
+            <button type="button" title="Delete" onclick="deleteCategory('${cat.replace(/'/g, "\\'")}')">🗑️</button>
+          `;
+          chipsEl.appendChild(chip);
+        });
+      }
+
+      // Populate Category Dropdown in Sales Item Form
+      const catSel = document.getElementById("itemCategorySelect");
+      if (catSel) {
+        const prevCat = catSel.value;
+        catSel.innerHTML = `<option value="">${isEn ? "-- Select Category --" : "-- श्रेणी चुनें --"}</option>`;
+        categories.forEach(cat => {
+          catSel.innerHTML += `<option value="${cat}">${cat}</option>`;
+        });
+        if (prevCat && categories.includes(prevCat)) catSel.value = prevCat;
+      }
+
+      // Render Sales Items Table
+      const tbody = document.getElementById("salesItemsTbody");
+      if (!tbody) return;
+      const q = (document.getElementById("searchSalesItemInput")?.value || "").toLowerCase();
+      const filtered = (data.products || []).filter(p =>
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q) ||
+        (p.description || "").toLowerCase().includes(q)
+      );
+
+      tbody.innerHTML = "";
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #64748b; padding: 20px;">${isEn ? "No items found." : "कोई आइटम नहीं मिला।"}</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(p => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${p.icon || "📦"} ${trData(p.name)}</strong></td>
+          <td><span class="badge badge-blue">${p.category || "General"}</span></td>
+          <td>${p.unit || "-"}</td>
+          <td>${p.stock || 0}</td>
+          <td><strong style="color: var(--secondary);">₹${parseFloat(p.rate || 0).toFixed(2)}</strong></td>
+          <td><small style="color: var(--text-muted);">${p.description || "-"}</small></td>
+          <td style="white-space: nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 8px;" onclick="editSalesItem('${p.id}')">✏️ ${isEn ? "Edit" : "बदलें"}</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="deleteSalesItem('${p.id}')">🗑️</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function handleSaveCategory(e) {
+      e.preventDefault();
+      const newName = document.getElementById("categoryNameInput").value.trim();
+      const oldName = document.getElementById("editCategoryOldName").value.trim();
+      if (!newName) return;
+
+      const data = getAppData();
+      const categories = getCategories(data);
+
+      if (oldName) {
+        const idx = categories.indexOf(oldName);
+        if (idx !== -1) categories[idx] = newName;
+        (data.products || []).forEach(p => {
+          if (p.category === oldName) p.category = newName;
+        });
+        showToast(getCurrentLang() === "en" ? `Category updated to ${newName}` : `श्रेणी अपडेट हो गई: ${newName}`, "🏷️");
+      } else {
+        if (categories.some(c => c.toLowerCase() === newName.toLowerCase())) {
+          showConfirmModal(getCurrentLang() === "en" ? "Category already exists!" : "यह श्रेणी पहले से मौजूद है!", true);
+          return;
+        }
+        categories.push(newName);
+        showToast(getCurrentLang() === "en" ? `Category ${newName} added!` : `श्रेणी ${newName} जोड़ी गई!`, "🏷️");
+      }
+
+      data.categories = categories;
+      saveAppData(data);
+      cancelCategoryEdit();
+      renderSalesItemsTab();
+    }
+
+    function editCategory(catName) {
+      document.getElementById("editCategoryOldName").value = catName;
+      document.getElementById("categoryNameInput").value = catName;
+      const dict = i18n[getCurrentLang()] || i18n.hi;
+      document.getElementById("saveCategoryBtn").innerText = dict.btnUpdateCategory;
+      document.getElementById("cancelCategoryEditBtn").style.display = "inline-flex";
+    }
+
+    function cancelCategoryEdit() {
+      document.getElementById("editCategoryOldName").value = "";
+      document.getElementById("categoryNameInput").value = "";
+      const dict = i18n[getCurrentLang()] || i18n.hi;
+      document.getElementById("saveCategoryBtn").innerText = dict.btnAddCategory;
+      document.getElementById("cancelCategoryEditBtn").style.display = "none";
+    }
+
+    async function deleteCategory(catName) {
+      const msg = getCurrentLang() === "en" ? `Delete category "${catName}"?` : `क्या आप श्रेणी "${catName}" हटाना चाहते हैं?`;
+      if (await showConfirmModal(msg)) {
+        const data = getAppData();
+        data.categories = getCategories(data).filter(c => c !== catName);
+        saveAppData(data);
+        renderSalesItemsTab();
+        showToast(getCurrentLang() === "en" ? "Category deleted" : "श्रेणी हटा दी गई", "🗑️");
+      }
+    }
+
+    function handleSaveSalesItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editItemId").value.trim();
+      const name = document.getElementById("itemNameInput").value.trim();
+      const category = document.getElementById("itemCategorySelect").value.trim() || "General";
+      const unit = document.getElementById("itemUnitInput").value.trim() || "Unit";
+      const stock = parseFloat(document.getElementById("itemStockInput").value) || 0;
+      const rate = parseFloat(document.getElementById("itemRateInput").value) || 0;
+      const description = document.getElementById("itemDescInput").value.trim();
+
+      const data = getAppData();
+      data.categories = getCategories(data);
+      if (!data.categories.includes(category)) data.categories.push(category);
+      const icon = pickProductIcon(category, name);
+
+      if (editId) {
+        const idx = (data.products || []).findIndex(p => p.id === editId);
+        if (idx !== -1) {
+          data.products[idx] = { ...data.products[idx], name, category, unit, stock, rate, description, icon };
+        }
+        showToast(getCurrentLang() === "en" ? `Item "${name}" updated!` : `आइटम "${name}" अपडेट हो गया!`, "📦");
+      } else {
+        const newId = "SI-" + Date.now().toString().slice(-4);
+        data.products.push({ id: newId, name, category, unit, stock, rate, description, icon });
+        showToast(getCurrentLang() === "en" ? `Item "${name}" added!` : `आइटम "${name}" जोड़ा गया!`, "📦");
+      }
+
+      saveAppData(data);
+      cancelSalesItemEdit();
+      renderSalesItemsTab();
+      renderStoreTab();
+      renderDashboard();
+    }
+
+    function editSalesItem(itemId) {
+      const data = getAppData();
+      const item = (data.products || []).find(p => p.id === itemId);
+      if (!item) return;
+
+      document.getElementById("editItemId").value = item.id;
+      document.getElementById("itemNameInput").value = item.name || "";
+      document.getElementById("itemCategorySelect").value = item.category || "";
+      document.getElementById("itemUnitInput").value = item.unit || "";
+      document.getElementById("itemStockInput").value = item.stock || 0;
+      document.getElementById("itemRateInput").value = item.rate || 0;
+      document.getElementById("itemDescInput").value = item.description || "";
+
+      const dict = i18n[getCurrentLang()] || i18n.hi;
+      document.getElementById("salesItemFormTitle").innerText = dict.salesItemFormEditTitle;
+      document.getElementById("saveItemBtn").innerText = dict.btnUpdateItem;
+      document.getElementById("cancelItemEditBtn").style.display = "inline-flex";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelSalesItemEdit() {
+      document.getElementById("salesItemForm").reset();
+      document.getElementById("editItemId").value = "";
+      const dict = i18n[getCurrentLang()] || i18n.hi;
+      document.getElementById("salesItemFormTitle").innerText = dict.salesItemFormAddTitle;
+      document.getElementById("saveItemBtn").innerText = dict.btnSaveItem;
+      document.getElementById("cancelItemEditBtn").style.display = "none";
+    }
+
+    async function deleteSalesItem(itemId) {
+      const msg = getCurrentLang() === "en" ? "Delete this sales item?" : "क्या आप इस बिक्री आइटम को हटाना चाहते हैं?";
+      if (await showConfirmModal(msg)) {
+        const data = getAppData();
+        data.products = (data.products || []).filter(p => p.id !== itemId);
+        saveAppData(data);
+        renderSalesItemsTab();
+        renderStoreTab();
+        renderDashboard();
+        showToast(getCurrentLang() === "en" ? "Item deleted" : "आइटम हटा दिया गया", "🗑️");
+      }
     }
 
     // --- RENDER FUNCTIONS ---
@@ -2607,6 +3274,7 @@ function writeObjects(ss, sheetName, headers, list) {
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("entryDate").value = today;
       calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
       renderMilkEntriesTable();
     }
 
@@ -2640,6 +3308,7 @@ function writeObjects(ss, sheetName, headers, list) {
         if (m.milkType === "Cow Only") document.getElementById("entryMilkType").value = "Cow (गाय)";
         if (m.milkType === "Buffalo Only") document.getElementById("entryMilkType").value = "Buffalo (भैंस)";
         calculateRate();
+      if (typeof renderSalesItemsTab === 'function') renderSalesItemsTab();
       }
     }
 
@@ -2685,12 +3354,18 @@ function writeObjects(ss, sheetName, headers, list) {
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("saleDate").value = today;
 
-      // Populate product dropdown
+      // Populate product dropdown (preserving selection if any)
       const sel = document.getElementById("saleProduct");
+      const prevSel = sel.value;
       sel.innerHTML = `<option value="">${getCurrentLang()==="en"?"-- Select Product --":"-- उत्पाद चुनें --"}</option>`;
       data.products.forEach(p => {
-        sel.innerHTML += `<option value="${p.id}">${p.icon} ${trData(p.name)} (₹${p.rate}/${p.unit})</option>`;
+        const unitLabel = p.unit ? ` [${p.unit}]` : "";
+        const rateLabel = p.rate > 0 ? ` - ₹${p.rate}` : "";
+        sel.innerHTML += `<option value="${p.id}">${p.icon} ${trData(p.name)}${unitLabel}${rateLabel}</option>`;
       });
+      if (prevSel && data.products.some(p => p.id === prevSel)) {
+        sel.value = prevSel;
+      }
 
       // Product cards grid
       const grid = document.getElementById("productCatalogGrid");
@@ -2698,9 +3373,11 @@ function writeObjects(ss, sheetName, headers, list) {
       data.products.forEach(p => {
         const card = document.createElement("div");
         card.className = "product-card";
+        const catBadge = p.category ? `<div style="font-size:0.72rem; color:#64748b; margin-bottom:4px;">${p.category} • Stock: ${p.stock || 0}</div>` : "";
         card.innerHTML = `
           <div class="product-icon">${p.icon}</div>
           <div class="product-title">${trData(p.name)}</div>
+          ${catBadge}
           <div class="product-price">₹${p.rate} <small style="font-size: 0.75rem; color: #64748b;">/ ${p.unit}</small></div>
           <button class="btn btn-outline btn-sm" onclick="quickSelectProduct('${p.id}')">${getCurrentLang()==="en"?"🛒 Add Sale":"🛒 बिक्री जोड़ें"}</button>
         `;
