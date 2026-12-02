@@ -2078,9 +2078,11 @@ function writeObjects(ss, sheetName, headers, list) {
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
 }`;
 
+    const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyZnEUNgswxZCgixH3sUF4yexCWuJ66olrljdDElBlzphfOEy8G5v5QgiDb94mhmw8t/exec";
     function getSyncConfig() {
+      const saved = safeGetStorage("dairy_erp_gs_url");
       return {
-        url: safeGetStorage("dairy_erp_gs_url", "") || "",
+        url: saved !== null ? saved : DEFAULT_GS_URL,
         autoSync: safeGetStorage("dairy_erp_gs_auto", "true") !== "false"
       };
     }
@@ -2200,7 +2202,7 @@ function writeObjects(ss, sheetName, headers, list) {
       }
     }
 
-    async function pullFromGoogleSheet() {
+    async function pullFromGoogleSheet(silent = false) {
       const cfg = getSyncConfig();
       if (!cfg.url) {
         showConfirmModal(getCurrentLang() === "en" ? "Please save your Google Apps Script URL first." : "कृपया पहले अपनी Google Apps Script URL सेव करें।", true);
@@ -2235,13 +2237,13 @@ function writeObjects(ss, sheetName, headers, list) {
           safeSetStorage("dairy_erp_data", JSON.stringify(current));
           initApp();
           updateSyncBadge("synced");
-          showToast(getCurrentLang() === "en" ? "Data loaded from Google Sheet!" : "Google Sheet से डेटा लोड हो गया!", "⬇️");
+          if (!silent) showToast(getCurrentLang() === "en" ? "Data loaded from Google Sheet!" : "Google Sheet से डेटा लोड हो गया!", "⬇️");
         } else {
           updateSyncBadge("error");
         }
       } catch (err) {
         updateSyncBadge("error");
-        showToast(getCurrentLang() === "en" ? "Could not pull from Google Sheet." : "Google Sheet से डेटा नहीं आ सका।", "⚠️");
+        if (!silent) showToast(getCurrentLang() === "en" ? "Could not pull from Google Sheet." : "Google Sheet से डेटा नहीं आ सका।", "⚠️");
       }
     }
 
@@ -3036,9 +3038,17 @@ function writeObjects(ss, sheetName, headers, list) {
     }
 
     // --- INITIALIZE APPLICATION ---
+    let hasInitialPulled = false;
     function initApp() {
       setLanguage(getCurrentLang());
       updateSyncBadge();
+      if (!hasInitialPulled) {
+        hasInitialPulled = true;
+        const cfg = getSyncConfig();
+        if (cfg.url && cfg.autoSync) {
+          pullFromGoogleSheet(true);
+        }
+      }
     }
 
     window.addEventListener("DOMContentLoaded", initApp);
