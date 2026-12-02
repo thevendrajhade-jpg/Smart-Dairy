@@ -896,6 +896,33 @@
       color: var(--primary);
     }
 
+    /* Statement Payment Entry Bar */
+    .stmt-pay-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      padding: 14px 24px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+    }
+    .stmt-pay-bar .form-group {
+      min-width: 150px;
+    }
+    .stmt-pay-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    tfoot td {
+      background: #f8fafc;
+      padding: 12px 16px;
+      border-top: 2px solid var(--border);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
     /* Print View for Statements */
     @media print {
       body {
@@ -1319,7 +1346,7 @@
         <div class="card no-print">
           <div class="card-header">
             <h3><span>🧾</span> <span data-i18n="stmtCardTitle">सदस्य स्तर स्टेटमेंट व बिलिंग (Member Level Statement & Bill Slip)</span></h3>
-            <button class="btn btn-secondary btn-sm" onclick="window.print()" data-i18n="btnPrintSlip">🖨️ स्टेटमेंट प्रिंट करें (Print Bill Slip)</button>
+            <button class="btn btn-secondary btn-sm" onclick="downloadAllMembersOutstandingPdf()" data-i18n="btnPrintSlip">🖨️ स्टेटमेंट प्रिंट करें (Print Bill Slip)</button>
           </div>
           <div class="card-body">
             <div class="form-grid">
@@ -1394,8 +1421,32 @@
               <div class="val" id="stmtAvgSnf">0.0 %</div>
             </div>
             <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtTotalAmt">कुल भुगतान राशि</div>
-              <div class="val" id="stmtTotalAmount" style="color: var(--secondary); font-size: 1.25rem;">₹0.00</div>
+              <div class="lbl" data-i18n="lblStmtTotalAmt">कुल देय राशि</div>
+              <div class="val" id="stmtTotalAmount" style="color: var(--secondary); font-size: 1.2rem;">₹0.00</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtTotalPaid">कुल भुगतान (Paid)</div>
+              <div class="val" id="stmtTotalPaid" style="color: var(--primary); font-size: 1.2rem;">₹0.00</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtBalanceDue">शेष राशि (Balance)</div>
+              <div class="val" id="stmtBalanceDue" style="color: var(--danger); font-size: 1.2rem;">₹0.00</div>
+            </div>
+          </div>
+
+          <!-- Manual Payment Entry + Save + Print / Download Slip -->
+          <div class="stmt-pay-bar no-print">
+            <div class="form-group">
+              <label for="stmtPaidDate" data-i18n="lblPaidDate">भुगतान तिथि (Payment Date)</label>
+              <input type="date" id="stmtPaidDate" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="stmtPaidAmount" data-i18n="lblPaidAmount">भुगतान राशि (Paid Amount ₹)</label>
+              <input type="number" step="0.01" min="0" id="stmtPaidAmount" class="form-control" placeholder="0.00">
+            </div>
+            <div class="stmt-pay-actions">
+              <button type="button" class="btn btn-primary btn-sm" style="min-height: 40px; padding: 0 18px;" onclick="saveAndPrintMemberSlip()">💾🖨️ <span data-i18n="btnSaveAndPrint">Save &amp; Print Slip</span></button>
+              <button type="button" class="btn btn-outline btn-sm" style="min-height: 40px; background:#fff;" onclick="downloadMemberPdfSlip()">📥 <span data-i18n="btnDownloadSlip">Download PDF</span></button>
             </div>
           </div>
 
@@ -1412,13 +1463,15 @@
                     <th data-i18n="thSnf">SNF %</th>
                     <th data-i18n="thRateL">दर (₹/Ltr)</th>
                     <th data-i18n="thTotalAmt">कुल राशि (₹)</th>
+                    <th data-i18n="thPaidAmt">भुगतान राशि (₹)</th>
                   </tr>
                 </thead>
                 <tbody id="stmtTableBody">
                   <tr>
-                    <td colspan="8" style="text-align: center; color: #64748b; padding: 24px;">कृपया ऊपर से सदस्य और अवधि चुनें</td>
+                    <td colspan="9" style="text-align: center; color: #64748b; padding: 24px;">कृपया ऊपर से सदस्य और अवधि चुनें</td>
                   </tr>
                 </tbody>
+                <tfoot id="stmtTableFoot"></tfoot>
               </table>
             </div>
           </div>
@@ -1929,7 +1982,18 @@
         lblStmtTotalQty: "कुल दूध मात्रा",
         lblStmtAvgFat: "औसत फैट %",
         lblStmtAvgSnf: "औसत SNF %",
-        lblStmtTotalAmt: "कुल भुगतान राशि",
+        lblStmtTotalAmt: "कुल देय राशि",
+        lblStmtTotalPaid: "कुल भुगतान (Paid)",
+        lblStmtBalanceDue: "शेष राशि (Balance)",
+        lblPaidDate: "भुगतान तिथि (Date)",
+        lblPaidAmount: "भुगतान राशि (Paid Amount ₹)",
+        btnSavePayment: "सेव करें (Save)",
+        btnSaveAndPrint: "सेव व प्रिंट स्लिप (Save & Print Slip)",
+        btnPrintSlipShort: "प्रिंट स्लिप (Print Slip)",
+        btnDownloadSlip: "डाउनलोड स्लिप (Download)",
+        thPaidAmt: "भुगतान राशि (₹)",
+        badgePaid: "भुगतान (Paid)",
+        lblTotalsRow: "कुल योग (Total)",
         slipFooterNote: "* यह पर्ची कंप्यूटर जनरेटेड है। किसी भी विसंगति पर डेयरी संचालक से संपर्क करें।",
         slipSignature: "डेयरी संचालक हस्ताक्षर",
         lblAvgRate: "औसत दर:",
@@ -2154,6 +2218,17 @@
         lblStmtAvgFat: "Average Fat %",
         lblStmtAvgSnf: "Average SNF %",
         lblStmtTotalAmt: "Total Payable Amount",
+        lblStmtTotalPaid: "Total Paid",
+        lblStmtBalanceDue: "Balance Due",
+        lblPaidDate: "Payment Date",
+        lblPaidAmount: "Paid Amount (₹)",
+        btnSavePayment: "Save",
+        btnSaveAndPrint: "Save & Print Slip",
+        btnPrintSlipShort: "Print Slip",
+        btnDownloadSlip: "Download Slip",
+        thPaidAmt: "PAID AMT (₹)",
+        badgePaid: "Paid",
+        lblTotalsRow: "Total",
         slipFooterNote: "* This slip is computer-generated. Contact the dairy operator for any discrepancies.",
         slipSignature: "Dairy Operator Signature",
         lblAvgRate: "Avg Rate:",
@@ -2354,7 +2429,8 @@
     members: sheetToObjects(ss.getSheetByName("सदस्य सूची (Members Directory)")),
     milkCollections: sheetToObjects(ss.getSheetByName("दूध संकलन (Milk Purchase)")),
     productSales: sheetToObjects(ss.getSheetByName("उत्पाद बिक्री (Product Sales)")),
-    salesItems: sheetToObjects(ss.getSheetByName("Sales_Items"))
+    salesItems: sheetToObjects(ss.getSheetByName("Sales_Items")),
+    memberPayments: sheetToObjects(ss.getSheetByName("Member_Payments"))
   };
   return ContentService.createTextOutput(JSON.stringify({ status: "success", data: result }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -2368,6 +2444,7 @@ function doPost(e) {
   if (data.milkCollections) writeObjects(ss, "दूध संकलन (Milk Purchase)", ["date","shift","memberId","milkType","qty","fat","snf","rate","total"], data.milkCollections);
   if (data.productSales) writeObjects(ss, "उत्पाद बिक्री (Product Sales)", ["id","date","customer","productName","qty","rate","total","payment"], data.productSales);
   if (data.salesItems) writeObjects(ss, "Sales_Items", ["Catagory","productName","Unit_KG_ML","qty","Sale_rate","Description"], data.salesItems);
+  if (data.memberPayments) writeObjects(ss, "Member_Payments", ["id","memberId","date","amount"], data.memberPayments);
   return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -2504,7 +2581,8 @@ function writeObjects(ss, sheetName, headers, list) {
           qty: p.stock || 0,
           Sale_rate: p.rate || 0,
           Description: p.description || ""
-        }))
+        })),
+        memberPayments: raw.memberPayments || []
       };
       updateSyncBadge("syncing");
       try {
@@ -2556,6 +2634,14 @@ function writeObjects(ss, sheetName, headers, list) {
               qty: parseFloat(s.qty) || 0,
               rate: parseFloat(s.rate) || 0,
               total: parseFloat(s.total) || 0
+            }));
+          }
+          if (Array.isArray(json.data.memberPayments)) {
+            current.memberPayments = json.data.memberPayments.map((p, idx) => ({
+              id: p.id || ("PAY-" + idx),
+              memberId: String(p.memberId || ""),
+              date: String(p.date || "").slice(0, 10),
+              amount: parseFloat(p.amount) || 0
             }));
           }
           if (Array.isArray(json.data.salesItems) && json.data.salesItems.length > 0) {
@@ -3460,14 +3546,542 @@ function writeObjects(ss, sheetName, headers, list) {
       generateMemberStatement();
     }
 
-    // --- STATEMENT GENERATION ---
+    // --- STATEMENT GENERATION & MEMBER PAYMENTS ---
     function renderStatementTab() {
       populateMemberDropdowns();
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("stmtIssueDate").innerText = today;
+      const paidDateEl = document.getElementById("stmtPaidDate");
+      if (paidDateEl && !paidDateEl.value) paidDateEl.value = today;
       if (document.getElementById("stmtMemberSelect").value) {
         generateMemberStatement();
       }
+    }
+
+    function saveMemberPayment() {
+      const mid = document.getElementById("stmtMemberSelect").value;
+      const date = document.getElementById("stmtPaidDate").value;
+      const amount = parseFloat(document.getElementById("stmtPaidAmount").value);
+      const isEn = getCurrentLang() === "en";
+
+      if (!mid) {
+        showConfirmModal(isEn ? "Please select a member first!" : "कृपया पहले सदस्य चुनें!", true);
+        return;
+      }
+      if (!date) {
+        showConfirmModal(isEn ? "Please select payment date!" : "कृपया भुगतान तिथि चुनें!", true);
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        showConfirmModal(isEn ? "Please enter a valid paid amount!" : "कृपया सही भुगतान राशि दर्ज करें!", true);
+        return;
+      }
+
+      const data = getAppData();
+      if (!Array.isArray(data.memberPayments)) data.memberPayments = [];
+      data.memberPayments.unshift({
+        id: "PAY-" + Date.now(),
+        memberId: mid,
+        date: date,
+        amount: parseFloat(amount.toFixed(2))
+      });
+      saveAppData(data);
+      document.getElementById("stmtPaidAmount").value = "";
+      generateMemberStatement();
+      showToast(isEn ? `Payment of ₹${amount.toFixed(2)} saved!` : `₹${amount.toFixed(2)} भुगतान सुरक्षित किया गया!`, "💰");
+    }
+
+    function saveAndPrintMemberSlip() {
+      const mid = document.getElementById("stmtMemberSelect").value;
+      const date = document.getElementById("stmtPaidDate").value;
+      const rawAmt = document.getElementById("stmtPaidAmount").value.trim();
+      const amount = parseFloat(rawAmt);
+      const isEn = getCurrentLang() === "en";
+
+      if (!mid) {
+        showConfirmModal(isEn ? "Please select a member first!" : "कृपया पहले सदस्य चुनें!", true);
+        return;
+      }
+
+      if (rawAmt !== "" && !isNaN(amount) && amount > 0) {
+        if (!date) {
+          showConfirmModal(isEn ? "Please select payment date!" : "कृपया भुगतान तिथि चुनें!", true);
+          return;
+        }
+        const data = getAppData();
+        if (!Array.isArray(data.memberPayments)) data.memberPayments = [];
+        data.memberPayments.unshift({
+          id: "PAY-" + Date.now(),
+          memberId: mid,
+          date: date,
+          amount: parseFloat(amount.toFixed(2))
+        });
+        saveAppData(data);
+        document.getElementById("stmtPaidAmount").value = "";
+        generateMemberStatement();
+        showToast(isEn ? `Payment of ₹${amount.toFixed(2)} saved!` : `₹${amount.toFixed(2)} भुगतान सुरक्षित किया गया!`, "💰");
+      }
+
+      setTimeout(() => { downloadMemberPdfSlip(); }, 150);
+    }
+
+    async function deleteMemberPayment(payId) {
+      const isEn = getCurrentLang() === "en";
+      if (await showConfirmModal(isEn ? "Delete this payment entry?" : "क्या आप इस भुगतान प्रविष्टि को हटाना चाहते हैं?")) {
+        const data = getAppData();
+        data.memberPayments = (data.memberPayments || []).filter(p => String(p.id) !== String(payId));
+        saveAppData(data);
+        generateMemberStatement();
+        showToast(isEn ? "Payment deleted" : "भुगतान हटाया गया", "🗑️");
+      }
+    }
+
+    function downloadMemberSlip() {
+      downloadMemberPdfSlip();
+    }
+
+    function downloadMemberPdfSlip() {
+      const mid = document.getElementById("stmtMemberSelect").value;
+      const isEn = getCurrentLang() === "en";
+      if (!mid) {
+        showConfirmModal(isEn ? "Please select a member first!" : "कृपया पहले सदस्य चुनें!", true);
+        return;
+      }
+
+      const memberName = document.getElementById("stmtMemberName").innerText || mid;
+      const village = document.getElementById("stmtMemberVillage").innerText || "-";
+      const bank = document.getElementById("stmtMemberBank").innerText || "-";
+      const issueDate = document.getElementById("stmtIssueDate").innerText || "-";
+      const cycleRange = document.getElementById("stmtCycleRange").innerText || "-";
+      const totalQty = document.getElementById("stmtTotalQty").innerText || "0 Ltr";
+      const avgFat = document.getElementById("stmtAvgFat").innerText || "0%";
+      const avgSnf = document.getElementById("stmtAvgSnf").innerText || "0%";
+      const totalAmt = document.getElementById("stmtTotalAmount").innerText || "₹0.00";
+      const totalPaid = document.getElementById("stmtTotalPaid").innerText || "₹0.00";
+      const balanceDue = document.getElementById("stmtBalanceDue").innerText || "₹0.00";
+
+      const rows = [];
+      document.querySelectorAll("#stmtTableBody tr").forEach(tr => {
+        const tds = tr.querySelectorAll("td");
+        if (tds.length >= 9) {
+          rows.push(Array.from(tds).map(td => td.innerText.replace("🗑️", "").trim()));
+        }
+      });
+
+      const canvas = document.createElement("canvas");
+      const W = 1240;
+      const rowH = 38;
+      const headerH = 390;
+      const footerH = 150;
+      const H = Math.max(1754, headerH + (rows.length + 2) * rowH + footerH);
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(40, 40, W - 80, 120);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 32px Arial, sans-serif";
+      ctx.fillText(isEn ? "Dairy Mitra - Member Milk Payment Slip" : "डेयरी मित्र - सदस्य दूध भुगतान पर्ची", 70, 95);
+      ctx.font = "18px Arial, sans-serif";
+      ctx.fillStyle = "#dbeafe";
+      ctx.fillText("Smart Dairy Milk Producer Statement & Passbook", 70, 130);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "18px Arial, sans-serif";
+      ctx.fillText((isEn ? "Issue Date: " : "जारी तिथि: ") + issueDate, W - 70, 92);
+      ctx.fillText((isEn ? "Cycle: " : "चक्र: ") + cycleRange, W - 70, 126);
+      ctx.textAlign = "left";
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(40, 160, W - 80, 195);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(40, 160, W - 80, 195);
+
+      const drawInfo = (lbl, val, x, y, valColor = "#0f172a") => {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 14px Arial, sans-serif";
+        ctx.fillText(lbl, x, y);
+        ctx.fillStyle = valColor;
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText(String(val).slice(0, 26), x, y + 26);
+      };
+
+      drawInfo(isEn ? "MEMBER CODE" : "सदस्य कोड", mid, 65, 192);
+      drawInfo(isEn ? "MEMBER NAME" : "सदस्य नाम", memberName, 340, 192);
+      drawInfo(isEn ? "VILLAGE" : "गाँव", village, 650, 192);
+      drawInfo(isEn ? "BANK / UPI" : "बैंक / UPI", bank, 930, 192);
+
+      drawInfo(isEn ? "TOTAL MILK QTY" : "कुल दूध मात्रा", totalQty, 65, 258, "#1e40af");
+      drawInfo(isEn ? "AVG FAT %" : "औसत फैट %", avgFat, 340, 258);
+      drawInfo(isEn ? "AVG SNF %" : "औसत SNF %", avgSnf, 650, 258);
+      drawInfo(isEn ? "TOTAL PAYABLE" : "कुल देय राशि", totalAmt, 930, 258, "#059669");
+
+      drawInfo(isEn ? "TOTAL PAID" : "कुल भुगतान", totalPaid, 65, 322, "#1e40af");
+      drawInfo(isEn ? "BALANCE DUE" : "शेष राशि", balanceDue, 340, 322, "#dc2626");
+
+      let y = 385;
+      const cols = [
+        { label: isEn ? "DATE" : "तारीख", x: 52 },
+        { label: isEn ? "SHIFT" : "शिफ्ट", x: 185 },
+        { label: isEn ? "TYPE" : "प्रकार", x: 300 },
+        { label: isEn ? "QTY(L)" : "मात्रा", x: 400 },
+        { label: isEn ? "FAT%" : "फैट%", x: 495 },
+        { label: isEn ? "SNF%" : "SNF%", x: 585 },
+        { label: isEn ? "RATE" : "दर", x: 675 },
+        { label: isEn ? "TOTAL AMT" : "कुल राशि", x: 810 },
+        { label: isEn ? "PAID AMT" : "भुगतान", x: 990 }
+      ];
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(40, y, W - 80, rowH);
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 15px Arial, sans-serif";
+      cols.forEach(c => ctx.fillText(c.label, c.x, y + 25));
+      y += rowH;
+
+      ctx.font = "16px Arial, sans-serif";
+      rows.forEach((r, idx) => {
+        ctx.fillStyle = r[1].toLowerCase().includes("paid") || r[1].includes("भुगतान") ? "#f0fdf4" : (idx % 2 === 0 ? "#ffffff" : "#f8fafc");
+        ctx.fillRect(40, y, W - 80, rowH);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(40, y + rowH);
+        ctx.lineTo(W - 40, y + rowH);
+        ctx.stroke();
+
+        cols.forEach((c, ci) => {
+          ctx.fillStyle = ci === 8 && r[ci] !== "-" ? "#1e40af" : (ci === 7 && r[ci] !== "-" ? "#059669" : "#0f172a");
+          ctx.font = (ci === 7 || ci === 8) ? "bold 16px Arial, sans-serif" : "16px Arial, sans-serif";
+          ctx.fillText(String(r[ci] || "-").slice(0, 15), c.x, y + 25);
+        });
+        y += rowH;
+      });
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(40, y, W - 80, rowH + 4);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.strokeRect(40, y, W - 80, rowH + 4);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 17px Arial, sans-serif";
+      ctx.fillText(isEn ? "TOTAL" : "कुल योग", 52, y + 27);
+      ctx.fillText(totalQty, 400, y + 27);
+      ctx.fillStyle = "#059669";
+      ctx.fillText(totalAmt, 810, y + 27);
+      ctx.fillStyle = "#1e40af";
+      ctx.fillText(totalPaid, 990, y + 27);
+
+      const fy = y + 85;
+      ctx.fillStyle = "#64748b";
+      ctx.font = "15px Arial, sans-serif";
+      ctx.fillText(isEn ? "* Computer-generated slip. Contact dairy operator for any discrepancies." : "* यह पर्ची कंप्यूटर जनरेटेड है। किसी भी विसंगति पर डेयरी संचालक से संपर्क करें।", 45, fy);
+      ctx.strokeStyle = "#64748b";
+      ctx.beginPath();
+      ctx.moveTo(W - 260, fy - 18);
+      ctx.lineTo(W - 50, fy - 18);
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 16px Arial, sans-serif";
+      ctx.fillText(isEn ? "Dairy Operator Signature" : "डेयरी संचालक हस्ताक्षर", W - 250, fy + 6);
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      const binStr = atob(dataUrl.split(",")[1]);
+      const jpgBytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) jpgBytes[i] = binStr.charCodeAt(i);
+
+      const pageW = 595.28;
+      const pageH = parseFloat((pageW * (H / W)).toFixed(2));
+      const enc = new TextEncoder();
+      const chunks = [];
+      const offsets = [];
+      let len = 0;
+      const pushStr = s => { const b = enc.encode(s); chunks.push(b); len += b.length; };
+      const pushBytes = b => { chunks.push(b); len += b.length; };
+
+      pushStr("%PDF-1.4\n");
+      offsets.push(len);
+      pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+      offsets.push(len);
+      pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+      offsets.push(len);
+      pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+      offsets.push(len);
+      pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgBytes.length} >>\nstream\n`);
+      pushBytes(jpgBytes);
+      pushStr("\nendstream\nendobj\n");
+      const contentStream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+      offsets.push(len);
+      pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+      const xrefStart = len;
+      pushStr("xref\n0 6\n0000000000 65535 f \n");
+      offsets.forEach(off => pushStr(String(off).padStart(10, "0") + " 00000 n \n"));
+      pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+      const pdfBytes = new Uint8Array(len);
+      let pos = 0;
+      chunks.forEach(c => { pdfBytes.set(c, pos); pos += c.length; });
+
+      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Member_Slip_${mid}_${new Date().toISOString().slice(0,10)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(isEn ? "PDF slip downloaded!" : "PDF स्लिप डाउनलोड हो गई!", "📥");
+    }
+
+    function buildPdfFromCanvas(canvas, filename) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      const binStr = atob(dataUrl.split(",")[1]);
+      const jpgBytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) jpgBytes[i] = binStr.charCodeAt(i);
+
+      const pageW = 595.28;
+      const pageH = parseFloat((pageW * (H / W)).toFixed(2));
+      const enc = new TextEncoder();
+      const chunks = [];
+      const offsets = [];
+      let len = 0;
+      const pushStr = s => { const b = enc.encode(s); chunks.push(b); len += b.length; };
+      const pushBytes = b => { chunks.push(b); len += b.length; };
+
+      pushStr("%PDF-1.4\n");
+      offsets.push(len);
+      pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+      offsets.push(len);
+      pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+      offsets.push(len);
+      pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+      offsets.push(len);
+      pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgBytes.length} >>\nstream\n`);
+      pushBytes(jpgBytes);
+      pushStr("\nendstream\nendobj\n");
+      const contentStream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+      offsets.push(len);
+      pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+      const xrefStart = len;
+      pushStr("xref\n0 6\n0000000000 65535 f \n");
+      offsets.forEach(off => pushStr(String(off).padStart(10, "0") + " 00000 n \n"));
+      pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+      const pdfBytes = new Uint8Array(len);
+      let pos = 0;
+      chunks.forEach(c => { pdfBytes.set(c, pos); pos += c.length; });
+
+      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAllMembersOutstandingPdf() {
+      const data = getAppData();
+      const isEn = getCurrentLang() === "en";
+      const period = document.getElementById("stmtPeriod").value;
+
+      let startDate = new Date();
+      let endDate = new Date();
+      let labelRange = "";
+      if (period === "week") {
+        startDate.setDate(endDate.getDate() - 7);
+        labelRange = isEn ? "Weekly (Last 7 Days)" : "साप्ताहिक (अंतिम 7 दिन)";
+      } else if (period === "cycle10") {
+        startDate.setDate(endDate.getDate() - 10);
+        labelRange = isEn ? "10-Day Billing Cycle" : "10-दिवसीय चक्र";
+      } else if (period === "month") {
+        startDate = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+        labelRange = (isEn ? "Month: " : "माह: ") + endDate.toLocaleString(isEn ? 'en-US' : 'hi-IN', { month: 'long', year: 'numeric' });
+      } else if (period === "year") {
+        startDate = new Date(endDate.getFullYear(), 0, 1);
+        labelRange = (isEn ? "Year: " : "वर्ष: ") + endDate.getFullYear();
+      } else if (period === "custom") {
+        const sStr = document.getElementById("stmtStartDate").value;
+        const eStr = document.getElementById("stmtEndDate").value;
+        if (sStr) startDate = new Date(sStr);
+        if (eStr) endDate = new Date(eStr);
+        labelRange = isEn ? `${sStr || 'Start'} to ${eStr || 'Today'}` : `${sStr || 'प्रारंभ'} से ${eStr || 'आज'}`;
+      }
+
+      const startISO = startDate.toISOString().slice(0, 10);
+      const endISO = endDate.toISOString().slice(0, 10);
+
+      let grandQty = 0, grandPayable = 0, grandPaid = 0, grandOutstanding = 0;
+      const summaryRows = (data.members || []).map(m => {
+        const cols = (data.milkCollections || []).filter(c => {
+          const d = String(c.date || "").slice(0, 10);
+          return c.memberId === m.id && d >= startISO && d <= endISO;
+        });
+        const pays = (data.memberPayments || []).filter(p => {
+          const d = String(p.date || "").slice(0, 10);
+          return p.memberId === m.id && d >= startISO && d <= endISO;
+        });
+        const qty = cols.reduce((s, c) => s + (parseFloat(c.qty) || 0), 0);
+        const payable = cols.reduce((s, c) => s + (parseFloat(c.total) || 0), 0);
+        const paid = pays.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+        const outstanding = payable - paid;
+
+        grandQty += qty;
+        grandPayable += payable;
+        grandPaid += paid;
+        grandOutstanding += outstanding;
+
+        return {
+          id: m.id,
+          name: trData(m.name),
+          village: trData(m.village),
+          qty,
+          payable,
+          paid,
+          outstanding
+        };
+      });
+
+      const canvas = document.createElement("canvas");
+      const W = 1240;
+      const rowH = 42;
+      const headerH = 290;
+      const footerH = 140;
+      const H = Math.max(1754, headerH + (summaryRows.length + 3) * rowH + footerH);
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+
+      // Header Banner
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(40, 40, W - 80, 115);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 32px Arial, sans-serif";
+      ctx.fillText(isEn ? "Dairy Mitra - All Members Outstanding Report" : "डेयरी मित्र - सभी सदस्यों की बकाया राशि रिपोर्ट", 70, 92);
+      ctx.font = "18px Arial, sans-serif";
+      ctx.fillStyle = "#dbeafe";
+      ctx.fillText(isEn ? "Member-wise Payable, Paid & Balance Summary" : "सदस्यवार देय, भुगतान और बकाया विवरण", 70, 126);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "17px Arial, sans-serif";
+      ctx.fillText((isEn ? "Date: " : "तिथि: ") + new Date().toLocaleDateString(isEn ? "en-IN" : "hi-IN"), W - 70, 90);
+      ctx.fillText((isEn ? "Period: " : "अवधि: ") + labelRange, W - 70, 124);
+      ctx.textAlign = "left";
+
+      // KPI Summary Strip
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(40, 165, W - 80, 90);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(40, 165, W - 80, 90);
+
+      const drawKpi = (lbl, val, x, color = "#0f172a") => {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 14px Arial, sans-serif";
+        ctx.fillText(lbl, x, 195);
+        ctx.fillStyle = color;
+        ctx.font = "bold 24px Arial, sans-serif";
+        ctx.fillText(val, x, 230);
+      };
+      drawKpi(isEn ? "TOTAL MEMBERS" : "कुल सदस्य", String(summaryRows.length), 65);
+      drawKpi(isEn ? "TOTAL MILK (LTR)" : "कुल दूध (लीटर)", grandQty.toFixed(1) + " Ltr", 290, "#1e40af");
+      drawKpi(isEn ? "TOTAL PAYABLE" : "कुल देय राशि", "₹" + grandPayable.toFixed(2), 540, "#059669");
+      drawKpi(isEn ? "TOTAL PAID" : "कुल भुगतान", "₹" + grandPaid.toFixed(2), 780, "#1e40af");
+      drawKpi(isEn ? "TOTAL OUTSTANDING" : "कुल बकाया राशि", "₹" + grandOutstanding.toFixed(2), 1000, "#dc2626");
+
+      // Table Header
+      let y = 285;
+      const cols = [
+        { label: isEn ? "CODE" : "कोड", x: 55 },
+        { label: isEn ? "MEMBER NAME" : "सदस्य का नाम", x: 165 },
+        { label: isEn ? "VILLAGE" : "गाँव", x: 430 },
+        { label: isEn ? "QTY (LTR)" : "मात्रा (L)", x: 610 },
+        { label: isEn ? "PAYABLE (₹)" : "देय राशि (₹)", x: 745 },
+        { label: isEn ? "PAID (₹)" : "भुगतान (₹)", x: 905 },
+        { label: isEn ? "OUTSTANDING (₹)" : "बकाया (₹)", x: 1055 }
+      ];
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(40, y, W - 80, rowH);
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 15px Arial, sans-serif";
+      cols.forEach(c => ctx.fillText(c.label, c.x, y + 27));
+      y += rowH;
+
+      // Table Rows
+      summaryRows.forEach((r, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        ctx.fillRect(40, y, W - 80, rowH);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(40, y + rowH);
+        ctx.lineTo(W - 40, y + rowH);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText(r.id, cols[0].x, y + 27);
+        ctx.font = "16px Arial, sans-serif";
+        ctx.fillText(String(r.name).slice(0, 24), cols[1].x, y + 27);
+        ctx.fillText(String(r.village).slice(0, 16), cols[2].x, y + 27);
+        ctx.fillText(r.qty.toFixed(1), cols[3].x, y + 27);
+
+        ctx.fillStyle = "#059669";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText("₹" + r.payable.toFixed(2), cols[4].x, y + 27);
+
+        ctx.fillStyle = "#1e40af";
+        ctx.fillText("₹" + r.paid.toFixed(2), cols[5].x, y + 27);
+
+        ctx.fillStyle = r.outstanding > 0 ? "#dc2626" : "#059669";
+        ctx.fillText("₹" + r.outstanding.toFixed(2), cols[6].x, y + 27);
+        y += rowH;
+      });
+
+      // Grand Total Row
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(40, y, W - 80, rowH + 4);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.strokeRect(40, y, W - 80, rowH + 4);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 17px Arial, sans-serif";
+      ctx.fillText(isEn ? "GRAND TOTAL" : "कुल योग", cols[0].x, y + 28);
+      ctx.fillText(grandQty.toFixed(1) + " L", cols[3].x, y + 28);
+      ctx.fillStyle = "#059669";
+      ctx.fillText("₹" + grandPayable.toFixed(2), cols[4].x, y + 28);
+      ctx.fillStyle = "#1e40af";
+      ctx.fillText("₹" + grandPaid.toFixed(2), cols[5].x, y + 28);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillText("₹" + grandOutstanding.toFixed(2), cols[6].x, y + 28);
+
+      // Footer
+      const fy = y + 85;
+      ctx.fillStyle = "#64748b";
+      ctx.font = "15px Arial, sans-serif";
+      ctx.fillText(isEn ? "* Computer-generated report. Dairy Mitra ERP." : "* यह रिपोर्ट कंप्यूटर जनरेटेड है। डेयरी मित्र ERP।", 45, fy);
+      ctx.strokeStyle = "#64748b";
+      ctx.beginPath();
+      ctx.moveTo(W - 260, fy - 18);
+      ctx.lineTo(W - 50, fy - 18);
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 16px Arial, sans-serif";
+      ctx.fillText(isEn ? "Dairy Operator Signature" : "डेयरी संचालक हस्ताक्षर", W - 250, fy + 6);
+
+      buildPdfFromCanvas(canvas, `All_Members_Outstanding_${new Date().toISOString().slice(0,10)}.pdf`);
+      showToast(isEn ? "All members outstanding PDF downloaded!" : "सभी सदस्यों की बकाया PDF डाउनलोड हो गई!", "📥");
     }
 
     function onStmtPeriodChange() {
@@ -3493,9 +4107,12 @@ function writeObjects(ss, sheetName, headers, list) {
         document.getElementById("stmtAvgFat").innerText = "0.0 %";
         document.getElementById("stmtAvgSnf").innerText = "0.0 %";
         document.getElementById("stmtTotalAmount").innerText = "₹0.00";
+        document.getElementById("stmtTotalPaid").innerText = "₹0.00";
+        document.getElementById("stmtBalanceDue").innerText = "₹0.00";
         document.getElementById("stmtTableBody").innerHTML = `
-          <tr><td colspan="8" style="text-align: center; color: #64748b; padding: 24px;">${getCurrentLang()==="en"?"Please select a member from the dropdown above":"कृपया ऊपर दिए गए ड्रॉपडाउन से सदस्य चुनें"}</td></tr>
+          <tr><td colspan="9" style="text-align: center; color: #64748b; padding: 24px;">${getCurrentLang()==="en"?"Please select a member from the dropdown above":"कृपया ऊपर दिए गए ड्रॉपडाउन से सदस्य चुनें"}</td></tr>
         `;
+        document.getElementById("stmtTableFoot").innerHTML = "";
         return;
       }
 
@@ -3536,50 +4153,96 @@ function writeObjects(ss, sheetName, headers, list) {
       const startISO = startDate.toISOString().slice(0, 10);
       const endISO = endDate.toISOString().slice(0, 10);
 
-      // Filter collections for this member
+      // Filter collections & payments for this member
       const memberCollections = data.milkCollections.filter(c => {
         return c.memberId === mid && c.date >= startISO && c.date <= endISO;
+      });
+      const memberPayments = (data.memberPayments || []).filter(p => {
+        return p.memberId === mid && p.date >= startISO && p.date <= endISO;
       });
 
       let totalQty = 0;
       let totalAmount = 0;
+      let totalPaid = 0;
       let weightedFatSum = 0;
       let weightedSnfSum = 0;
 
+      const combinedRows = [
+        ...memberCollections.map(c => ({ rowType: "collection", date: c.date, item: c })),
+        ...memberPayments.map(p => ({ rowType: "payment", date: p.date, item: p }))
+      ].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
       const tbody = document.getElementById("stmtTableBody");
+      const tfoot = document.getElementById("stmtTableFoot");
       tbody.innerHTML = "";
 
-      if (memberCollections.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #64748b; padding: 24px;">${getCurrentLang()==="en"?"No milk entries in this selected period.":"इस चुनी गई अवधि में कोई दूध प्रविष्टि उपलब्ध नहीं है।"}</td></tr>`;
+      const dict = i18n[getCurrentLang()] || i18n.hi;
+      if (combinedRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #64748b; padding: 24px;">${getCurrentLang()==="en"?"No milk or payment entries in this selected period.":"इस चुनी गई अवधि में कोई प्रविष्टि उपलब्ध नहीं है।"}</td></tr>`;
+        tfoot.innerHTML = "";
       } else {
-        memberCollections.forEach(c => {
-          totalQty += c.qty;
-          totalAmount += c.total;
-          weightedFatSum += (c.fat * c.qty);
-          weightedSnfSum += (c.snf * c.qty);
-
+        combinedRows.forEach(entry => {
           const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td>${c.date}</td>
-            <td><span class="badge ${c.shift.includes('Morning') ? 'badge-blue' : 'badge-green'}">${trData(c.shift)}</span></td>
-            <td>${trData(c.milkType)}</td>
-            <td><strong>${c.qty.toFixed(1)}</strong></td>
-            <td>${c.fat.toFixed(1)}%</td>
-            <td>${c.snf.toFixed(1)}%</td>
-            <td>₹${c.rate.toFixed(2)}</td>
-            <td><strong>₹${c.total.toFixed(2)}</strong></td>
-          `;
+          if (entry.rowType === "collection") {
+            const c = entry.item;
+            totalQty += c.qty;
+            totalAmount += c.total;
+            weightedFatSum += (c.fat * c.qty);
+            weightedSnfSum += (c.snf * c.qty);
+            tr.innerHTML = `
+              <td>${String(c.date || '').slice(0, 10)}</td>
+              <td><span class="badge ${c.shift.includes('Morning') ? 'badge-blue' : 'badge-green'}">${trData(c.shift)}</span></td>
+              <td>${trData(c.milkType)}</td>
+              <td><strong>${c.qty.toFixed(1)}</strong></td>
+              <td>${c.fat.toFixed(1)}%</td>
+              <td>${c.snf.toFixed(1)}%</td>
+              <td>₹${c.rate.toFixed(2)}</td>
+              <td><strong>₹${c.total.toFixed(2)}</strong></td>
+              <td style="color: #94a3b8;">-</td>
+            `;
+          } else {
+            const p = entry.item;
+            totalPaid += p.amount;
+            tr.style.background = "#f0fdf4";
+            tr.innerHTML = `
+              <td>${p.date}</td>
+              <td><span class="badge badge-green">${dict.badgePaid}</span></td>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+              <td style="color: #94a3b8;">-</td>
+              <td>
+                <strong style="color: var(--primary);">₹${p.amount.toFixed(2)}</strong>
+                <button type="button" class="btn btn-outline btn-sm no-print" style="color: var(--danger); padding: 2px 6px; margin-left: 6px;" onclick="deleteMemberPayment('${p.id}')">🗑️</button>
+              </td>
+            `;
+          }
           tbody.appendChild(tr);
         });
+
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="3">${dict.lblTotalsRow}</td>
+            <td>${totalQty.toFixed(1)} Ltr</td>
+            <td colspan="3"></td>
+            <td style="color: var(--secondary);">₹${totalAmount.toFixed(2)}</td>
+            <td style="color: var(--primary);">₹${totalPaid.toFixed(2)}</td>
+          </tr>
+        `;
       }
 
       const avgFat = totalQty > 0 ? (weightedFatSum / totalQty).toFixed(2) : "0.00";
       const avgSnf = totalQty > 0 ? (weightedSnfSum / totalQty).toFixed(2) : "0.00";
+      const balanceDue = totalAmount - totalPaid;
 
       document.getElementById("stmtTotalQty").innerText = `${totalQty.toFixed(1)} Ltr`;
       document.getElementById("stmtAvgFat").innerText = `${avgFat} %`;
       document.getElementById("stmtAvgSnf").innerText = `${avgSnf} %`;
       document.getElementById("stmtTotalAmount").innerText = `₹${totalAmount.toFixed(2)}`;
+      document.getElementById("stmtTotalPaid").innerText = `₹${totalPaid.toFixed(2)}`;
+      document.getElementById("stmtBalanceDue").innerText = `₹${balanceDue.toFixed(2)}`;
     }
 
     // --- REPORTS GENERATION ---
