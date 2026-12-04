@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dairy Mitra Fresh - Online Dairy Store</title>
+  <link rel="stylesheet" href="css/shop.css">
+</head>
+<body>
+
+  <div id="announceBar" class="announce-bar">Fresh Farm Milk &amp; Pure Dairy Delivered Daily!</div>
+
+  <header class="header">
+    <div class="brand" onclick="switchShopView('catalog')">
+      <div class="brand-logo" id="brandLogoBox">🥛</div>
+      <div>
+        <div class="brand-name" id="brandTitleText">Dairy Mitra Fresh</div>
+        <div class="brand-tagline" id="headerTaglineText">100% Pure Farm Fresh Dairy</div>
+        <div style="font-size:0.72rem;color:var(--muted);" id="buyerGreetingText">Guest Buyer</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a id="headerCallLink" href="#" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📞 Call Us</a>
+      <a id="headerMapLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📍 Location</a>
+      <button type="button" id="authBtn" class="btn btn-outline btn-sm" onclick="openAuthModal()">👤 Login / Signup</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openCartDrawer()">🛒 Cart (<span id="cartCountBadge">0</span>)</button>
+    </div>
+  </header>
+
+  <nav class="nav-strip">
+    <button type="button" class="nav-pill active" onclick="switchShopView('catalog')">🛍️ Shop Products</button>
+    <button type="button" class="nav-pill" onclick="switchShopView('orders')">📦 My Orders</button>
+    <button type="button" class="nav-pill" id="navSubsBtn" onclick="switchShopView('subscriptions')">🥛 Subscriptions</button>
+    <button type="button" class="nav-pill" onclick="switchShopView('account')">👤 My Account &amp; Addresses</button>
+    <button type="button" class="nav-pill" onclick="syncShopData(false)">🔄 Refresh</button>
+  </nav>
+
+  <main class="container">
+    <!-- VIEW 1: PRODUCT CATALOG -->
+    <section id="view-catalog" class="view-pane active">
+      <!-- NATIVE-MILK STYLE HERO SLIDESHOW -->
+      <div id="heroShowcase" class="hero-showcase">
+        <div class="hero-slides" id="heroSlidesWrap">
+          <div class="hero-slide active" id="heroSlide0" style="background-image: url('images/hero-milk-pour.jpg');"></div>
+          <div class="hero-slide" id="heroSlide1" style="background-image: url('images/gir-cows-grazing.jpg');"></div>
+          <div class="hero-slide" id="heroSlide2" style="background-image: url('images/evening-cows-return.jpg');"></div>
+        </div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-pill-badge">
+            <span class="milk-drop-anim">🥛</span>
+            <span>100% Pure • Hormone-Free • Farm to Glass</span>
+          </div>
+          <h1 id="heroTitleDisplay" class="hero-title">Pure Farm-Fresh A2 Milk</h1>
+          <p id="heroSubtitleDisplay" class="hero-sub">From free-grazing Gir cows straight to your glass every morning.</p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('shopCatalogAnchor').scrollIntoView({behavior:'smooth'})">🛍️ Shop Fresh Dairy</button>
+            <button type="button" class="btn btn-outline hero-sub-btn" onclick="switchShopView('subscriptions')">🥛 Start Daily Milk Plan</button>
+          </div>
+        </div>
+        <button type="button" class="hero-arrow hero-prev" onclick="stepHeroSlide(-1)" aria-label="Previous slide">‹</button>
+        <button type="button" class="hero-arrow hero-next" onclick="stepHeroSlide(1)" aria-label="Next slide">›</button>
+        <div class="hero-dots" id="heroDotsWrap">
+          <button type="button" class="hero-dot active" onclick="goHeroSlide(0)"></button>
+          <button type="button" class="hero-dot" onclick="goHeroSlide(1)"></button>
+          <button type="button" class="hero-dot" onclick="goHeroSlide(2)"></button>
+        </div>
+      </div>
+
+      <!-- TRUST HIGHLIGHTS STRIP -->
+      <div id="farmTrustStrip" class="trust-strip">
+        <div class="trust-item"><span>🐄</span><div><strong>Desi Gir Cows</strong><small>Free-grazing open pasture</small></div></div>
+        <div class="trust-item"><span>❄️</span><div><strong>4°C Instant Chill</strong><small>Zero preservatives or additives</small></div></div>
+        <div class="trust-item"><span>🌅</span><div><strong>Morning &amp; Evening</strong><small>Doorstep delivery in 12 hrs</small></div></div>
+        <div class="trust-item"><span>🧪</span><div><strong>Daily Fat &amp; SNF Test</strong><small>Lab-checked purity every batch</small></div></div>
+      </div>
+
+      <div id="shopCatalogAnchor" class="toolbar">
+        <div class="cat-pills" id="categoryPills"></div>
+        <div style="width: 240px; max-width: 100%;">
+          <input type="text" id="shopSearchInput" class="form-control" placeholder="Search milk, ghee, paneer..." oninput="renderCatalog()">
+        </div>
+      </div>
+      <div class="product-grid" id="shopProductGrid"></div>
+
+      <!-- FARM STORY & VISUALIZATION SHOWCASE -->
+      <section id="farmStorySection" class="farm-story-section">
+        <div class="farm-story-header">
+          <h2>🌾 Why Our Farm Milk?</h2>
+          <p>See how your daily glass of milk travels naturally from open green pastures to your home.</p>
+        </div>
+        <div class="farm-story-grid">
+          <div class="story-card">
+            <div class="story-img" id="storyImg0" style="background-image: url('images/hero-milk-pour.jpg');"></div>
+            <div class="story-body">
+              <h3>🥛 Poured Fresh, Never Reconstituted</h3>
+              <p>Rich, creamy natural milk with full cream &amp; intact A2 nutrients—poured straight from chilled stainless vessels.</p>
+            </div>
+          </div>
+          <div class="story-card">
+            <div class="story-img" id="storyImg1" style="background-image: url('images/gir-cows-grazing.jpg');"></div>
+            <div class="story-body">
+              <h3>🐄 Happy Grazing Gir Cows</h3>
+              <p>Our indigenous Gir herd grazes freely on natural green fodder in open sunlight, keeping every drop pure and wholesome.</p>
+            </div>
+          </div>
+          <div class="story-card">
+            <div class="story-img" id="storyImg2" style="background-image: url('images/evening-cows-return.jpg');"></div>
+            <div class="story-body">
+              <h3>🌇 Evening Return &amp; Morning Dispatch</h3>
+              <p>As the herd returns at sunset, evening &amp; morning milk is hygienically collected and delivered to your doorstep.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- VIEW 2: MY ORDERS -->
+    <section id="view-orders" class="view-pane">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>📦</span> <span>My Order History &amp; Live Status</span></h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Check Status</button>
+        </div>
+        <div class="card-body" id="myOrdersContainer"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: DAILY MILK SUBSCRIPTIONS -->
+    <section id="view-subscriptions" class="view-pane">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🥛</span> <span>New Daily Milk / Dairy Subscription</span></h3>
+        </div>
+        <div class="card-body">
+          <form id="subForm" onsubmit="handleCreateSubscription(event)">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
+              <div class="form-group">
+                <label for="subProduct">Select Product</label>
+                <select id="subProduct" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label for="subQty">Daily Quantity</label>
+                <input type="number" step="0.5" min="0.5" id="subQty" class="form-control" value="1" required>
+              </div>
+              <div class="form-group">
+                <label for="subFreq">Frequency</label>
+                <select id="subFreq" class="form-control">
+                  <option value="Daily">Daily (Every Day)</option>
+                  <option value="Alternate Days">Alternate Days</option>
+                  <option value="Weekends">Weekends Only</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="subSlot">Delivery Slot</label>
+                <select id="subSlot" class="form-control"></select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-secondary">➕ Start Subscription</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><span>📅</span> <span>My Active Subscriptions &amp; Vacation Pause</span></h3></div>
+        <div class="card-body" id="mySubsContainer"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MY ACCOUNT & ADDRESSES -->
+    <section id="view-account" class="view-pane">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>👤</span> <span>My Profile</span></h3>
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm" style="display:none;" onclick="logoutBuyer()">Logout</button>
+        </div>
+        <div class="card-body" id="profileBody"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><span>📍</span> <span>Saved Delivery Addresses</span></h3></div>
+        <div class="card-body">
+          <form id="addressForm" onsubmit="handleAddAddress(event)" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:16px;">
+            <input type="hidden" id="editAddrIndex" value="">
+            <input type="text" id="addrLabel" class="form-control" placeholder="Label (e.g. Home, Office)" required>
+            <input type="text" id="addrFull" class="form-control" placeholder="House No, Street, Landmark" required>
+            <div style="display:flex; gap:8px;">
+              <button type="submit" id="saveAddrBtn" class="btn btn-primary" style="flex:1;">+ Save Address</button>
+              <button type="button" id="cancelAddrEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAddressEdit()">Cancel</button>
+            </div>
+          </form>
+          <div id="savedAddressesList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- EVENING SUNSET FARM RETURN BANNER -->
+  <section id="eveningSunsetBanner" class="sunset-banner" style="background-image: url('images/evening-cows-return.jpg');">
+    <div class="sunset-overlay"></div>
+    <div class="sunset-inner">
+      <h2>🌇 Pure Dairy, Every Morning &amp; Evening</h2>
+      <p>Subscribe once and wake up to farm-fresh Gir cow milk, bilona ghee, and malai paneer.</p>
+      <button type="button" class="btn btn-secondary" onclick="switchShopView('subscriptions'); window.scrollTo({top:0,behavior:'smooth'});">📅 Subscribe for Daily Delivery</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4 id="footerBrandTitle">🥛 Dairy Mitra Fresh</h4>
+        <p id="footerAboutText" class="footer-muted">Farm-fresh pure cow &amp; buffalo milk, desi ghee, and paneer delivered daily.</p>
+        <div class="footer-badges" id="footerLegalBadges"></div>
+      </div>
+      <div class="footer-col">
+        <h4>Customer Policies</h4>
+        <ul class="footer-links">
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('contact')">📞 Contact Us</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('return')">↩️ Return &amp; Refund Policy</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('terms')">📜 Terms &amp; Conditions</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('privacy')">🔒 Privacy Policy</button></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Store &amp; Location</h4>
+        <div id="footerContactDetails" class="footer-contact-list"></div>
+        <div id="footerWaWrap" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div id="footerTextDisplay">© 2026 Dairy Mitra Fresh. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <!-- POLICY & CONTACT MODAL -->
+  <div id="policyModal" class="modal-backdrop" onclick="if(event.target===this) closePolicyModal()">
+    <div class="modal-box" style="max-width:540px;">
+      <div class="modal-header">
+        <h3 id="policyModalTitle">Policy</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePolicyModal()">✕</button>
+      </div>
+      <div class="modal-body" id="policyModalBody" style="line-height:1.65; color:#334155; font-size:0.93rem;"></div>
+    </div>
+  </div>
+
+  <!-- CART & CHECKOUT DRAWER -->
+  <div id="cartBackdrop" class="drawer-backdrop" onclick="if(event.target===this) closeCartDrawer()">
+    <div class="cart-drawer">
+      <div class="cart-head">
+        <h3>🛒 Your Cart &amp; Checkout</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeCartDrawer()">✕</button>
+      </div>
+      <div class="cart-body">
+        <div id="cartItemsList"></div>
+
+        <div id="couponSection" style="margin-top:14px; display:flex; gap:8px;">
+          <input type="text" id="couponInput" class="form-control" placeholder="Coupon Code (e.g. MILK10)">
+          <button type="button" class="btn btn-outline btn-sm" onclick="applyCoupon()">Apply</button>
+        </div>
+
+        <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+          <div class="form-group">
+            <label for="checkoutAddressSelect">Delivery Address</label>
+            <select id="checkoutAddressSelect" class="form-control" onchange="onCheckoutAddrChange()"></select>
+            <input type="text" id="checkoutManualAddr" class="form-control" style="margin-top:6px;" placeholder="Or type delivery address...">
+          </div>
+          <div class="form-group">
+            <button type="button" class="btn btn-outline btn-sm" onclick="captureGpsLocation()">📍 Use Current GPS Location</button>
+            <div id="gpsStatusText" style="font-size:0.78rem; color:var(--secondary); margin-top:4px;"></div>
+          </div>
+          <div class="form-group">
+            <label for="checkoutSlot">Delivery Slot</label>
+            <select id="checkoutSlot" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label for="checkoutPayment">Payment Method</label>
+            <select id="checkoutPayment" class="form-control" onchange="onPaymentMethodChange()"></select>
+          </div>
+          <div id="upiQrBox" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px; margin-bottom:12px; text-align:center;">
+            <div style="font-weight:700; margin-bottom:6px;">Scan or Tap to Pay via UPI</div>
+            <div id="upiIdDisplay" style="font-size:0.9rem; font-weight:700; color:var(--primary); margin-bottom:8px;"></div>
+            <a id="upiDeepLink" href="#" class="btn btn-primary btn-sm" style="margin-bottom:8px;">📱 Open UPI App</a>
+            <input type="text" id="checkoutUtr" class="form-control" placeholder="Enter UPI Ref / UTR Number (optional)">
+          </div>
+        </div>
+      </div>
+      <div class="cart-foot">
+        <div style="font-size:0.85rem; color:var(--muted); display:flex; justify-content:space-between;"><span>Subtotal:</span><strong id="cartSubtotal">₹0.00</strong></div>
+        <div style="font-size:0.85rem; color:var(--muted); display:flex; justify-content:space-between;"><span>Delivery:</span><strong id="cartDeliveryFee">₹0.00</strong></div>
+        <div id="cartDiscountRow" style="font-size:0.85rem; color:var(--secondary); display:none; justify-content:space-between;"><span>Discount:</span><strong id="cartDiscountAmt">-₹0.00</strong></div>
+        <div style="font-size:1.1rem; font-weight:800; display:flex; justify-content:space-between; margin:8px 0 12px;"><span>Grand Total:</span><span id="cartGrandTotal" style="color:var(--secondary);">₹0.00</span></div>
+        <button type="button" class="btn btn-secondary" style="width:100%; padding:12px;" onclick="placeOnlineOrder()">✅ Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUYER LOGIN / SIGNUP MODAL -->
+  <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>👤 Buyer Login / Quick Signup</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="handleBuyerAuth(event)">
+          <div class="form-group">
+            <label for="authPhone">Mobile Number (10 Digits)</label>
+            <input type="tel" id="authPhone" class="form-control" pattern="[0-9]{10}" placeholder="e.g. 9876543210" required>
+          </div>
+          <div class="form-group">
+            <label for="authPin">4-Digit PIN</label>
+            <input type="password" id="authPin" class="form-control" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" placeholder="e.g. 1234" required>
+          </div>
+          <div class="form-group">
+            <label for="authName">Full Name (Required for New Buyers)</label>
+            <input type="text" id="authName" class="form-control" placeholder="e.g. Amit Sharma">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Continue</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDER SUCCESS MODAL -->
+  <div id="orderSuccessModal" class="modal-backdrop" onclick="if(event.target===this) closeSuccessModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🎉 Order Placed Successfully!</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeSuccessModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <p id="successOrderSummary" style="margin-bottom:16px; color:#334155;"></p>
+        <a id="successWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width:100%; margin-bottom:10px;">💬 Send Order on WhatsApp</a>
+        <button type="button" class="btn btn-outline" style="width:100%;" onclick="closeSuccessModal()">Track in My Orders</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shopToast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/shop.js"></script>
+</body>
+</html>

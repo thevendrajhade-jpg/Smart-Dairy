@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <!-- Welcome Passcode Lock Popup -->
+  <div id="passcodeOverlay" class="passcode-overlay no-print">
+    <div class="passcode-card">
+      <div class="passcode-logo">🥛</div>
+      <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text);" data-i18n="welcomeTitle">Welcome to Dairy Mitra ERP</h2>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;" data-i18n="welcomeSub">Enter 4 to 6 digit passcode to continue</p>
+      <form id="passcodeUnlockForm" onsubmit="handlePasscodeUnlock(event)">
+        <input type="password" id="unlockPasscodeInput" class="form-control passcode-input" inputmode="numeric" minlength="4" maxlength="6" placeholder="••••" autocomplete="off" required>
+        <div id="passcodeErrorMsg" class="passcode-err"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;" data-i18n="btnUnlock">🔓 Unlock &amp; Enter</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar no-print">
+    <div class="sidebar-header">
+      <div class="brand-icon">🥛</div>
+      <div>
+        <div class="brand-title" data-i18n="brandTitle">डेयरी मित्र ERP</div>
+        <div class="brand-subtitle" data-i18n="brandSub">Smart Dairy Management</div>
+      </div>
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active" onclick="switchTab('dashboard')">
+        <span class="nav-icon">📊</span>
+        <span data-i18n="navDashboard">डैशबोर्ड (Overview)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('purchase')">
+        <span class="nav-icon">📥</span>
+        <span data-i18n="navPurchase">दूध खरीद (Purchase / Fat)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('store')">
+        <span class="nav-icon">🛍️</span>
+        <span data-i18n="navStore">उत्पाद बिक्री (Product Sales)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('members')">
+        <span class="nav-icon">👥</span>
+        <span data-i18n="navMembers">सदस्य सूची (Members)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('statement')">
+        <span class="nav-icon">🧾</span>
+        <span data-i18n="navStatement">सदस्य स्टेटमेंट (Passbook)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('reports')">
+        <span class="nav-icon">📈</span>
+        <span data-i18n="navReports">रिपोर्ट्स (Reports)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('calculator')">
+        <span class="nav-icon">🧮</span>
+        <span data-i18n="navCalculator">दूध कैलकुलेटर (Calculator)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('sales-items')">
+        <span class="nav-icon">📦</span>
+        <span data-i18n="navSalesItems">बिक्री आइटम (Sales Items)</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('online-orders')">
+        <span class="nav-icon">🛒</span>
+        <span data-i18n="navOnlineOrders">Online Orders</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('accounts')">
+        <span class="nav-icon">📒</span>
+        <span data-i18n="navAccounts">Accounts &amp; Journal</span>
+      </li>
+    </ul>
+    <div class="sidebar-footer">
+      <div data-i18n="footerVer">संस्करण: v2.5 (Sheet Sync)</div>
+      <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
+    </div>
+  </aside>
+
+  <!-- Main Content Wrapper -->
+  <div class="main-wrapper">
+    <!-- Topbar -->
+    <header class="topbar no-print">
+      <div class="topbar-title">
+        <h1 id="pageHeading">डैशबोर्ड (Dashboard Overview)</h1>
+      </div>
+      <div class="topbar-actions">
+        <span id="sheetSyncBadge" class="badge badge-amber sync-badge" onclick="openSyncModal()" title="Google Sheet Auto-Sync Settings">📊 <span data-i18n="syncLocal">Sheet: Local</span></span>
+        <button class="btn btn-outline btn-sm" onclick="openSyncModal()">⚙️ <span data-i18n="btnSheetSync">Google Sheet</span></button>
+        <button class="btn btn-outline btn-sm" onclick="exportDataToJSON()">💾 <span data-i18n="btnBackup">बैकअप डेटा</span></button>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('restoreJsonInput').click()">📥 <span>Restore JSON</span></button>
+        <input type="file" id="restoreJsonInput" accept=".json" style="display:none;" onchange="importDataFromJSON(event)">
+        <button class="btn btn-outline btn-sm" onclick="resetToDemoData()">🔄 <span data-i18n="btnReset">रीसेट डेटा</span></button>
+        <button class="btn btn-outline btn-sm" onclick="switchTab('settings')">⚙️ <span data-i18n="btnSettings">Settings</span></button>
+        <div class="lang-switch" role="group" aria-label="Language Switcher">
+          <button type="button" id="langBtnHi" class="lang-btn" onclick="setLanguage('hi')">हिंदी</button>
+          <button type="button" id="langBtnEn" class="lang-btn active" onclick="setLanguage('en')">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <main class="content-area">
+
+      <!-- ================= TAB 1: DASHBOARD ================= -->
+      <section id="tab-dashboard" class="tab-pane active">
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--card-accent: #3b82f6;">
+            <div class="kpi-label" data-i18n="kpiTotalMilk">कुल दूध आवक (Total Milk)</div>
+            <div class="kpi-val" id="dashTotalLiters">0 Ltr</div>
+            <div class="kpi-sub" data-i18n="kpiTotalMilkSub">आज की शिफ्ट: सुबह / शाम</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #10b981;">
+            <div class="kpi-label" data-i18n="kpiMilkPayout">दूध खरीद भुगतान (Milk Payout)</div>
+            <div class="kpi-val" id="dashTotalPayout">₹0</div>
+            <div class="kpi-sub" data-i18n="kpiMilkPayoutSub">किसानों/सदस्यों को देय राशि</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #f59e0b;">
+            <div class="kpi-label" data-i18n="kpiProductSales">डेयरी उत्पाद बिक्री (Sales)</div>
+            <div class="kpi-val" id="dashTotalSales">₹0</div>
+            <div class="kpi-sub" data-i18n="kpiProductSalesSub">दूध, घी, पनीर, दही आदि</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #8b5cf6;">
+            <div class="kpi-label" data-i18n="kpiActiveMembers">सक्रिय सदस्य (Active Members)</div>
+            <div class="kpi-val" id="dashTotalMembers">0</div>
+            <div class="kpi-sub" data-i18n="kpiActiveMembersSub">पंजीकृत दूध उत्पादक</div>
+          </div>
+        </div>
+
+        <!-- V11: Low Stock Alert & Shift/Missing Members Summary -->
+        <div id="dashLowStockAlert" style="display:none; margin-bottom:18px;"></div>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header">
+            <h3><span>⏱️</span> <span>Today's Shift Summary &amp; Missing Members</span></h3>
+            <span id="dashTodayDateBadge" class="badge badge-blue"></span>
+          </div>
+          <div class="card-body" id="dashShiftMissingBody"></div>
+        </div>
+
+        <!-- Quick Entry & Recent Collections -->
+        <div class="dash-grid-2" style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🥛</span> <span data-i18n="recentCollectionsTitle">हालिया दूध संकलन (Recent Milk Collections)</span></h3>
+              <button class="btn btn-primary btn-sm" onclick="switchTab('purchase')" data-i18n="btnNewEntry">+ नई एंट्री</button>
+            </div>
+            <div class="card-body" style="padding: 0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th data-i18n="thDate">तारीख</th>
+                      <th data-i18n="thShift">शिफ्ट</th>
+                      <th data-i18n="thMember">सदस्य</th>
+                      <th data-i18n="thType">प्रकार</th>
+                      <th data-i18n="thQtyL">मात्रा (L)</th>
+                      <th data-i18n="thFat">फैट %</th>
+                      <th data-i18n="thRateL">दर (₹/L)</th>
+                      <th data-i18n="thTotalAmt">कुल राशि (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentCollectionsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Stock & Summary -->
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📦</span> <span data-i18n="popularProductsTitle">लोकप्रिय उत्पाद (Popular Products)</span></h3>
+            </div>
+            <div class="card-body">
+              <div id="quickProductList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+              <button class="btn btn-secondary btn-sm" style="width: 100%; margin-top: 16px;" onclick="switchTab('store')" data-i18n="btnViewAllProducts">सभी उत्पाद देखें व बेचें</button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: MILK PURCHASE ================= -->
+      <section id="tab-purchase" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📥</span> <span data-i18n="milkEntryCardTitle">दूध खरीद / संकलन प्रविष्टि (Milk Purchase & Collection Entry)</span></h3>
+            <span id="purchaseFormulaBadge" class="badge badge-blue" style="cursor:pointer;" onclick="switchTab('calculator')" title="Click to edit Fat/SNF Rates">🧮 <span id="purchaseFormulaText">Fat×₹6 + SNF×₹2</span></span>
+          </div>
+          <div class="card-body">
+            <form id="milkEntryForm" onsubmit="handleMilkEntrySubmit(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="entryDate" data-i18n="lblDate">तारीख (Date)</label>
+                  <input type="date" id="entryDate" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label for="entryShift" data-i18n="lblShift">शिफ्ट (Shift)</label>
+                  <select id="entryShift" class="form-control" required>
+                    <option value="Morning (सुबह)" data-i18n="optMorning">सुबह (Morning)</option>
+                    <option value="Evening (शाम)" data-i18n="optEvening">शाम (Evening)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="entryMember" data-i18n="lblSelectMember">सदस्य / किसान चुनें (Select Member)</label>
+                  <select id="entryMember" class="form-control" required onchange="onMemberSelectChange()">
+                    <option value="">-- सदस्य चुनें --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="entryMilkType" data-i18n="lblMilkType">दूध का प्रकार (Milk Type)</label>
+                  <select id="entryMilkType" class="form-control" required onchange="calculateRate()">
+                    <option value="Cow (गाय)" data-i18n="optCow">गाय (Cow)</option>
+                    <option value="Buffalo (भैंस)" data-i18n="optBuffalo">भैंस (Buffalo)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="entryQty" data-i18n="lblQtyLtr">मात्रा - लीटर (Quantity Ltr)</label>
+                  <input type="number" step="0.1" min="0.1" id="entryQty" class="form-control" data-i18n-placeholder="phQty" placeholder="उदा. 12.5" required oninput="calculateRate()">
+                </div>
+                <div class="form-group">
+                  <label for="entryFat" data-i18n="lblFatPct">फैट प्रतिशत (Fat %)</label>
+                  <input type="number" step="0.1" min="1.0" max="15.0" id="entryFat" class="form-control" data-i18n-placeholder="phFat" placeholder="उदा. 4.2" required oninput="calculateRate()">
+                </div>
+                <div class="form-group">
+                  <label for="entrySnf" data-i18n="lblSnfPct">एस.एन.एफ (SNF %)</label>
+                  <input type="number" step="0.1" min="5.0" max="12.0" id="entrySnf" class="form-control" data-i18n-placeholder="phSnf" placeholder="उदा. 8.5" required oninput="calculateRate()">
+                </div>
+              </div>
+
+              <!-- Live Calculated Rate Box -->
+              <div class="calc-box">
+                <div class="calc-metric">
+                  <div class="label" data-i18n="lblCalcRate">निर्धारित दर (Rate / Ltr)</div>
+                  <div class="value" id="calcRateDisplay">₹0.00</div>
+                </div>
+                <div class="calc-metric">
+                  <div class="label" data-i18n="lblCalcTotal">कुल देय राशि (Total Amount)</div>
+                  <div class="value" id="calcTotalDisplay" style="color: var(--secondary);">₹0.00</div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="padding: 12px 28px; font-size: 1rem;">
+                  <span data-i18n="btnSaveEntry">💾 एंट्री सुरक्षित करें (Save Entry)</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Milk Collection Log -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📜</span> <span data-i18n="collectionRecordsTitle">संकलन रजिस्टर (Collection Records)</span></h3>
+            <div style="display: flex; gap: 10px;">
+              <input type="text" id="searchCollectionInput" class="form-control" style="width: 220px; padding: 6px 10px;" data-i18n-placeholder="phSearchCollection" placeholder="सदस्य या कोड खोजें..." oninput="renderMilkEntriesTable()">
+            </div>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thDate">तारीख</th>
+                    <th data-i18n="thShift">शिफ्ट</th>
+                    <th data-i18n="thMemberCodeName">सदस्य कोड व नाम</th>
+                    <th data-i18n="thType">प्रकार</th>
+                    <th data-i18n="thQtyL">मात्रा (L)</th>
+                    <th data-i18n="thFat">फैट %</th>
+                    <th data-i18n="thSnf">SNF %</th>
+                    <th data-i18n="thRateL">दर (₹/L)</th>
+                    <th data-i18n="thTotal">कुल (₹)</th>
+                    <th data-i18n="thAction">कार्रवाई</th>
+                  </tr>
+                </thead>
+                <tbody id="milkEntriesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: PRODUCT STORE & SALES ================= -->
+      <section id="tab-store" class="tab-pane">
+        <!-- New Sale / Purchase Form -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🛍️</span> <span data-i18n="productSaleCardTitle">डेयरी उत्पाद बिक्री प्रविष्टि (Dairy Product Sell & Purchase)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
+          </div>
+          <div class="card-body">
+            <form id="productSaleForm" onsubmit="handleProductSaleSubmit(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="saleDate" data-i18n="lblDate">तारीख (Date)</label>
+                  <input type="date" id="saleDate" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label for="saleCustomer" data-i18n="lblCustomer">ग्राहक / सदस्य नाम (Customer/Member)</label>
+                  <input type="text" id="saleCustomer" class="form-control" data-i18n-placeholder="phCustomer" placeholder="उदा. रमेश कुमार / Cash" required>
+                </div>
+                <div class="form-group">
+                  <label for="saleProduct" data-i18n="lblSelectProduct">उत्पाद चुनें (Select Product)</label>
+                  <select id="saleProduct" class="form-control" onchange="onProductSelectChange()">
+                    <option value="">-- उत्पाद चुनें --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="saleRate" data-i18n="lblRateUnit">दर प्रति इकाई (Rate ₹)</label>
+                  <input type="number" step="0.01" min="0" id="saleRate" class="form-control" placeholder="0.00" oninput="calcProductTotal()">
+                </div>
+                <div class="form-group">
+                  <label for="saleQty" data-i18n="lblQuantity">मात्रा (Quantity)</label>
+                  <input type="number" step="0.01" min="0.01" id="saleQty" class="form-control" value="1" placeholder="1" oninput="calcProductTotal()">
+                </div>
+                <div class="form-group">
+                  <label for="salePaymentMode" data-i18n="lblPaymentMode">भुगतान माध्यम (Payment Mode)</label>
+                  <select id="salePaymentMode" class="form-control">
+                    <option value="नकद (Cash)" data-i18n="optCash">नकद (Cash)</option>
+                    <option value="ऑनलाइन UPI" data-i18n="optUpi">ऑनलाइन UPI</option>
+                    <option value="उधार (Credit / Member Account)" data-i18n="optCredit">उधार (Credit / Member Account)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+                <button type="button" class="btn btn-primary" onclick="addInhouseCartItem()">➕ Add Item to Bill Cart</button>
+              </div>
+
+              <div id="inhouseCartBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px; display:none;">
+                <div style="font-weight:700; margin-bottom:8px;">🛒 Current Bill Items (<span id="inhouseCartCount">0</span>)</div>
+                <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr><th>Product</th><th>Rate (₹)</th><th>Qty</th><th>Subtotal (₹)</th><th>Remove</th></tr>
+                    </thead>
+                    <tbody id="inhouseCartTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="calc-box">
+                <div class="calc-metric">
+                  <div class="label" data-i18n="lblBillAmount">बिल राशि (Bill Amount)</div>
+                  <div class="value" id="saleTotalDisplay" style="color: var(--secondary);">₹0.00</div>
+                </div>
+                <button type="submit" class="btn btn-secondary" style="padding: 12px 28px;">
+                  <span data-i18n="btnRecordSale">🛒 बिल जनरेट करें (Record Sale)</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Products Catalog Cards -->
+        <h3 style="margin-bottom: 12px; font-weight: 700;" data-i18n="productCatalogTitle">उत्पाद सूची व स्टॉक दरें (Product Catalog)</h3>
+        <div class="product-grid" id="productCatalogGrid"></div>
+
+        <!-- Sales Log Table -->
+        <div class="card" style="margin-top: 24px;">
+          <div class="card-header">
+            <h3><span>📋</span> <span data-i18n="salesHistoryTitle">हालिया उत्पाद बिक्री रिकॉर्ड (Product Sales History)</span></h3>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thDate">तारीख</th>
+                    <th data-i18n="thBillNo">बिल नंबर</th>
+                    <th data-i18n="thCustomer">ग्राहक / सदस्य</th>
+                    <th data-i18n="thProduct">उत्पाद</th>
+                    <th data-i18n="thQty">मात्रा</th>
+                    <th data-i18n="thRate">दर (₹)</th>
+                    <th data-i18n="thTotalPrice">कुल मूल्य (₹)</th>
+                    <th data-i18n="thPayment">भुगतान</th>
+                    <th data-i18n="thDelete">हटाएं</th>
+                  </tr>
+                </thead>
+                <tbody id="productSalesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: MEMBERS MANAGEMENT ================= -->
+      <section id="tab-members" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3><span>👤</span> <span id="memberFormTitle" data-i18n="addMemberCardTitle">नया सदस्य / किसान जोड़ें (Add New Member)</span></h3>
+          </div>
+          <div class="card-body">
+            <form id="addMemberForm" onsubmit="handleAddMember(event)">
+              <input type="hidden" id="editMemberOldId" value="">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="memberCode" data-i18n="lblMemberCode">सदस्य कोड (Member Code / ID)</label>
+                  <input type="text" id="memberCode" class="form-control" data-i18n-placeholder="phMemberCode" placeholder="उदा. M-106" required>
+                </div>
+                <div class="form-group">
+                  <label for="memberName" data-i18n="lblFullName">पूरा नाम (Full Name)</label>
+                  <input type="text" id="memberName" class="form-control" data-i18n-placeholder="phMemberName" placeholder="उदा. सुरेश यादव" required>
+                </div>
+                <div class="form-group">
+                  <label for="memberPhone" data-i18n="lblMobile">मोबाइल नंबर (Mobile No.)</label>
+                  <input type="tel" id="memberPhone" class="form-control" data-i18n-placeholder="phMobile" placeholder="उदा. 9876543210" required>
+                </div>
+                <div class="form-group">
+                  <label for="memberVillage" data-i18n="lblVillage">गाँव / पता (Village / Address)</label>
+                  <input type="text" id="memberVillage" class="form-control" data-i18n-placeholder="phVillage" placeholder="उदा. रामपुर" required>
+                </div>
+                <div class="form-group">
+                  <label for="memberMilkPref" data-i18n="lblMilkCat">दूध श्रेणी (Milk Category)</label>
+                  <select id="memberMilkPref" class="form-control">
+                    <option value="Cow & Buffalo" data-i18n="optBothMilk">गाय व भैंस दोनों (Cow & Buffalo)</option>
+                    <option value="Cow Only" data-i18n="optCowOnly">केवल गाय (Cow Only)</option>
+                    <option value="Buffalo Only" data-i18n="optBuffOnly">केवल भैंस (Buffalo Only)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="memberBank" data-i18n="lblBankUpi">बैंक खाता / UPI (Bank / UPI ID)</label>
+                  <input type="text" id="memberBank" class="form-control" data-i18n-placeholder="phBank" placeholder="SBI A/c या UPI ID">
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveMemberBtn" class="btn btn-primary" data-i18n="btnRegisterMember">+ सदस्य पंजीकृत करें (Register Member)</button>
+                <button type="button" id="cancelMemberEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelMemberEdit()" data-i18n="btnCancel">रद्द करें</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><span>👥</span> <span data-i18n="membersDirTitle">पंजीकृत सदस्य डायरेक्टरी (Registered Members)</span></h3>
+            <input type="text" id="searchMemberInput" class="form-control" style="width: 240px; padding: 6px 12px;" data-i18n-placeholder="phSearchMember" placeholder="नाम, कोड या गाँव से खोजें..." oninput="renderMembersTable()">
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thCode">कोड</th>
+                    <th data-i18n="thName">नाम</th>
+                    <th data-i18n="thMobile">मोबाइल</th>
+                    <th data-i18n="thVillage">गाँव</th>
+                    <th data-i18n="thMilkCat">दूध श्रेणी</th>
+                    <th data-i18n="thBank">बैंक / UPI</th>
+                    <th data-i18n="thEdit">Edit</th>
+                    <th data-i18n="thViewStmt">स्टेटमेंट देखें</th>
+                  </tr>
+                </thead>
+                <tbody id="membersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 5: MEMBER STATEMENT (PASSBOOK) ================= -->
+      <section id="tab-statement" class="tab-pane">
+        <div class="card no-print">
+          <div class="card-header">
+            <h3><span>🧾</span> <span data-i18n="stmtCardTitle">सदस्य स्तर स्टेटमेंट व बिलिंग (Member Level Statement & Bill Slip)</span></h3>
+            <button class="btn btn-secondary btn-sm" onclick="downloadAllMembersOutstandingPdf()" data-i18n="btnPrintSlip">🖨️ स्टेटमेंट प्रिंट करें (Print Bill Slip)</button>
+          </div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="stmtMemberSelect" data-i18n="lblSelectMember">सदस्य चुनें (Select Member)</label>
+                <select id="stmtMemberSelect" class="form-control" onchange="generateMemberStatement()">
+                  <option value="">-- सदस्य चुनें --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="stmtPeriod" data-i18n="lblPeriod">अवधि (Period Filter)</label>
+                <select id="stmtPeriod" class="form-control" onchange="onStmtPeriodChange()">
+                  <option value="week" data-i18n="optWeek">साप्ताहिक (अंतिम 7 दिन)</option>
+                  <option value="cycle10" data-i18n="optCycle10">10-दिवसीय चक्र (10-Day Cycle)</option>
+                  <option value="month" selected data-i18n="optMonth">मासिक (इस माह)</option>
+                  <option value="year" data-i18n="optYear">वार्षिक (इस वर्ष)</option>
+                  <option value="custom" data-i18n="optCustom">कस्टम तारीख (Custom Range)</option>
+                </select>
+              </div>
+              <div class="form-group" id="stmtCustomStartGroup" style="display: none;">
+                <label for="stmtStartDate" data-i18n="lblFromDate">शुरुआती तारीख (From)</label>
+                <input type="date" id="stmtStartDate" class="form-control" onchange="generateMemberStatement()">
+              </div>
+              <div class="form-group" id="stmtCustomEndGroup" style="display: none;">
+                <label for="stmtEndDate" data-i18n="lblToDate">अंतिम तारीख (To)</label>
+                <input type="date" id="stmtEndDate" class="form-control" onchange="generateMemberStatement()">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rendered Statement Bill -->
+        <div class="card" id="printableStatementCard">
+          <div class="statement-header">
+            <div>
+              <h2 style="font-size: 1.5rem; font-weight: 800;" data-i18n="slipHeading">डेयरी मित्र - सदस्य दूध भुगतान पर्ची</h2>
+              <div style="font-size: 0.9rem; opacity: 0.9;" data-i18n="slipSub">Smart Dairy Milk Producer Statement & Passbook</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 0.85rem;"><span data-i18n="lblIssueDate">स्टेटमेंट जारी तिथि:</span> <span id="stmtIssueDate">-</span></div>
+              <div style="font-size: 0.85rem;"><span data-i18n="lblBillingCycle">बिलिंग चक्र:</span> <strong id="stmtCycleRange">-</strong></div>
+            </div>
+          </div>
+
+          <div class="statement-details">
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtCode">सदस्य कोड</div>
+              <div class="val" id="stmtMemberCode">-</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtName">सदस्य का नाम</div>
+              <div class="val" id="stmtMemberName">-</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtVillage">गाँव / पता</div>
+              <div class="val" id="stmtMemberVillage">-</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtBank">बैंक खाता / UPI</div>
+              <div class="val" id="stmtMemberBank">-</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtTotalQty">कुल दूध मात्रा</div>
+              <div class="val" id="stmtTotalQty" style="color: var(--primary);">0 Ltr</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtAvgFat">औसत फैट %</div>
+              <div class="val" id="stmtAvgFat">0.0 %</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtAvgSnf">औसत SNF %</div>
+              <div class="val" id="stmtAvgSnf">0.0 %</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtTotalAmt">कुल देय राशि</div>
+              <div class="val" id="stmtTotalAmount" style="color: var(--secondary); font-size: 1.2rem;">₹0.00</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtTotalPaid">कुल भुगतान (Paid)</div>
+              <div class="val" id="stmtTotalPaid" style="color: var(--primary); font-size: 1.2rem;">₹0.00</div>
+            </div>
+            <div class="detail-item">
+              <div class="lbl" data-i18n="lblStmtBalanceDue">शेष राशि (Balance)</div>
+              <div class="val" id="stmtBalanceDue" style="color: var(--danger); font-size: 1.2rem;">₹0.00</div>
+            </div>
+          </div>
+
+          <!-- Manual Payment Entry + Save + Print / Download Slip -->
+          <div class="stmt-pay-bar no-print">
+            <div class="form-group">
+              <label for="stmtPaidDate" data-i18n="lblPaidDate">भुगतान तिथि (Payment Date)</label>
+              <input type="date" id="stmtPaidDate" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="stmtPaidAmount" data-i18n="lblPaidAmount">भुगतान राशि (Paid Amount ₹)</label>
+              <input type="number" step="0.01" min="0" id="stmtPaidAmount" class="form-control" placeholder="0.00">
+            </div>
+            <div class="stmt-pay-actions">
+              <button type="button" class="btn btn-primary btn-sm" style="min-height: 40px; padding: 0 18px;" onclick="saveAndPrintMemberSlip()">💾🖨️ <span data-i18n="btnSaveAndPrint">Save &amp; Print Slip</span></button>
+              <button type="button" class="btn btn-outline btn-sm" style="min-height: 40px; background:#fff;" onclick="downloadMemberPdfSlip()">📥 <span data-i18n="btnDownloadSlip">Download PDF</span></button>
+              <button type="button" class="btn btn-secondary btn-sm" style="min-height: 40px;" onclick="sendStatementWhatsApp()">💬 <span>WhatsApp Slip</span></button>
+            </div>
+          </div>
+
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thDate">तारीख</th>
+                    <th data-i18n="thShift">शिफ्ट</th>
+                    <th data-i18n="thMilkType">दूध प्रकार</th>
+                    <th data-i18n="thQtyL">मात्रा (Ltr)</th>
+                    <th data-i18n="thFat">फैट %</th>
+                    <th data-i18n="thSnf">SNF %</th>
+                    <th data-i18n="thRateL">दर (₹/Ltr)</th>
+                    <th data-i18n="thTotalAmt">कुल राशि (₹)</th>
+                    <th data-i18n="thPaidAmt">भुगतान राशि (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="stmtTableBody">
+                  <tr>
+                    <td colspan="9" style="text-align: center; color: #64748b; padding: 24px;">कृपया ऊपर से सदस्य और अवधि चुनें</td>
+                  </tr>
+                </tbody>
+                <tfoot id="stmtTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div style="padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; border-top: 1px solid var(--border);">
+            <div style="font-size: 0.85rem; color: #64748b;">
+              <span data-i18n="slipFooterNote">* यह पर्ची कंप्यूटर जनरेटेड है। किसी भी विसंगति पर डेयरी संचालक से संपर्क करें।</span>
+            </div>
+            <div style="text-align: center; border-top: 1px dashed #94a3b8; width: 180px; padding-top: 6px; font-size: 0.9rem; font-weight: 600;">
+              <span data-i18n="slipSignature">डेयरी संचालक हस्ताक्षर</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 6: REPORTS ================= -->
+      <section id="tab-reports" class="tab-pane">
+        <div class="sub-tabs no-print" id="reportModuleTabs">
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('milk')">🥛 1. Milk Purchase</button>
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('inhouse')">🏪 2. In-House Counter</button>
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('online')">🛒 3. Online &amp; Subscriptions</button>
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('accounts')">📒 4. Accounts &amp; Ledger</button>
+          <button type="button" class="sub-tab-btn active" onclick="setReportModule('all')">📊 5. Combined P&amp;L</button>
+        </div>
+        <div class="card no-print">
+          <div class="card-header">
+            <h3><span>📈</span> <span data-i18n="reportsCardTitle">आवधिक रिपोर्ट्स (Weekly, Monthly, Yearly Analysis)</span></h3>
+            <div style="display: flex; gap: 10px; flex-wrap:wrap; align-items:center;">
+              <select id="reportModuleSelect" class="form-control" style="width: 210px;" onchange="setReportModule(this.value)">
+                <option value="all">📊 5. Combined P&amp;L (All)</option>
+                <option value="milk">🥛 1. Milk Purchase</option>
+                <option value="inhouse">🏪 2. In-House Counter</option>
+                <option value="online">🛒 3. Online &amp; Subscriptions</option>
+                <option value="accounts">📒 4. Accounts &amp; Ledger</option>
+              </select>
+              <select id="reportPeriodSelect" class="form-control" style="width: 190px;" onchange="onReportPeriodChange()">
+                <option value="today">Today</option>
+                <option value="tomorrow">Tomorrow</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7" data-i18n="optRep7">Last 7 Days (Weekly)</option>
+                <option value="30" selected data-i18n="optRep30">Last 30 Days (Monthly)</option>
+                <option value="365" data-i18n="optRep365">Last 365 Days (Yearly)</option>
+                <option value="all" data-i18n="optRepAll">All Time Data</option>
+                <option value="custom">Custom Date Range</option>
+              </select>
+              <input type="date" id="repCustomFrom" class="form-control" style="width:145px; display:none;" onchange="generatePeriodicReports()">
+              <input type="date" id="repCustomTo" class="form-control" style="width:145px; display:none;" onchange="generatePeriodicReports()">
+              <button class="btn btn-primary btn-sm" onclick="exportReportToCSV()" data-i18n="btnExportCsv">📥 CSV डाउनलोड करें</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="repMainKpiGrid" class="kpi-grid">
+              <div class="kpi-card" style="--card-accent: #3b82f6;">
+                <div class="kpi-label" data-i18n="repKpiMilk">कुल दूध संकलन</div>
+                <div class="kpi-val" id="repTotalLiters">0 L</div>
+                <div class="kpi-sub" id="repCowBuffRatio">गाय: 0L | भैंस: 0L</div>
+              </div>
+              <div class="kpi-card" style="--card-accent: #ef4444;">
+                <div class="kpi-label" data-i18n="repKpiCost">दूध खरीद खर्च</div>
+                <div class="kpi-val" id="repPurchaseCost">₹0</div>
+                <div class="kpi-sub"><span data-i18n="lblAvgRate">औसत दर:</span> <span id="repAvgRate">₹0/L</span></div>
+              </div>
+              <div class="kpi-card" style="--card-accent: #10b981;">
+                <div class="kpi-label" data-i18n="repKpiSales">उत्पाद व दूध बिक्री आय</div>
+                <div class="kpi-val" id="repSalesIncome">₹0</div>
+                <div class="kpi-sub"><span data-i18n="lblTotalBills">कुल बिक्री बिल:</span> <span id="repSalesCount">0</span></div>
+              </div>
+              <div class="kpi-card" style="--card-accent: #f59e0b;">
+                <div class="kpi-label" data-i18n="repKpiNet">नेट लाभ / स्थिति (Net Cashflow)</div>
+                <div class="kpi-val" id="repNetProfit">₹0</div>
+                <div class="kpi-sub" data-i18n="lblNetSub">बिक्री आय - दूध खरीद</div>
+              </div>
+            </div>
+
+            <!-- Detailed Breakdowns -->
+            <div id="repMainTablesGrid" class="rep-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+              <div class="card">
+                <div class="card-header">
+                  <h3><span>🥛</span> <span data-i18n="topSuppliersTitle">टॉप दूध आपूर्तिकर्ता (Top Suppliers)</span></h3>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                  <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th data-i18n="thMemberName">सदस्य नाम</th>
+                        <th data-i18n="thTotalQtyL">कुल मात्रा (Ltr)</th>
+                        <th data-i18n="thTotalPay">कुल भुगतान (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="repTopMembersTbody"></tbody>
+                  </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3><span>🧀</span> <span data-i18n="prodWiseSalesTitle">उत्पादवार बिक्री आय (Productwise Sales)</span></h3>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                  <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th data-i18n="thProductName">उत्पाद नाम</th>
+                        <th data-i18n="thSoldQty">बिकी मात्रा</th>
+                        <th data-i18n="thTotalRev">कुल आय (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="repProductSalesTbody"></tbody>
+                  </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="repExtraModulePanel" style="margin-top: 20px; display: none;"></div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= TAB 7: MILK RATE CALCULATOR ================= -->
+      <section id="tab-calculator" class="tab-pane">
+        <div class="card" style="max-width: 760px; margin: 0 auto;">
+          <div class="card-header">
+            <h3><span>🧮</span> <span data-i18n="calcCardTitle">दूध दर कैलकुलेटर (Milk Rate Calculator)</span></h3>
+            <span class="badge badge-green" data-i18n="calcSyncedBadge">● दूध खरीद से जुड़ा हुआ (Linked to Purchase)</span>
+          </div>
+          <div class="card-body">
+            <div class="seg-toggle" role="tablist">
+              <button type="button" id="calcTypeCowBtn" class="seg-btn active" onclick="setCalcMilkType('cow')" data-i18n="calcCowBtn">Cow Milk</button>
+              <button type="button" id="calcTypeBuffBtn" class="seg-btn" onclick="setCalcMilkType('buffalo')" data-i18n="calcBuffBtn">Buffalo Milk</button>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
+              <div class="form-group">
+                <label for="toolFatPct" data-i18n="lblFatPct">फैट प्रतिशत (Fat %)</label>
+                <input type="number" step="0.1" min="0" id="toolFatPct" class="form-control" value="4" oninput="updateCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolSnfPct" data-i18n="lblSnfPct">एस.एन.एफ (SNF %)</label>
+                <input type="number" step="0.1" min="0" id="toolSnfPct" class="form-control" value="8.5" oninput="updateCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolFatRate" data-i18n="lblFatRate">फैट दर (Fat Rate ₹)</label>
+                <input type="number" step="0.1" min="0" id="toolFatRate" class="form-control" value="6" oninput="saveAndRunCalculatorTool()">
+              </div>
+              <div class="form-group">
+                <label for="toolSnfRate" data-i18n="lblSnfRate">SNF दर (SNF Rate ₹)</label>
+                <input type="number" step="0.1" min="0" id="toolSnfRate" class="form-control" value="2" oninput="saveAndRunCalculatorTool()">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+              <label for="toolQtyLtr" data-i18n="lblCalcQty">दूध की मात्रा - लीटर (Milk Quantity Litre)</label>
+              <input type="number" step="0.1" min="0" id="toolQtyLtr" class="form-control" value="1" oninput="updateCalculatorTool()">
+            </div>
+
+            <div class="calc-result-panel">
+              <div>
+                <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;" data-i18n="lblTotalMilkAmt">कुल दूध राशि (Total Milk Amount)</div>
+                <div id="toolTotalAmount" style="font-size: 2rem; font-weight: 800; color: var(--secondary); margin: 4px 0;">₹41.00</div>
+                <div style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="lblRatePerLitre">दर प्रति लीटर (Rate per litre)</div>
+              </div>
+              <div style="text-align: right;">
+                <div id="toolRatePerLitre" style="font-size: 1.25rem; font-weight: 800; color: var(--text);">₹41.00</div>
+                <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" onclick="applyCalcToPurchase()" data-i18n="btnUseInPurchase">
+                  📥 दूध खरीद में उपयोग करें (Use in Purchase)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= TAB 8: SALES ITEMS MANAGEMENT ================= -->
+      <section id="tab-sales-items" class="tab-pane">
+        <!-- Category Add / Edit Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🏷️</span> <span data-i18n="catMgrTitle">श्रेणी प्रबंधन (Category Add / Edit)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
+          </div>
+          <div class="card-body">
+            <form id="categoryForm" onsubmit="handleSaveCategory(event)" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+              <input type="hidden" id="editCategoryOldName" value="">
+              <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="categoryNameInput" data-i18n="lblCategoryName">श्रेणी का नाम (Category Name)</label>
+                <input type="text" id="categoryNameInput" class="form-control" data-i18n-placeholder="phCategoryName" placeholder="उदा. Ghee, Paneer, Sweets" required>
+              </div>
+              <button type="submit" id="saveCategoryBtn" class="btn btn-primary btn-sm" style="min-height: 40px;" data-i18n="btnAddCategory">+ श्रेणी जोड़ें (Add Category)</button>
+              <button type="button" id="cancelCategoryEditBtn" class="btn btn-outline btn-sm" style="display:none; min-height: 40px;" onclick="cancelCategoryEdit()" data-i18n="btnCancel">रद्द करें</button>
+            </form>
+            <div id="categoryChipsList" class="cat-chips"></div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Sales Item Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📦</span> <span id="salesItemFormTitle" data-i18n="salesItemFormAddTitle">नया बिक्री आइटम जोड़ें (Add / Edit Sales Item)</span></h3>
+          </div>
+          <div class="card-body">
+            <form id="salesItemForm" onsubmit="handleSaveSalesItem(event)">
+              <input type="hidden" id="editItemId" value="">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="itemNameInput" data-i18n="lblItemName">आइटम का नाम (Item Name)</label>
+                  <input type="text" id="itemNameInput" class="form-control" data-i18n-placeholder="phItemName" placeholder="उदा. Desi Cow Ghee" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemCategorySelect" data-i18n="lblItemCategory">श्रेणी (Category)</label>
+                  <select id="itemCategorySelect" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="itemUnitInput" data-i18n="lblItemUnit">इकाई / पैक (Unit / KG / ML)</label>
+                  <input type="text" id="itemUnitInput" class="form-control" data-i18n-placeholder="phItemUnit" placeholder="उदा. 500Ml, 500G, Kg, Ltr" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemStockInput" data-i18n="lblItemQty">स्टॉक मात्रा (Stock Qty)</label>
+                  <input type="number" step="0.1" min="0" id="itemStockInput" class="form-control" value="0" placeholder="100">
+                </div>
+                <div class="form-group">
+                  <label for="itemRateInput" data-i18n="lblItemRate">विक्रय दर (Rate ₹)</label>
+                  <input type="number" step="0.01" min="0" id="itemRateInput" class="form-control" placeholder="0.00" required>
+                </div>
+                <div class="form-group">
+                  <label for="itemDescInput" data-i18n="lblItemDesc">विवरण (Description)</label>
+                  <input type="text" id="itemDescInput" class="form-control" data-i18n-placeholder="phItemDesc" placeholder="उदा. Pure A2 Cow Ghee 500ml jar">
+                </div>
+                <div class="form-group">
+                  <label for="itemImageInput">Image URL (Optional)</label>
+                  <input type="url" id="itemImageInput" class="form-control" placeholder="https://.../product.jpg">
+                </div>
+                <div class="form-group">
+                  <label for="itemInStockInput">Stock Status</label>
+                  <select id="itemInStockInput" class="form-control">
+                    <option value="true">In Stock (Available)</option>
+                    <option value="false">Out of Stock (Hidden/Disabled)</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveItemBtn" class="btn btn-primary" data-i18n="btnSaveItem">💾 आइटम सेव करें (Save Item)</button>
+                <button type="button" id="cancelItemEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelSalesItemEdit()" data-i18n="btnCancel">रद्द करें</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Sales Items Table -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📋</span> <span data-i18n="salesItemsTableTitle">बिक्री आइटम सूची (Sales_Items Table)</span></h3>
+            <input type="text" id="searchSalesItemInput" class="form-control" style="width: 240px; padding: 6px 12px;" data-i18n-placeholder="phSearchItem" placeholder="आइटम या श्रेणी खोजें..." oninput="renderSalesItemsTab()">
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thItemName">आइटम नाम (Item Name)</th>
+                    <th data-i18n="thCategory">श्रेणी (Category)</th>
+                    <th data-i18n="thUnit">इकाई (Unit)</th>
+                    <th data-i18n="thStockQty">स्टॉक (Qty)</th>
+                    <th data-i18n="thRate">दर (₹)</th>
+                    <th data-i18n="thDesc">विवरण (Description)</th>
+                    <th data-i18n="thAction">कार्रवाई</th>
+                  </tr>
+                </thead>
+                <tbody id="salesItemsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 10: ONLINE ORDERS & DISPATCH ================= -->
+      <section id="tab-online-orders" class="tab-pane">
+        <div class="sub-tabs">
+          <button type="button" class="sub-tab-btn active" onclick="setOnlineSubTab('orders')">📦 All Online Orders</button>
+          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('delivery')">🚚 Delivery Boy View</button>
+          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('subscriptions')">📅 Today's Subscriptions</button>
+          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('buyers')">👥 Buyers &amp; Monthly Khata</button>
+          <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="pullFromGoogleSheet(false)">🔄 Sync Orders</button>
+        </div>
+
+        <div id="onlineOrdersPanel">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🛒</span> <span id="onlineOrdersHeading">Online Portal Orders (shop.html)</span></h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select id="deliverySlotFilter" class="form-control" style="width: 160px;" onchange="renderOnlineOrdersTab()">
+                  <option value="all">All Slots</option>
+                  <option value="Morning">Morning Slot</option>
+                  <option value="Evening">Evening Slot</option>
+                </select>
+                <select id="onlineStatusFilter" class="form-control" style="width: 180px;" onchange="renderOnlineOrdersTab()">
+                <option value="all">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Confirmed">Confirmed</option>
+                <option value="Out for Delivery">Out for Delivery</option>
+                <option value="Delivered">Delivered</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order ID &amp; Date</th>
+                      <th>Buyer &amp; Phone</th>
+                      <th>Items</th>
+                      <th>Slot &amp; Payment</th>
+                      <th>Address / GPS</th>
+                      <th>Total (₹)</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="onlineOrdersTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="onlineSubscriptionsPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📅</span> <span>Daily Milk Subscriptions &amp; Today's Dispatch</span></h3>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span class="badge badge-blue" id="subDispatchSummaryBadge">0 Active</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="generateTodaysSubscriptionDispatch()">⚡ Generate Today's Dispatch</button>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Sub ID</th>
+                      <th>Buyer &amp; Phone</th>
+                      <th>Product &amp; Qty</th>
+                      <th>Frequency &amp; Slot</th>
+                      <th>Address / GPS</th>
+                      <th>Today Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="onlineSubsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="onlineBuyersPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>👥</span> <span>Registered Buyers &amp; Monthly Khata Approval</span></h3>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Buyer ID</th>
+                      <th>Name &amp; Phone</th>
+                      <th>Allow Monthly Khata</th>
+                      <th>Khata Billed</th>
+                      <th>Khata Paid</th>
+                      <th>Balance Due</th>
+                      <th>Record Payment</th>
+                    </tr>
+                  </thead>
+                  <tbody id="onlineBuyersTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 11: ACCOUNTS & JOURNAL ================= -->
+      <section id="tab-accounts" class="tab-pane">
+        <div class="kpi-grid" id="accountBalancesGrid"></div>
+
+        <div class="sub-tabs">
+          <button type="button" class="sub-tab-btn active" onclick="setAccountsSubTab('vouchers')">📝 Journal Vouchers (Dr./Cr.)</button>
+          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('wallets')">🏦 Cash / Bank / Wallet Master</button>
+          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('ledgers')">📚 Ledger Heads (Assets/Liabilities)</button>
+        </div>
+
+        <!-- Vouchers Sub-tab -->
+        <div id="accVouchersPanel">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📝</span> <span id="voucherFormTitle">New Journal Entry (Expense Dr. / Receipt Cr. / Contra)</span></h3>
+            </div>
+            <div class="card-body">
+              <form id="journalVoucherForm" onsubmit="handleSaveJournalEntry(event)">
+                <input type="hidden" id="editVoucherId" value="">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="vDate">Date</label>
+                    <input type="date" id="vDate" class="form-control" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="vType">Entry Type</label>
+                    <select id="vType" class="form-control" onchange="populateVoucherDropdowns()" required>
+                      <option value="Expense">💸 Expense / Payment (Dr.)</option>
+                      <option value="Receipt">💰 Receipt / Income (Cr.)</option>
+                      <option value="Contra">🔄 Contra / Transfer</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="vLedger" id="vLedgerLabel">Ledger Head (Expense/Income)</label>
+                    <select id="vLedger" class="form-control" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="vAccount" id="vAccountLabel">Payment Mode (Cash/Bank/Wallet)</label>
+                    <select id="vAccount" class="form-control" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="vAmount">Amount (₹)</label>
+                    <input type="number" step="0.01" min="0.01" id="vAmount" class="form-control" placeholder="0.00" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="vParty">Party / Reference</label>
+                    <input type="text" id="vParty" class="form-control" placeholder="e.g. Petrol Pump / Staff">
+                  </div>
+                  <div class="form-group">
+                    <label for="vNarration">Narration / Note</label>
+                    <input type="text" id="vNarration" class="form-control" placeholder="Details...">
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="submit" id="saveVoucherBtn" class="btn btn-primary">💾 Save Journal Entry</button>
+                  <button type="button" id="cancelVoucherEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelVoucherEdit()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📜</span> <span>Journal Register</span></h3>
+              <input type="text" id="searchVoucherInput" class="form-control" style="width:220px;" placeholder="Search ledger, party..." oninput="renderAccountsTab()">
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Voucher</th>
+                      <th>Type</th>
+                      <th>Ledger / To A/c</th>
+                      <th>Cash / Bank / Wallet</th>
+                      <th>Amount (₹)</th>
+                      <th>Party &amp; Narration</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journalEntriesTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cash / Bank / Wallet Master Sub-tab -->
+        <div id="accWalletsPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🏦</span> <span id="walletFormTitle">Add / Edit Cash, Bank Account or Wallet</span></h3>
+            </div>
+            <div class="card-body">
+              <form id="walletAccountForm" onsubmit="handleSaveAccountMaster(event)">
+                <input type="hidden" id="editAccountMasterId" value="">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="accMasterName">Account Name</label>
+                    <input type="text" id="accMasterName" class="form-control" placeholder="e.g. SBI Current / PhonePe Wallet" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="accMasterType">Account Type</label>
+                    <select id="accMasterType" class="form-control" required>
+                      <option value="Cash">Cash</option>
+                      <option value="Bank">Bank Account</option>
+                      <option value="Wallet">Digital Wallet (UPI/Paytm)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="accMasterNo">Account No / UPI ID (Optional)</label>
+                    <input type="text" id="accMasterNo" class="form-control" placeholder="e.g. A/c 1234 or dairy@upi">
+                  </div>
+                  <div class="form-group">
+                    <label for="accMasterOpening">Opening Balance (₹)</label>
+                    <input type="number" step="0.01" id="accMasterOpening" class="form-control" value="0" required>
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                  <button type="submit" id="saveAccountMasterBtn" class="btn btn-primary">💾 Save Account</button>
+                  <button type="button" id="cancelAccountMasterBtn" class="btn btn-outline" style="display:none;" onclick="cancelAccountMasterEdit()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr><th>Account Name</th><th>Type</th><th>A/c / UPI</th><th>Opening (₹)</th><th>Closing Balance (₹)</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="accountsMasterTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ledger Heads Sub-tab -->
+        <div id="accLedgersPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📚</span> <span id="ledgerFormTitle">Add / Edit Ledger Head (Assets, Liabilities, Income, Expenses)</span></h3>
+            </div>
+            <div class="card-body">
+              <form id="ledgerHeadForm" onsubmit="handleSaveLedgerHead(event)">
+                <input type="hidden" id="editLedgerHeadId" value="">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="lhName">Ledger Head Name</label>
+                    <input type="text" id="lhName" class="form-control" placeholder="e.g. Delivery Petrol / Cattle Feed" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="lhGroup">Accounting Group</label>
+                    <select id="lhGroup" class="form-control" required>
+                      <option value="Expenses">Expenses</option>
+                      <option value="Income">Income</option>
+                      <option value="Assets">Assets</option>
+                      <option value="Liabilities">Liabilities</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="lhOpening">Opening Balance (₹)</label>
+                    <input type="number" step="0.01" id="lhOpening" class="form-control" value="0" required>
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                  <button type="submit" id="saveLedgerHeadBtn" class="btn btn-primary">💾 Save Ledger Head</button>
+                  <button type="button" id="cancelLedgerHeadBtn" class="btn btn-outline" style="display:none;" onclick="cancelLedgerHeadEdit()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr><th>Ledger Head</th><th>Group</th><th>Opening (₹)</th><th>Net Dr/Cr Activity (₹)</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="ledgerHeadsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 9: SETTINGS (ADMIN PASSCODE MANAGEMENT) ================= -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="sub-tabs" id="settingsSubTabs">
+          <button type="button" class="sub-tab-btn active" onclick="setSettingsSubTab('admin')">🔐 Admin &amp; Passcode Settings</button>
+          <button type="button" class="sub-tab-btn" onclick="setSettingsSubTab('shop')">🏪 Shop Settings (Header, Footer &amp; Policies)</button>
+        </div>
+        <div id="settingsAdminPanel">
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🔐</span> <span id="adminFormTitle" data-i18n="adminMgrTitle">Admin Passcode Management (Add / Edit)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="lockAppNow()">🔒 <span data-i18n="btnLockNow">Lock App Now</span></button>
+          </div>
+          <div class="card-body">
+            <form id="adminPasscodeForm" onsubmit="handleSaveAdminPasscode(event)">
+              <input type="hidden" id="editAdminId" value="">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="adminNameInput" data-i18n="lblAdminName">Admin Name</label>
+                  <input type="text" id="adminNameInput" class="form-control" data-i18n-placeholder="phAdminName" placeholder="e.g. Rajesh Kumar" required>
+                </div>
+                <div class="form-group">
+                  <label for="adminRoleInput" data-i18n="lblAdminRole">Role</label>
+                  <select id="adminRoleInput" class="form-control" required>
+                    <option value="Owner / Admin">Owner / Admin</option>
+                    <option value="Manager">Manager</option>
+                    <option value="Operator">Operator</option>
+                    <option value="Accountant">Accountant</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Passcode (4 to 6 Digits)</label>
+                  <input type="text" id="adminPasscodeInput" class="form-control" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" placeholder="e.g. 2026" required>
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" id="saveAdminBtn" class="btn btn-primary" data-i18n="btnSaveAdmin">💾 Save Passcode</button>
+                <button type="button" id="cancelAdminEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAdminEdit()" data-i18n="btnCancel">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🛡️</span> <span data-i18n="adminListTitle">Registered Admin Passcodes</span></h3>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="thAdminName">Admin Name</th>
+                    <th data-i18n="thRole">Role</th>
+                    <th data-i18n="thPasscode">Passcode</th>
+                    <th data-i18n="thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="adminPasscodesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        </div><!-- end #settingsAdminPanel -->
+
+        <div id="settingsShopPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🏪</span> <span>Shop Settings — Header, Footer, Policies &amp; Legal (shop.html)</span></h3>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
+            </div>
+            <div class="card-body">
+              <h4 style="margin-bottom:10px; color:var(--primary);">1. Header &amp; Store Branding</h4>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sfDairyName">Dairy / Store Name</label>
+                  <input type="text" id="sfDairyName" class="form-control" placeholder="Dairy Mitra Fresh">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeaderTagline">Header Tagline / Subtitle</label>
+                  <input type="text" id="sfHeaderTagline" class="form-control" placeholder="100% Pure Farm Fresh Dairy">
+                </div>
+                <div class="form-group">
+                  <label for="sfLogoUrl">Logo Image URL (or leave blank for 🥛)</label>
+                  <input type="url" id="sfLogoUrl" class="form-control" placeholder="https://.../logo.png">
+                </div>
+                <div class="form-group">
+                  <label for="sfAnnouncement">Top Announcement Bar</label>
+                  <input type="text" id="sfAnnouncement" class="form-control" placeholder="Fresh Farm Milk Delivered Daily!">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeroTitle">Hero Banner Headline</label>
+                  <input type="text" id="sfHeroTitle" class="form-control" placeholder="Pure Farm-Fresh A2 Milk">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeroSubtitle">Hero Banner Subtitle</label>
+                  <input type="text" id="sfHeroSubtitle" class="form-control" placeholder="From free-grazing Gir cows straight to your glass every morning.">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeroImg1">Slide 1 Image URL (Blank = Milk Pour)</label>
+                  <input type="text" id="sfHeroImg1" class="form-control" placeholder="images/hero-milk-pour.jpg">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeroImg2">Slide 2 Image URL (Blank = Gir Cows)</label>
+                  <input type="text" id="sfHeroImg2" class="form-control" placeholder="images/gir-cows-grazing.jpg">
+                </div>
+                <div class="form-group">
+                  <label for="sfHeroImg3">Slide 3 Image URL (Blank = Evening Return)</label>
+                  <input type="text" id="sfHeroImg3" class="form-control" placeholder="images/evening-cows-return.jpg">
+                </div>
+              </div>
+
+              <h4 style="margin:18px 0 10px; color:var(--primary);">2. Footer, Contact Us, Map &amp; Licenses (FSSAI / GST)</h4>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sfContactPhone">Contact Us Phone</label>
+                  <input type="text" id="sfContactPhone" class="form-control" placeholder="+91 98765 43210">
+                </div>
+                <div class="form-group">
+                  <label for="sfContactEmail">Contact Us Email</label>
+                  <input type="email" id="sfContactEmail" class="form-control" placeholder="support@dairymitra.in">
+                </div>
+                <div class="form-group">
+                  <label for="sfStoreAddress">Store / Dairy Address</label>
+                  <input type="text" id="sfStoreAddress" class="form-control" placeholder="Main Dairy Road, Jaipur, Rajasthan">
+                </div>
+                <div class="form-group">
+                  <label for="sfMapUrl">Google Maps Location URL</label>
+                  <input type="url" id="sfMapUrl" class="form-control" placeholder="https://maps.google.com/?q=...">
+                </div>
+                <div class="form-group">
+                  <label for="sfFssaiNo">FSSAI Certificate / License No.</label>
+                  <input type="text" id="sfFssaiNo" class="form-control" placeholder="e.g. 12224026000123">
+                </div>
+                <div class="form-group">
+                  <label for="sfGstNo">GST Number (GSTIN)</label>
+                  <input type="text" id="sfGstNo" class="form-control" placeholder="e.g. 08ABCDE1234F1Z5">
+                </div>
+                <div class="form-group">
+                  <label for="sfFooterText">Footer Copyright Text</label>
+                  <input type="text" id="sfFooterText" class="form-control" placeholder="© 2026 Dairy Mitra Fresh. All rights reserved.">
+                </div>
+                <div class="form-group">
+                  <label for="sfAboutText">Footer About / Quality Note</label>
+                  <input type="text" id="sfAboutText" class="form-control" placeholder="Farm-fresh A2 cow & buffalo milk delivered every morning.">
+                </div>
+              </div>
+
+              <h4 style="margin:18px 0 10px; color:var(--primary);">3. E-Commerce Policies (Shown in Footer Modals)</h4>
+              <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+                <div class="form-group">
+                  <label for="sfReturnPolicy">Return &amp; Refund Policy</label>
+                  <textarea id="sfReturnPolicy" class="form-control" rows="4" placeholder="Spoiled or damaged dairy items can be reported within 4 hours of delivery for instant replacement or refund..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="sfTermsConditions">Terms &amp; Conditions</label>
+                  <textarea id="sfTermsConditions" class="form-control" rows="4" placeholder="Orders placed before 9 PM are eligible for next morning slot..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="sfPrivacyPolicy">Privacy Policy</label>
+                  <textarea id="sfPrivacyPolicy" class="form-control" rows="4" placeholder="Your phone number and delivery address are used strictly for order fulfillment..."></textarea>
+                </div>
+              </div>
+
+              <h4 style="margin:18px 0 10px; color:var(--primary);">4. Delivery Slots, Pricing, UPI &amp; Feature Toggles</h4>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sfWhatsapp">Order WhatsApp Number (with 91)</label>
+                  <input type="text" id="sfWhatsapp" class="form-control" placeholder="919876543210">
+                </div>
+                <div class="form-group">
+                  <label for="sfUpiId">Dairy UPI ID (for QR Checkout)</label>
+                  <input type="text" id="sfUpiId" class="form-control" placeholder="dairy@okaxis">
+                </div>
+                <div class="form-group">
+                  <label for="sfMorningSlot">Morning Delivery Slot</label>
+                  <input type="text" id="sfMorningSlot" class="form-control" placeholder="Morning (6:00 AM - 9:00 AM)">
+                </div>
+                <div class="form-group">
+                  <label for="sfEveningSlot">Evening Delivery Slot</label>
+                  <input type="text" id="sfEveningSlot" class="form-control" placeholder="Evening (5:00 PM - 8:00 PM)">
+                </div>
+                <div class="form-group">
+                  <label for="sfMinOrder">Minimum Order Value (₹)</label>
+                  <input type="number" id="sfMinOrder" class="form-control" value="50">
+                </div>
+                <div class="form-group">
+                  <label for="sfDeliveryFee">Delivery Charge (₹)</label>
+                  <input type="number" id="sfDeliveryFee" class="form-control" value="20">
+                </div>
+                <div class="form-group">
+                  <label for="sfFreeAbove">Free Delivery Above (₹)</label>
+                  <input type="number" id="sfFreeAbove" class="form-control" value="300">
+                </div>
+                <div class="form-group">
+                  <label for="sfCoupons">Coupons (CODE:PERCENT, comma-separated)</label>
+                  <input type="text" id="sfCoupons" class="form-control" placeholder="MILK10:10, FRESH5:5">
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px;">
+                <label class="switch-row" style="margin:0;"><span>🥛 Daily Subscriptions</span><input type="checkbox" id="sfToggleSubs" checked></label>
+                <label class="switch-row" style="margin:0;"><span>📱 UPI QR Checkout</span><input type="checkbox" id="sfToggleUpi" checked></label>
+                <label class="switch-row" style="margin:0;"><span>📒 Monthly Khata</span><input type="checkbox" id="sfToggleKhata" checked></label>
+                <label class="switch-row" style="margin:0;"><span>🏷️ Coupon Codes</span><input type="checkbox" id="sfToggleCoupons" checked></label>
+                <label class="switch-row" style="margin:0;"><span>💬 WhatsApp Order Btn</span><input type="checkbox" id="sfToggleWa" checked></label>
+                <label class="switch-row" style="margin:0;"><span>🌾 Farm Hero &amp; Story Theme</span><input type="checkbox" id="sfToggleHeroTheme" checked></label>
+              </div>
+              <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
+              </div>
+            </div>
+          </div>
+        </div><!-- end #settingsShopPanel -->
+      </section>
+
+    </main>
+  </div>
+
+  
+  <!-- Google Sheet Auto-Sync Modal -->
+  <div id="sheetSyncModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSyncModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="font-size: 1.1rem; font-weight: 700;" data-i18n="syncModalTitle">📊 Google Sheet Auto-Sync सेटअप</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeSyncModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 14px;" data-i18n="syncModalDesc">
+          अपना डेटा सीधे Google Sheet में ऑटो-सिंक करने के लिए नीचे अपनी Google Apps Script Web App URL जोड़ें। हर नई एंट्री अपने-आप Sheet में सेव होगी।
+        </p>
+
+        <div style="margin-bottom: 14px;">
+          <a href="https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+            🔗 <span data-i18n="btnOpenSheet">अपनी Google Sheet खोलें</span>
+          </a>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="gsWebhookUrl" data-i18n="lblGsUrl">Google Apps Script Web App URL</label>
+          <input type="url" id="gsWebhookUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <strong style="font-size: 0.92rem;" data-i18n="lblAutoSync">Auto-Sync चालू रखें (हर एंट्री पर ऑटो सेव)</strong>
+            <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="lblAutoSyncSub">नया सदस्य, दूध खरीद या बिक्री जोड़ते ही Google Sheet अपडेट होगी</div>
+          </div>
+          <input type="checkbox" id="gsAutoSyncToggle" style="width: 20px; height: 20px; cursor: pointer;" checked>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveSyncSettings()">💾 <span data-i18n="btnSaveSync">सेव व सिंक करें</span></button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="pushAllToGoogleSheet()">⬆️ <span data-i18n="btnPushSheet">अभी पूरा डेटा भेजें (Push)</span></button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet()">⬇️ <span data-i18n="btnPullSheet">Sheet से डेटा लाएं (Pull)</span></button>
+        </div>
+
+        <details style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+          <summary style="cursor: pointer; font-weight: 700; font-size: 0.9rem;" data-i18n="setupStepsTitle">🛠️ 2-मिनट सेटअप गाइड (Google Apps Script कोड)</summary>
+          <ol style="margin: 10px 0 10px 20px; font-size: 0.84rem; color: #334155; line-height: 1.55;">
+            <li data-i18n="step1">ऊपर "अपनी Google Sheet खोलें" पर क्लिक करें → <b>Extensions &gt; Apps Script</b> चुनें।</li>
+            <li data-i18n="step2">नीचे दिया गया कोड कॉपी करके वहां पेस्ट करें और Save करें।</li>
+            <li data-i18n="step3"><b>Deploy &gt; New deployment &gt; Web app</b> चुनें (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>)।</li>
+            <li data-i18n="step4">मिली हुई Web App URL ऊपर बॉक्स में पेस्ट करके "सेव व सिंक करें" दबाएं।</li>
+          </ol>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyAppsScriptCode()">📋 <span data-i18n="btnCopyScript">Apps Script कोड कॉपी करें</span></button>
+          <pre id="appsScriptCodePre" class="code-box"></pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-page Confirm / Alert Modal (Sandbox Safe) -->
+  <div id="confirmModal" class="modal-backdrop no-print" onclick="if(event.target===this) resolveConfirm(false)">
+    <div class="modal-box" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" style="font-size: 1.05rem; font-weight: 700;">पुष्टि करें</h3>
+        <button class="btn btn-outline btn-sm" onclick="resolveConfirm(false)">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMsg" style="font-size: 0.95rem; margin-bottom: 18px; color: #334155;"></p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="confirmCancelBtn" class="btn btn-outline btn-sm" onclick="resolveConfirm(false)">रद्द करें</button>
+          <button id="confirmOkBtn" class="btn btn-primary btn-sm" onclick="resolveConfirm(true)">ठीक है</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thermal Receipt Modal (58mm/80mm Print) -->
+  <div id="thermalReceiptModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeThermalModal()">
+    <div class="modal-box" style="max-width: 360px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1rem; font-weight: 700;">🧾 Thermal Receipt (58mm/80mm)</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeThermalModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="thermalReceiptContent" class="thermal-paper"></div>
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="printThermalNow()">🖨️ Print Receipt</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeThermalModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="thermalPrintArea" class="thermal-print-only"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast">
+    <span id="toastIcon">✅</span>
+    <span id="toastMsg">ऑपरेशन सफल रहा!</span>
+  </div>
+
+  <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
