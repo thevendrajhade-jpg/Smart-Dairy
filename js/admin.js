@@ -2793,8 +2793,12 @@
       deliveryFee: "20",
       freeDeliveryAbove: "300",
       coupons: "MILK10:10, FRESH5:5",
-      subPrepaidDays: "30",
-      subDiscountPct: "10",
+      subDailyDays: "30",
+      subDailyDisc: "10",
+      subAltDays: "15",
+      subAltDisc: "5",
+      subWeekendDays: "8",
+      subWeekendDisc: "5",
       enableSubPrepaid: "true",
       enableSubscriptions: "true",
       enableUpiQr: "true",
@@ -2851,8 +2855,12 @@
       setVal("sfDeliveryFee", sf.deliveryFee || "0");
       setVal("sfFreeAbove", sf.freeDeliveryAbove || "300");
       setVal("sfCoupons", sf.coupons);
-      setVal("sfSubPrepaidDays", sf.subPrepaidDays || "30");
-      setVal("sfSubDiscountPct", sf.subDiscountPct !== undefined ? sf.subDiscountPct : "10");
+      setVal("sfSubDailyDays", sf.subDailyDays || "30");
+      setVal("sfSubDailyDisc", sf.subDailyDisc !== undefined ? sf.subDailyDisc : "10");
+      setVal("sfSubAltDays", sf.subAltDays || "15");
+      setVal("sfSubAltDisc", sf.subAltDisc !== undefined ? sf.subAltDisc : "5");
+      setVal("sfSubWeekendDays", sf.subWeekendDays || "8");
+      setVal("sfSubWeekendDisc", sf.subWeekendDisc !== undefined ? sf.subWeekendDisc : "5");
       document.getElementById("sfToggleSubs").checked = String(sf.enableSubscriptions) !== "false";
       document.getElementById("sfToggleUpi").checked = String(sf.enableUpiQr) !== "false";
       document.getElementById("sfToggleKhata").checked = String(sf.enableKhata) !== "false";
@@ -2893,8 +2901,12 @@
         deliveryFee: document.getElementById("sfDeliveryFee").value || "0",
         freeDeliveryAbove: document.getElementById("sfFreeAbove").value || "300",
         coupons: getVal("sfCoupons", ""),
-        subPrepaidDays: document.getElementById("sfSubPrepaidDays")?.value || "30",
-        subDiscountPct: document.getElementById("sfSubDiscountPct")?.value || "0",
+        subDailyDays: document.getElementById("sfSubDailyDays")?.value || "30",
+        subDailyDisc: document.getElementById("sfSubDailyDisc")?.value || "0",
+        subAltDays: document.getElementById("sfSubAltDays")?.value || "15",
+        subAltDisc: document.getElementById("sfSubAltDisc")?.value || "0",
+        subWeekendDays: document.getElementById("sfSubWeekendDays")?.value || "8",
+        subWeekendDisc: document.getElementById("sfSubWeekendDisc")?.value || "0",
         enableSubscriptions: document.getElementById("sfToggleSubs").checked ? "true" : "false",
         enableUpiQr: document.getElementById("sfToggleUpi").checked ? "true" : "false",
         enableKhata: document.getElementById("sfToggleKhata").checked ? "true" : "false",

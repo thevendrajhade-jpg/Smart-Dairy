@@ -43,8 +43,12 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       deliveryFee: "20",
       freeDeliveryAbove: "300",
       coupons: "MILK10:10, FRESH5:5",
-      subPrepaidDays: "30",
-      subDiscountPct: "10",
+      subDailyDays: "30",
+      subDailyDisc: "10",
+      subAltDays: "15",
+      subAltDisc: "5",
+      subWeekendDays: "8",
+      subWeekendDisc: "5",
       enableSubPrepaid: "true",
       enableSubscriptions: "true",
       enableUpiQr: "true",
@@ -453,12 +457,18 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       `;
 
       const buyer = getCurrentBuyer();
+      const hasSubInCart = cart.some(c => c.isSubscription);
       const paySel = document.getElementById("checkoutPayment");
-      let payOpts = '<option value="Cash on Delivery (COD)">Cash on Delivery (COD)</option>';
-      if (String(storeSettings.enableUpiQr) !== "false" && storeSettings.upiId) {
-        payOpts += '<option value="UPI Online">UPI Online (QR / App)</option>';
+      let payOpts = "";
+      if (!hasSubInCart) {
+        payOpts += '<option value="Cash on Delivery (COD)">Cash on Delivery (COD)</option>';
       }
-      if (String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata) === "true") {
+      if (String(storeSettings.enableUpiQr) !== "false" && storeSettings.upiId) {
+        payOpts += '<option value="UPI Online">UPI Online (QR / App - Pre-Paid)</option>';
+      } else if (hasSubInCart) {
+        payOpts += '<option value="UPI Online">UPI Online (Pre-Paid)</option>';
+      }
+      if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata) === "true") {
         payOpts += '<option value="Monthly Khata">Monthly Khata (Credit)</option>';
       }
       paySel.innerHTML = payOpts;
@@ -476,7 +486,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const subtotal = cart.reduce((s, c) => s + (c.rate * c.qty), 0);
       const disc = appliedCoupon ? (subtotal * appliedCoupon.pct / 100) : 0;
       const freeLimit = parseFloat(storeSettings.freeDeliveryAbove) || 300;
-      const fee = subtotal === 0 ? 0 : (subtotal >= freeLimit ? 0 : (parseFloat(storeSettings.deliveryFee) || 0));
+      const onlySubs = cart.length > 0 && cart.every(c => c.isSubscription);
+      const fee = (subtotal === 0 || onlySubs) ? 0 : (subtotal >= freeLimit ? 0 : (parseFloat(storeSettings.deliveryFee) || 0));
       const total = Math.max(0, subtotal - disc + fee);
 
       document.getElementById("cartSubtotal").innerText = `₹${subtotal.toFixed(2)}`;
@@ -533,7 +544,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
       const disc = appliedCoupon ? (subtotal * appliedCoupon.pct / 100) : 0;
       const freeLimit = parseFloat(storeSettings.freeDeliveryAbove) || 300;
-      const fee = subtotal >= freeLimit ? 0 : (parseFloat(storeSettings.deliveryFee) || 0);
+      const onlySubs = cart.length > 0 && cart.every(c => c.isSubscription);
+      const fee = onlySubs ? 0 : (subtotal >= freeLimit ? 0 : (parseFloat(storeSettings.deliveryFee) || 0));
       const total = Math.max(0, subtotal - disc + fee);
       const slot = document.getElementById("checkoutSlot").value;
       const paymentMode = document.getElementById("checkoutPayment").value;
@@ -562,9 +574,41 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         createdAt: now.toISOString()
       };
 
+      const placedCart = [...cart];
       allOrders.unshift(order);
       syncOrderToLocalErp(order);
       postToSheet({ action: "placeOrder", order });
+
+      placedCart.filter(c => c.isSubscription && c.subMeta).forEach((c, idx) => {
+        const sm = c.subMeta;
+        const subObj = {
+          id: "SUB-" + (now.getTime() + idx).toString().slice(-5),
+          buyerId: buyer.id,
+          buyerName: buyer.name,
+          buyerPhone: buyer.phone,
+          productId: sm.productId,
+          productName: sm.productName,
+          unit: sm.unit,
+          qty: sm.qty,
+          rate: sm.rate,
+          frequency: `${sm.freq} • Pre-Paid ${sm.days}D: ₹${sm.finalAmt.toFixed(0)} (${sm.discPct}% Off, ${paymentMode}${utrNote ? " UTR:" + utrNote : ""})`,
+          slot: sm.slot || slot,
+          address: address || "GPS Pin Only",
+          gpsLink: capturedGpsLink,
+          pausedDatesJson: "[]",
+          status: "Active",
+          billingType: "Pre-Paid",
+          planDays: sm.days,
+          discountPct: sm.discPct,
+          prepaidTotal: sm.finalAmt.toFixed(2),
+          paymentMode: paymentMode,
+          utrNote: utrNote,
+          createdAt: now.toISOString()
+        };
+        allSubs.unshift(subObj);
+        syncSubToLocalErp(subObj);
+        postToSheet({ action: "upsertSubscription", subscription: subObj });
+      });
 
       const waMsg = encodeURIComponent(`New Order ${order.id}\nName: ${buyer.name} (${buyer.phone})\nItems: ${cart.map(c=>c.name+' x'+c.qty).join(', ')}\nTotal: ₹${order.total}\nSlot: ${slot}\nAddress: ${order.address}\n${capturedGpsLink ? 'Map: '+capturedGpsLink : ''}`);
       document.getElementById("successOrderSummary").innerText = `Order ${order.id} for ₹${order.total} (${slot}) has been placed!`;
@@ -697,70 +741,62 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       openCartDrawer();
     }
 
+    function getFreqRule(freq) {
+      if (freq === "Alternate Days") {
+        return {
+          days: parseInt(storeSettings.subAltDays || "15", 10) || 15,
+          discPct: parseFloat(storeSettings.subAltDisc !== undefined ? storeSettings.subAltDisc : "5") || 0
+        };
+      }
+      if (freq === "Weekends") {
+        return {
+          days: parseInt(storeSettings.subWeekendDays || "8", 10) || 8,
+          discPct: parseFloat(storeSettings.subWeekendDisc !== undefined ? storeSettings.subWeekendDisc : "5") || 0
+        };
+      }
+      return {
+        days: parseInt(storeSettings.subDailyDays || "30", 10) || 30,
+        discPct: parseFloat(storeSettings.subDailyDisc !== undefined ? storeSettings.subDailyDisc : "10") || 0
+      };
+    }
+
+    function onSubFreqChange() {
+      const freq = document.getElementById("subFreq")?.value || "Daily";
+      const rule = getFreqRule(freq);
+      const daysEl = document.getElementById("subDays");
+      if (daysEl) daysEl.value = rule.days;
+      updateSubPricePreview();
+    }
+
     function getSubPricingCalc() {
       const pid = document.getElementById("subProduct")?.value;
       const prod = catalogItems.find(p => String(p.id) === String(pid)) || catalogItems[0];
       const qty = parseFloat(document.getElementById("subQty")?.value || "1") || 1;
       const freq = document.getElementById("subFreq")?.value || "Daily";
-      const billingType = document.getElementById("subBillingType")?.value || "Pre-Paid";
-      const days = parseInt(document.getElementById("subDays")?.value || storeSettings.subPrepaidDays || "30", 10) || 30;
+      const rule = getFreqRule(freq);
+      const days = parseInt(document.getElementById("subDays")?.value || rule.days, 10) || rule.days;
       const rate = parseFloat(prod?.rate || 0) || 0;
 
-      let deliveries = days;
-      if (freq === "Alternate Days") deliveries = Math.ceil(days / 2);
-      else if (freq === "Weekends") deliveries = Math.max(1, Math.round((days / 7) * 2));
-
-      const gross = deliveries * qty * rate;
-      const discPct = billingType === "Pre-Paid" ? (parseFloat(storeSettings.subDiscountPct || "0") || 0) : 0;
+      const gross = days * qty * rate;
+      const discPct = rule.discPct;
       const discAmt = (gross * discPct) / 100;
       const finalAmt = Math.max(0, gross - discAmt);
 
-      return { prod, qty, freq, billingType, days, deliveries, rate, gross, discPct, discAmt, finalAmt };
+      return { prod, qty, freq, days, rate, gross, discPct, discAmt, finalAmt };
     }
 
     function updateSubPricePreview() {
-      const prepaidAllowed = String(storeSettings.enableSubPrepaid) !== "false";
-      const billGroup = document.getElementById("subBillingTypeGroup");
-      const billSel = document.getElementById("subBillingType");
-      if (billGroup) billGroup.style.display = prepaidAllowed ? "flex" : "none";
-      if (!prepaidAllowed && billSel) billSel.value = "Post-Paid";
-
       const calc = getSubPricingCalc();
-      const isPrepaid = calc.billingType === "Pre-Paid" && prepaidAllowed;
-      const daysGroup = document.getElementById("subDaysGroup");
-      const priceBox = document.getElementById("subPriceBox");
       const submitBtn = document.getElementById("subSubmitBtn");
+      if (submitBtn) submitBtn.innerText = `🛒 Add Pre-Paid Subscription to Cart (₹${calc.finalAmt.toFixed(0)})`;
 
-      if (daysGroup) daysGroup.style.display = isPrepaid ? "flex" : "none";
-      if (priceBox) priceBox.style.display = isPrepaid ? "block" : "none";
-      if (submitBtn) submitBtn.innerText = isPrepaid ? `➕ Start Pre-Paid Subscription (₹${calc.finalAmt.toFixed(0)})` : "➕ Start Subscription";
-
-      if (!isPrepaid) return;
-      document.getElementById("subCalcFormulaText").innerText = `${calc.deliveries} Days × ${calc.qty} × ₹${calc.rate.toFixed(2)}`;
+      document.getElementById("subCalcFormulaText").innerText = `${calc.days} Days (${calc.freq}) × ${calc.qty} × ₹${calc.rate.toFixed(2)}`;
       document.getElementById("subGrossTotal").innerText = `₹${calc.gross.toFixed(2)}`;
       const discRow = document.getElementById("subDiscRow");
       if (discRow) discRow.style.display = calc.discPct > 0 ? "flex" : "none";
       document.getElementById("subDiscLabel").innerText = `Subscription Discount (${calc.discPct}% OFF)`;
       document.getElementById("subDiscAmount").innerText = `-₹${calc.discAmt.toFixed(2)}`;
       document.getElementById("subFinalPayable").innerText = `₹${calc.finalAmt.toFixed(2)}`;
-
-      const upi = storeSettings.upiId || "dairy@okaxis";
-      const upiLbl = document.getElementById("subUpiIdLabel");
-      if (upiLbl) upiLbl.innerText = upi;
-      const upiLink = document.getElementById("subUpiDeepLink");
-      if (upiLink) {
-        upiLink.href = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(storeSettings.dairyName || "Dairy")}&am=${calc.finalAmt.toFixed(2)}&cu=INR`;
-      }
-      onSubPayModeChange();
-    }
-
-    function onSubPayModeChange() {
-      const mode = document.getElementById("subPayMode")?.value || "UPI Online";
-      const isUpi = mode.includes("UPI");
-      const utrWrap = document.getElementById("subUtrWrap");
-      const btnWrap = document.getElementById("subUpiBtnWrap");
-      if (utrWrap) utrWrap.style.display = isUpi ? "flex" : "none";
-      if (btnWrap) btnWrap.style.display = isUpi ? "flex" : "none";
     }
 
     function renderSubscriptionsView() {
@@ -770,17 +806,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       if (prevPid && catalogItems.some(i => String(i.id) === String(prevPid))) prodSel.value = prevPid;
       document.getElementById("subSlot").innerHTML = `<option value="${storeSettings.morningSlot}">${storeSettings.morningSlot}</option><option value="${storeSettings.eveningSlot}">${storeSettings.eveningSlot}</option>`;
 
-      const daysSel = document.getElementById("subDays");
-      const defDays = String(storeSettings.subPrepaidDays || "30");
-      if (daysSel && !Array.from(daysSel.options).some(o => o.value === defDays)) {
-        const opt = document.createElement("option");
-        opt.value = defDays;
-        opt.innerText = `${defDays} Days`;
-        daysSel.insertBefore(opt, daysSel.firstChild);
-        daysSel.value = defDays;
-      }
-
-      updateSubPricePreview();
+      onSubFreqChange();
 
       const buyer = getCurrentBuyer();
       const box = document.getElementById("mySubsContainer");
@@ -810,53 +836,42 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
     function handleCreateSubscription(e) {
       e.preventDefault();
       const buyer = getCurrentBuyer();
-      if (!buyer) { openAuthModal(); return; }
+      if (!buyer) { openAuthModal(); showToast("Please login first to start a subscription."); return; }
       const calc = getSubPricingCalc();
       const prod = calc.prod;
       if (!prod) return;
+      const slot = document.getElementById("subSlot").value;
 
-      let addrs = [];
-      try { addrs = typeof buyer.addressesJson === "string" ? JSON.parse(buyer.addressesJson) : (buyer.addressesJson || []); } catch (err) {}
-
-      const prepaidAllowed = String(storeSettings.enableSubPrepaid) !== "false";
-      const isPrepaid = calc.billingType === "Pre-Paid" && prepaidAllowed;
-      const payMode = isPrepaid ? (document.getElementById("subPayMode")?.value || "UPI Online") : "Post-Paid";
-      const utr = isPrepaid ? (document.getElementById("subUtrInput")?.value || "").trim() : "";
-
-      const freqLabel = isPrepaid
-        ? `${calc.freq} • Pre-Paid ${calc.days}D: ₹${calc.finalAmt.toFixed(0)} (${calc.discPct}% Off, ${payMode}${utr ? " UTR:" + utr : ""})`
-        : calc.freq;
-
-      const sub = {
-        id: "SUB-" + Date.now().toString().slice(-5),
-        buyerId: buyer.id,
-        buyerName: buyer.name,
-        buyerPhone: buyer.phone,
-        productId: prod.id,
-        productName: prod.name,
-        unit: prod.unit,
-        qty: calc.qty,
-        rate: prod.rate,
-        frequency: freqLabel,
-        slot: document.getElementById("subSlot").value,
-        address: addrs[0]?.full || "Saved Profile",
-        gpsLink: capturedGpsLink,
-        pausedDatesJson: "[]",
-        status: "Active",
-        billingType: isPrepaid ? "Pre-Paid" : "Post-Paid",
-        planDays: calc.days,
-        discountPct: calc.discPct,
-        prepaidTotal: calc.finalAmt.toFixed(2),
-        paymentMode: payMode,
-        utrNote: utr,
-        createdAt: new Date().toISOString()
+      // Connect directly to Cart & Pre-Paid Checkout (no Cash/COD)
+      const subItemId = `SUBPLAN-${prod.id}-${calc.freq.replace(/\s+/g,"")}-${calc.days}`;
+      const existingIdx = cart.findIndex(c => c.id === subItemId);
+      const cartItem = {
+        id: subItemId,
+        name: `📅 ${prod.name} (${calc.freq} • ${calc.days} Days Pre-Paid, ${calc.discPct}% Off)`,
+        unit: `${calc.days}D Plan`,
+        rate: parseFloat(calc.finalAmt.toFixed(2)),
+        qty: 1,
+        isSubscription: true,
+        subMeta: {
+          productId: prod.id,
+          productName: prod.name,
+          unit: prod.unit,
+          qty: calc.qty,
+          rate: calc.rate,
+          freq: calc.freq,
+          days: calc.days,
+          slot: slot,
+          discPct: calc.discPct,
+          finalAmt: calc.finalAmt
+        }
       };
-      allSubs.unshift(sub);
-      syncSubToLocalErp(sub);
-      postToSheet({ action: "upsertSubscription", subscription: sub });
-      if (document.getElementById("subUtrInput")) document.getElementById("subUtrInput").value = "";
-      renderSubscriptionsView();
-      showToast(isPrepaid ? `Pre-Paid Subscription started! Paid: ₹${calc.finalAmt.toFixed(2)}` : "Subscription started!");
+      if (existingIdx !== -1) cart[existingIdx] = cartItem;
+      else cart.push(cartItem);
+
+      safeSet("dairy_shop_cart", JSON.stringify(cart));
+      updateCartBadge();
+      openCartDrawer();
+      showToast(`Added ${calc.days}-Day Pre-Paid Plan (₹${calc.finalAmt.toFixed(0)}) to Cart!`);
     }
 
     function togglePauseToday(subId) {

@@ -145,7 +145,7 @@
               </div>
               <div class="form-group">
                 <label for="subFreq">Frequency</label>
-                <select id="subFreq" class="form-control" onchange="updateSubPricePreview()">
+                <select id="subFreq" class="form-control" onchange="onSubFreqChange()">
                   <option value="Daily">Daily (Every Day)</option>
                   <option value="Alternate Days">Alternate Days</option>
                   <option value="Weekends">Weekends Only</option>
@@ -155,27 +155,20 @@
                 <label for="subSlot">Delivery Slot</label>
                 <select id="subSlot" class="form-control"></select>
               </div>
-              <div class="form-group" id="subBillingTypeGroup">
-                <label for="subBillingType">Payment Plan</label>
-                <select id="subBillingType" class="form-control" onchange="updateSubPricePreview()">
-                  <option value="Pre-Paid">💳 Pre-Paid (Upfront Discount)</option>
-                  <option value="Post-Paid">📦 Pay Per Delivery / Monthly Khata</option>
-                </select>
+              <div class="form-group">
+                <label for="subDays">Pre-Paid Duration (Auto by Frequency)</label>
+                <input type="number" min="1" id="subDays" class="form-control" value="30" readonly style="background:#f8fafc; font-weight:700;">
               </div>
-              <div class="form-group" id="subDaysGroup">
-                <label for="subDays">Pre-Paid Duration (Days)</label>
-                <select id="subDays" class="form-control" onchange="updateSubPricePreview()">
-                  <option value="30">30 Days (1 Month)</option>
-                  <option value="15">15 Days</option>
-                  <option value="7">7 Days</option>
-                </select>
+              <div class="form-group">
+                <label>Payment Plan</label>
+                <input type="text" class="form-control" value="💳 Pre-Paid Only (No Cash)" readonly style="background:#eff6ff; color:#1e40af; font-weight:700;">
               </div>
             </div>
 
             <!-- Live Pre-Paid Calculation & Discount Summary -->
             <div id="subPriceBox" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:14px; margin:12px 0;">
               <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:#334155; margin-bottom:4px;">
-                <span id="subCalcFormulaText">30 Deliveries × ₹0.00</span>
+                <span id="subCalcFormulaText">30 Days × ₹0.00</span>
                 <strong id="subGrossTotal">₹0.00</strong>
               </div>
               <div id="subDiscRow" style="display:flex; justify-content:space-between; font-size:0.88rem; color:#059669; margin-bottom:6px;">
@@ -186,26 +179,9 @@
                 <span>Final Pre-Paid Payable:</span>
                 <span id="subFinalPayable" style="color:var(--secondary); font-size:1.22rem;">₹0.00</span>
               </div>
-
-              <div id="subPrepaidPayWrap" style="margin-top:12px; display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; align-items:end;">
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="subPayMode">Pre-Paid Payment Method</label>
-                  <select id="subPayMode" class="form-control" onchange="onSubPayModeChange()">
-                    <option value="UPI Online">📱 UPI Online (QR / App)</option>
-                    <option value="Cash on 1st Delivery">💵 Cash on 1st Delivery</option>
-                  </select>
-                </div>
-                <div id="subUtrWrap" class="form-group" style="margin-bottom:0;">
-                  <label for="subUtrInput">UPI Ref / UTR Number (Optional)</label>
-                  <input type="text" id="subUtrInput" class="form-control" placeholder="Enter UTR / Ref No.">
-                </div>
-                <div id="subUpiBtnWrap" style="display:flex; gap:8px; align-items:center;">
-                  <a id="subUpiDeepLink" href="#" class="btn btn-primary btn-sm" style="width:100%;">📱 Pay via UPI (<span id="subUpiIdLabel">UPI</span>)</a>
-                </div>
-              </div>
             </div>
 
-            <button type="submit" id="subSubmitBtn" class="btn btn-secondary">➕ Start Pre-Paid Subscription</button>
+            <button type="submit" id="subSubmitBtn" class="btn btn-secondary">🛒 Add Subscription to Cart &amp; Pay Pre-Paid</button>
           </form>
         </div>
       </div>
