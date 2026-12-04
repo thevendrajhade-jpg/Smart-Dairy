@@ -2793,6 +2793,9 @@
       deliveryFee: "20",
       freeDeliveryAbove: "300",
       coupons: "MILK10:10, FRESH5:5",
+      subPrepaidDays: "30",
+      subDiscountPct: "10",
+      enableSubPrepaid: "true",
       enableSubscriptions: "true",
       enableUpiQr: "true",
       enableKhata: "true",
@@ -2848,12 +2851,15 @@
       setVal("sfDeliveryFee", sf.deliveryFee || "0");
       setVal("sfFreeAbove", sf.freeDeliveryAbove || "300");
       setVal("sfCoupons", sf.coupons);
+      setVal("sfSubPrepaidDays", sf.subPrepaidDays || "30");
+      setVal("sfSubDiscountPct", sf.subDiscountPct !== undefined ? sf.subDiscountPct : "10");
       document.getElementById("sfToggleSubs").checked = String(sf.enableSubscriptions) !== "false";
       document.getElementById("sfToggleUpi").checked = String(sf.enableUpiQr) !== "false";
       document.getElementById("sfToggleKhata").checked = String(sf.enableKhata) !== "false";
       document.getElementById("sfToggleCoupons").checked = String(sf.enableCoupons) !== "false";
       document.getElementById("sfToggleWa").checked = String(sf.enableWhatsapp) !== "false";
       if (document.getElementById("sfToggleHeroTheme")) document.getElementById("sfToggleHeroTheme").checked = String(sf.enableHeroTheme) !== "false";
+      if (document.getElementById("sfToggleSubPrepaid")) document.getElementById("sfToggleSubPrepaid").checked = String(sf.enableSubPrepaid) !== "false";
     }
 
     function saveStorefrontSettings() {
@@ -2887,12 +2893,15 @@
         deliveryFee: document.getElementById("sfDeliveryFee").value || "0",
         freeDeliveryAbove: document.getElementById("sfFreeAbove").value || "300",
         coupons: getVal("sfCoupons", ""),
+        subPrepaidDays: document.getElementById("sfSubPrepaidDays")?.value || "30",
+        subDiscountPct: document.getElementById("sfSubDiscountPct")?.value || "0",
         enableSubscriptions: document.getElementById("sfToggleSubs").checked ? "true" : "false",
         enableUpiQr: document.getElementById("sfToggleUpi").checked ? "true" : "false",
         enableKhata: document.getElementById("sfToggleKhata").checked ? "true" : "false",
         enableCoupons: document.getElementById("sfToggleCoupons").checked ? "true" : "false",
         enableWhatsapp: document.getElementById("sfToggleWa").checked ? "true" : "false",
-        enableHeroTheme: document.getElementById("sfToggleHeroTheme")?.checked ? "true" : "false"
+        enableHeroTheme: document.getElementById("sfToggleHeroTheme")?.checked ? "true" : "false",
+        enableSubPrepaid: document.getElementById("sfToggleSubPrepaid")?.checked ? "true" : "false"
       };
       safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
       triggerAutoSync(getAppData());

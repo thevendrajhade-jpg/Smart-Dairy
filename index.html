@@ -1364,6 +1364,14 @@
                   <label for="sfCoupons">Coupons (CODE:PERCENT, comma-separated)</label>
                   <input type="text" id="sfCoupons" class="form-control" placeholder="MILK10:10, FRESH5:5">
                 </div>
+                <div class="form-group">
+                  <label for="sfSubPrepaidDays">Subscription Pre-Paid Default Days</label>
+                  <input type="number" min="1" id="sfSubPrepaidDays" class="form-control" value="30" placeholder="30">
+                </div>
+                <div class="form-group">
+                  <label for="sfSubDiscountPct">Subscription Pre-Paid Discount (%)</label>
+                  <input type="number" step="0.5" min="0" max="90" id="sfSubDiscountPct" class="form-control" value="10" placeholder="10">
+                </div>
               </div>
               <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px;">
                 <label class="switch-row" style="margin:0;"><span>🥛 Daily Subscriptions</span><input type="checkbox" id="sfToggleSubs" checked></label>
@@ -1372,6 +1380,7 @@
                 <label class="switch-row" style="margin:0;"><span>🏷️ Coupon Codes</span><input type="checkbox" id="sfToggleCoupons" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💬 WhatsApp Order Btn</span><input type="checkbox" id="sfToggleWa" checked></label>
                 <label class="switch-row" style="margin:0;"><span>🌾 Farm Hero &amp; Story Theme</span><input type="checkbox" id="sfToggleHeroTheme" checked></label>
+                <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
               </div>
               <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
