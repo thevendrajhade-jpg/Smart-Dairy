@@ -1388,6 +1388,13 @@
                   <label for="sfSubWeekendDisc">Weekends Only — Discount (%)</label>
                   <input type="number" step="0.5" min="0" max="90" id="sfSubWeekendDisc" class="form-control" value="5" placeholder="5">
                 </div>
+                <div class="form-group">
+                  <label for="sfCashfreeMode">Cashfree Gateway Mode</label>
+                  <select id="sfCashfreeMode" class="form-control">
+                    <option value="sandbox">Sandbox (Testing)</option>
+                    <option value="production">Production (Live)</option>
+                  </select>
+                </div>
               </div>
               <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px;">
                 <label class="switch-row" style="margin:0;"><span>🥛 Daily Subscriptions</span><input type="checkbox" id="sfToggleSubs" checked></label>
@@ -1397,6 +1404,7 @@
                 <label class="switch-row" style="margin:0;"><span>💬 WhatsApp Order Btn</span><input type="checkbox" id="sfToggleWa" checked></label>
                 <label class="switch-row" style="margin:0;"><span>🌾 Farm Hero &amp; Story Theme</span><input type="checkbox" id="sfToggleHeroTheme" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
+                <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
               <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>

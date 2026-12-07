@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyome8dXpxRBhYxyEiJHfDAHFuLINk7dUuxO02rYRPXiz4q_UrqjWUvB5l7_y2mxQhX/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxVJdAwKfx8d9P8QgQhgjsrNxAFGpQZyj7PcQ5Pv-3eRG8L8ZcQoKSlq5XpnG-3cr3M/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,82 +116,251 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyome8dXpxRBhYxy
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL - GOOGLE APPS SCRIPT (Code.gs)
+// DAIRY MITRA ERP & BUYER PORTAL (V17 - Cashfree PG + Auto-Sync + onEdit)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
-// Instructions:
-// 1. Open your Google Sheet -> Extensions -> Apps Script
-// 2. Delete existing code, paste this entire script, and click Save (Ctrl+S)
-// 3. Click Deploy -> New deployment -> Web app
-//    - Execute as: Me
-//    - Who has access: Anyone
-// 4. Copy the Web App URL and paste it in Admin (index.html) -> Google Sheet Settings
-//    and in Buyer Portal (shop.html) DEFAULT_GS_URL if needed.
+//
+// Cashfree Setup (One-Time):
+// 1. Open Apps Script -> Project Settings (Gear icon) -> Script Properties -> Add:
+//      CF_APP_ID     = <Your Cashfree App ID>
+//      CF_SECRET_KEY = <Your Cashfree Secret Key>
+//      CF_MODE       = sandbox   (change to "production" when live)
+// 2. Paste this code, Save (Ctrl+S), select "authorizeCashfreePermissions" & click Run
+//    once to approve UrlFetchApp ("Connect to an external service").
+// 3. Deploy -> Manage deployments -> Edit -> New version -> Deploy (Execute as: Me, Anyone).
 // ============================================================================
 
-function doGet(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var result = {
-    members: sheetToObjects(ss.getSheetByName("सदस्य सूची (Members Directory)")),
-    milkCollections: sheetToObjects(ss.getSheetByName("दूध संकलन (Milk Purchase)")),
-    productSales: sheetToObjects(ss.getSheetByName("उत्पाद बिक्री (Product Sales)")),
-    salesItems: sheetToObjects(ss.getSheetByName("Sales_Items")),
-    memberPayments: sheetToObjects(ss.getSheetByName("Member_Payments")),
-    storeSettings: sheetToKeyValue(ss.getSheetByName("Store_Settings")),
-    buyers: sheetToObjects(ss.getSheetByName("Buyers")),
-    onlineOrders: sheetToObjects(ss.getSheetByName("Online_Orders")),
-    subscriptions: sheetToObjects(ss.getSheetByName("Subscriptions")),
-    ledgerHeads: sheetToObjects(ss.getSheetByName("Ledger_Heads")),
-    journalEntries: sheetToObjects(ss.getSheetByName("Journal_Entries"))
+var SHEET_HEADERS = {
+  members: ["id", "name", "phone", "village", "milkType", "bank"],
+  milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
+  productSales: ["id", "date", "customer", "productId", "productName", "qty", "rate", "total", "payment"],
+  salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
+  memberPayments: ["id", "memberId", "date", "amount"],
+  buyers: ["id", "name", "phone", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
+  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "createdAt"],
+  subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "createdAt"],
+  ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo"],
+  journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"]
+};
+
+// Run this function once in the editor to trigger UrlFetchApp authorization
+function authorizeCashfreePermissions() {
+  var res = UrlFetchApp.fetch("https://sandbox.cashfree.com/pg", { muteHttpExceptions: true });
+  Logger.log("Cashfree endpoint reachable. HTTP " + res.getResponseCode());
+}
+
+function getCashfreeConfig(overrideMode) {
+  var props = PropertiesService.getScriptProperties();
+  var appId = (props.getProperty("CF_APP_ID") || "").trim();
+  var secret = (props.getProperty("CF_SECRET_KEY") || "").trim();
+  var mode = (overrideMode || props.getProperty("CF_MODE") || "sandbox").toLowerCase();
+  if (mode !== "production") mode = "sandbox";
+  var baseUrl = (mode === "production") ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
+  return { appId: appId, secret: secret, mode: mode, baseUrl: baseUrl };
+}
+
+function createCashfreeOrder(params) {
+  var cfg = getCashfreeConfig(params.mode);
+  if (!cfg.appId || !cfg.secret) {
+    return { status: "error", message: "CF_APP_ID / CF_SECRET_KEY not set in Apps Script Script Properties." };
+  }
+  var orderId = String(params.orderId || ("ORD-" + new Date().getTime()));
+  var amount = parseFloat(params.amount || "0");
+  if (isNaN(amount) || amount <= 0) {
+    return { status: "error", message: "Invalid order amount." };
+  }
+  var phone = String(params.buyerPhone || "9999999999").replace(/\\D/g, "").slice(-10);
+  if (phone.length < 10) phone = "9999999999";
+  var payload = {
+    order_id: orderId,
+    order_amount: Number(amount.toFixed(2)),
+    order_currency: "INR",
+    customer_details: {
+      customer_id: String(params.buyerId || ("CUST-" + phone)),
+      customer_name: String(params.buyerName || "Dairy Customer"),
+      customer_phone: phone
+    }
   };
-  return ContentService.createTextOutput(JSON.stringify({ status: "success", data: result }))
-    .setMimeType(ContentService.MimeType.JSON);
+  if (params.returnUrl) {
+    payload.order_meta = { return_url: String(params.returnUrl) };
+  }
+  var res = UrlFetchApp.fetch(cfg.baseUrl + "/orders", {
+    method: "post",
+    contentType: "application/json",
+    headers: {
+      "x-client-id": cfg.appId,
+      "x-client-secret": cfg.secret,
+      "x-api-version": "2025-01-01",
+      "Accept": "application/json"
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var body = JSON.parse(res.getContentText() || "{}");
+  if (res.getResponseCode() >= 200 && res.getResponseCode() < 300 && body.payment_session_id) {
+    return {
+      status: "success",
+      order_id: body.order_id || orderId,
+      cf_order_id: body.cf_order_id || "",
+      payment_session_id: body.payment_session_id,
+      mode: cfg.mode
+    };
+  }
+  return { status: "error", message: body.message || ("Cashfree Error HTTP " + res.getResponseCode()) };
+}
+
+function verifyCashfreeOrder(params) {
+  var cfg = getCashfreeConfig(params.mode);
+  if (!cfg.appId || !cfg.secret) {
+    return { status: "error", paid: false, message: "CF_APP_ID / CF_SECRET_KEY not configured." };
+  }
+  var orderId = String(params.orderId || "").trim();
+  if (!orderId) return { status: "error", paid: false, message: "Missing orderId." };
+
+  var res = UrlFetchApp.fetch(cfg.baseUrl + "/orders/" + encodeURIComponent(orderId) + "/payments", {
+    method: "get",
+    headers: {
+      "x-client-id": cfg.appId,
+      "x-client-secret": cfg.secret,
+      "x-api-version": "2025-01-01",
+      "Accept": "application/json"
+    },
+    muteHttpExceptions: true
+  });
+  var list = JSON.parse(res.getContentText() || "[]");
+  var successPay = null;
+  if (Array.isArray(list)) {
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].payment_status || "").toUpperCase() === "SUCCESS") {
+        successPay = list[i];
+        break;
+      }
+    }
+  }
+  if (successPay) {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    updateFieldById(ss, "Online_Orders", "id", orderId, "status", "Confirmed");
+    updateFieldById(ss, "Online_Orders", "id", orderId, "utrNote", "CF:" + (successPay.cf_payment_id || "PAID"));
+    bumpSheetVersion();
+    return {
+      status: "success",
+      paid: true,
+      order_id: orderId,
+      cf_payment_id: String(successPay.cf_payment_id || ""),
+      payment_group: String(successPay.payment_group || "UPI/Online")
+    };
+  }
+  return { status: "success", paid: false, order_id: orderId, message: "Payment not completed yet." };
+}
+
+function getSheetVersion() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var v = props.getProperty("SHEET_VERSION");
+    if (!v) {
+      v = String(new Date().getTime());
+      props.setProperty("SHEET_VERSION", v);
+    }
+    return v;
+  } catch (err) {
+    return "0";
+  }
+}
+
+function bumpSheetVersion() {
+  try {
+    var v = String(new Date().getTime());
+    PropertiesService.getScriptProperties().setProperty("SHEET_VERSION", v);
+    return v;
+  } catch (err) {
+    return String(new Date().getTime());
+  }
+}
+
+function onEdit(e) {
+  bumpSheetVersion();
+}
+
+function doGet(e) {
+  try {
+    var params = (e && e.parameter) ? e.parameter : {};
+    var action = params.action || "getAll";
+    var ver = getSheetVersion();
+    if (action === "getVersion") {
+      return jsonResponse({ status: "success", version: ver });
+    }
+    if (action === "createCashfreeOrder") {
+      return jsonResponse(createCashfreeOrder(params));
+    }
+    if (action === "verifyCashfreeOrder") {
+      return jsonResponse(verifyCashfreeOrder(params));
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var result = {
+      version: ver,
+      members: sheetToObjects(ss.getSheetByName("सदस्य सूची (Members Directory)")),
+      milkCollections: sheetToObjects(ss.getSheetByName("दूध संकलन (Milk Purchase)")),
+      productSales: sheetToObjects(ss.getSheetByName("उत्पाद बिक्री (Product Sales)")),
+      salesItems: sheetToObjects(ss.getSheetByName("Sales_Items")),
+      memberPayments: sheetToObjects(ss.getSheetByName("Member_Payments")),
+      storeSettings: sheetToKeyValue(ss.getSheetByName("Store_Settings")),
+      buyers: sheetToObjects(ss.getSheetByName("Buyers")),
+      onlineOrders: sheetToObjects(ss.getSheetByName("Online_Orders")),
+      subscriptions: sheetToObjects(ss.getSheetByName("Subscriptions")),
+      ledgerHeads: sheetToObjects(ss.getSheetByName("Ledger_Heads")),
+      journalEntries: sheetToObjects(ss.getSheetByName("Journal_Entries"))
+    };
+    return jsonResponse({ status: "success", version: ver, data: result });
+  } catch (err) {
+    return jsonResponse({ status: "error", message: err.toString() });
+  }
 }
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.tryLock(15000);
   try {
-    var payload = JSON.parse(e.postData.contents);
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    var payload = JSON.parse(rawBody);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var action = payload.action || "syncAll";
 
     if (action === "syncAll") {
       var data = payload.data || {};
-      if (data.members) writeObjects(ss, "सदस्य सूची (Members Directory)", ["id","name","phone","village","milkType","bank"], data.members);
-      if (data.milkCollections) writeObjects(ss, "दूध संकलन (Milk Purchase)", ["id","date","shift","memberId","milkType","qty","fat","snf","rate","total"], data.milkCollections);
-      if (data.productSales) writeObjects(ss, "उत्पाद बिक्री (Product Sales)", ["id","date","customer","productId","productName","qty","rate","total","payment"], data.productSales);
-      if (data.salesItems) writeObjects(ss, "Sales_Items", ["id","Catagory","productName","Unit_KG_ML","qty","Sale_rate","Description","Image_URL","In_Stock"], data.salesItems);
-      if (data.memberPayments) writeObjects(ss, "Member_Payments", ["id","memberId","date","amount"], data.memberPayments);
+      if (data.members) writeObjects(ss, "सदस्य सूची (Members Directory)", SHEET_HEADERS.members, data.members);
+      if (data.milkCollections) writeObjects(ss, "दूध संकलन (Milk Purchase)", SHEET_HEADERS.milkCollections, data.milkCollections);
+      if (data.productSales) writeObjects(ss, "उत्पाद बिक्री (Product Sales)", SHEET_HEADERS.productSales, data.productSales);
+      if (data.salesItems) writeObjects(ss, "Sales_Items", SHEET_HEADERS.salesItems, data.salesItems);
+      if (data.memberPayments) writeObjects(ss, "Member_Payments", SHEET_HEADERS.memberPayments, data.memberPayments);
       if (data.storeSettings) writeKeyValue(ss, "Store_Settings", data.storeSettings);
-      if (data.buyers) writeObjects(ss, "Buyers", ["id","name","phone","pin","addressesJson","allowKhata","khataPaid","createdAt"], data.buyers);
-      if (data.onlineOrders) writeObjects(ss, "Online_Orders", ["id","date","time","buyerId","buyerName","buyerPhone","itemsJson","subtotal","discount","deliveryFee","total","couponCode","slot","paymentMode","utrNote","address","gpsLink","status","createdAt"], data.onlineOrders);
-      if (data.subscriptions) writeObjects(ss, "Subscriptions", ["id","buyerId","buyerName","buyerPhone","productId","productName","unit","qty","rate","frequency","slot","address","gpsLink","pausedDatesJson","status","createdAt"], data.subscriptions);
-      if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", ["id","name","group","accountType","openingBalance","accountNo"], data.ledgerHeads);
-      if (data.journalEntries) writeObjects(ss, "Journal_Entries", ["id","date","voucherNo","type","ledgerId","ledgerName","accountId","accountName","amount","party","narration"], data.journalEntries);
-      return jsonResponse({ status: "success", action: "syncAll" });
+      if (data.buyers) writeObjects(ss, "Buyers", SHEET_HEADERS.buyers, data.buyers);
+      if (data.onlineOrders) writeObjects(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, data.onlineOrders);
+      if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
+      if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
+      if (data.journalEntries) writeObjects(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, data.journalEntries);
+      return jsonResponse({ status: "success", action: "syncAll", version: bumpSheetVersion() });
     }
 
     if (action === "upsertBuyer" && payload.buyer) {
-      upsertRow(ss, "Buyers", ["id","name","phone","pin","addressesJson","allowKhata","khataPaid","createdAt"], "id", payload.buyer);
-      return jsonResponse({ status: "success", action: "upsertBuyer" });
+      upsertRow(ss, "Buyers", SHEET_HEADERS.buyers, "id", payload.buyer);
+      return jsonResponse({ status: "success", action: "upsertBuyer", version: bumpSheetVersion() });
     }
 
     if (action === "placeOrder" && payload.order) {
-      upsertRow(ss, "Online_Orders", ["id","date","time","buyerId","buyerName","buyerPhone","itemsJson","subtotal","discount","deliveryFee","total","couponCode","slot","paymentMode","utrNote","address","gpsLink","status","createdAt"], "id", payload.order);
-      return jsonResponse({ status: "success", action: "placeOrder" });
+      upsertRow(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, "id", payload.order);
+      return jsonResponse({ status: "success", action: "placeOrder", version: bumpSheetVersion() });
     }
 
     if (action === "updateOrderStatus" && payload.orderId) {
       updateFieldById(ss, "Online_Orders", "id", payload.orderId, "status", payload.status || "Pending");
-      return jsonResponse({ status: "success", action: "updateOrderStatus" });
+      return jsonResponse({ status: "success", action: "updateOrderStatus", version: bumpSheetVersion() });
     }
 
     if (action === "upsertSubscription" && payload.subscription) {
-      upsertRow(ss, "Subscriptions", ["id","buyerId","buyerName","buyerPhone","productId","productName","unit","qty","rate","frequency","slot","address","gpsLink","pausedDatesJson","status","createdAt"], "id", payload.subscription);
-      return jsonResponse({ status: "success", action: "upsertSubscription" });
+      upsertRow(ss, "Subscriptions", SHEET_HEADERS.subscriptions, "id", payload.subscription);
+      return jsonResponse({ status: "success", action: "upsertSubscription", version: bumpSheetVersion() });
     }
 
-    return jsonResponse({ status: "error", message: "Unknown action" });
+    return jsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
     return jsonResponse({ status: "error", message: err.toString() });
   } finally {
@@ -211,7 +380,11 @@ function sheetToObjects(sheet) {
   var headers = rows[0];
   return rows.slice(1).map(function(r) {
     var obj = {};
-    headers.forEach(function(h, i) { obj[h] = r[i]; });
+    headers.forEach(function(h, i) {
+      if (h !== "" && h !== null && h !== undefined) {
+        obj[String(h)] = r[i];
+      }
+    });
     return obj;
   });
 }
@@ -221,7 +394,9 @@ function sheetToKeyValue(sheet) {
   var rows = sheet.getDataRange().getValues();
   var obj = {};
   for (var i = 1; i < rows.length; i++) {
-    if (rows[i][0]) obj[String(rows[i][0])] = rows[i][1];
+    if (rows[i][0] !== "" && rows[i][0] !== null && rows[i][0] !== undefined) {
+      obj[String(rows[i][0])] = rows[i][1];
+    }
   }
   return obj;
 }
@@ -233,7 +408,7 @@ function writeKeyValue(ss, sheetName, obj) {
   Object.keys(obj).forEach(function(k) {
     var val = obj[k];
     if (typeof val === "object" && val !== null) val = JSON.stringify(val);
-    rows.push([k, val !== undefined ? val : ""]);
+    rows.push([k, (val !== undefined && val !== null) ? val : ""]);
   });
   sheet.getRange(1, 1, rows.length, 2).setValues(rows);
 }
@@ -242,11 +417,11 @@ function writeObjects(ss, sheetName, headers, list) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
   sheet.clearContents();
   var rows = [headers];
-  list.forEach(function(item) {
+  (list || []).forEach(function(item) {
     rows.push(headers.map(function(h) {
       var v = item[h];
       if (typeof v === "object" && v !== null) return JSON.stringify(v);
-      return v !== undefined ? v : "";
+      return (v !== undefined && v !== null) ? v : "";
     }));
   });
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
@@ -255,16 +430,28 @@ function writeObjects(ss, sheetName, headers, list) {
 function upsertRow(ss, sheetName, headers, idField, item) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
   var rows = sheet.getDataRange().getValues();
-  if (rows.length === 0) {
+  if (rows.length === 0 || (rows.length === 1 && rows[0].join("") === "")) {
+    sheet.clearContents();
     sheet.appendRow(headers);
     rows = [headers];
   }
-  var sheetHeaders = rows[0];
+  var sheetHeaders = rows[0].slice();
+  var addedHeader = false;
+  headers.forEach(function(h) {
+    if (sheetHeaders.indexOf(h) === -1) {
+      sheetHeaders.push(h);
+      addedHeader = true;
+    }
+  });
+  if (addedHeader) {
+    sheet.getRange(1, 1, 1, sheetHeaders.length).setValues([sheetHeaders]);
+  }
+
   var idCol = sheetHeaders.indexOf(idField);
   var rowValues = sheetHeaders.map(function(h) {
     var v = item[h];
     if (typeof v === "object" && v !== null) return JSON.stringify(v);
-    return v !== undefined ? v : "";
+    return (v !== undefined && v !== null) ? v : "";
   });
   if (idCol !== -1) {
     for (var i = 1; i < rows.length; i++) {

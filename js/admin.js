@@ -4364,3 +4364,99 @@
     }
 
     window.addEventListener("DOMContentLoaded", initApp);
+
+
+// ============================================================================
+// V16 UPGRADE: AUTO-POLLING (20s) + TAB FOCUS SYNC + onEdit VERSION CHECK
+// ============================================================================
+let lastKnownAdminSheetVersion = "";
+let adminPollTimer = null;
+let isAdminPulling = false;
+
+function isAdminUserBusyTyping() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = (el.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  const modals = ["sheetSyncModal", "confirmModal", "thermalReceiptModal"];
+  return modals.some(id => document.getElementById(id)?.classList.contains("open"));
+}
+
+const _v15PullFromGoogleSheet = pullFromGoogleSheet;
+pullFromGoogleSheet = async function(silent = false) {
+  if (isAdminPulling) return;
+  isAdminPulling = true;
+  try {
+    const cfg = getSyncConfig();
+    if (!cfg.url) {
+      if (!silent) showConfirmModal(getCurrentLang() === "en" ? "Please save your Google Apps Script URL first." : "कृपया पहले अपनी Google Apps Script URL सेव करें।", true);
+      return;
+    }
+    await _v15PullFromGoogleSheet(silent);
+    try {
+      const vRes = await fetch(cfg.url + "?action=getVersion");
+      const vJson = await vRes.json();
+      if (vJson && vJson.version) lastKnownAdminSheetVersion = String(vJson.version);
+    } catch (e) {}
+  } finally {
+    isAdminPulling = false;
+  }
+};
+
+async function checkAdminSheetVersionAndPull() {
+  const cfg = getSyncConfig();
+  if (!cfg.url || !cfg.autoSync || isAdminPulling) return;
+  if (document.hidden) return;
+  if (isAdminUserBusyTyping()) return;
+  try {
+    const res = await fetch(cfg.url + "?action=getVersion");
+    const json = await res.json();
+    if (json && json.status === "success" && json.version) {
+      const srvVer = String(json.version);
+      if (!lastKnownAdminSheetVersion) {
+        lastKnownAdminSheetVersion = srvVer;
+        return;
+      }
+      if (srvVer !== lastKnownAdminSheetVersion) {
+        lastKnownAdminSheetVersion = srvVer;
+        await pullFromGoogleSheet(true);
+        showToast(getCurrentLang() === "en" ? "Updated from Google Sheet!" : "Google Sheet से नया डेटा अपडेट हुआ!", "🔄");
+      }
+    }
+  } catch (e) {}
+}
+
+function startAdminAutoPolling() {
+  if (adminPollTimer) clearInterval(adminPollTimer);
+  adminPollTimer = setInterval(checkAdminSheetVersionAndPull, 20000);
+}
+
+window.addEventListener("focus", checkAdminSheetVersionAndPull);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkAdminSheetVersionAndPull();
+});
+window.addEventListener("DOMContentLoaded", startAdminAutoPolling);
+
+
+// ============================================================================
+// V17 UPGRADE: CASHFREE GATEWAY SETTINGS IN ADMIN SHOP SETTINGS
+// ============================================================================
+const _v16LoadStorefrontForm = loadStorefrontSettingsForm;
+loadStorefrontSettingsForm = function() {
+  _v16LoadStorefrontForm();
+  const sf = getStoreSettings();
+  const modeEl = document.getElementById("sfCashfreeMode");
+  if (modeEl) modeEl.value = sf.cashfreeMode || "sandbox";
+  const togEl = document.getElementById("sfToggleCashfree");
+  if (togEl) togEl.checked = String(sf.enableCashfree) !== "false";
+};
+
+const _v16SaveStorefrontSettings = saveStorefrontSettings;
+saveStorefrontSettings = function() {
+  _v16SaveStorefrontSettings();
+  const sf = getStoreSettings();
+  sf.cashfreeMode = document.getElementById("sfCashfreeMode")?.value || "sandbox";
+  sf.enableCashfree = document.getElementById("sfToggleCashfree")?.checked ? "true" : "false";
+  safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
+  triggerAutoSync(getAppData());
+};

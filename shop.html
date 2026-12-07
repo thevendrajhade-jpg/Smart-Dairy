@@ -314,7 +314,7 @@
         <div style="font-size:0.85rem; color:var(--muted); display:flex; justify-content:space-between;"><span>Delivery:</span><strong id="cartDeliveryFee">₹0.00</strong></div>
         <div id="cartDiscountRow" style="font-size:0.85rem; color:var(--secondary); display:none; justify-content:space-between;"><span>Discount:</span><strong id="cartDiscountAmt">-₹0.00</strong></div>
         <div style="font-size:1.1rem; font-weight:800; display:flex; justify-content:space-between; margin:8px 0 12px;"><span>Grand Total:</span><span id="cartGrandTotal" style="color:var(--secondary);">₹0.00</span></div>
-        <button type="button" class="btn btn-secondary" style="width:100%; padding:12px;" onclick="placeOnlineOrder()">✅ Place Order</button>
+        <button type="button" class="btn btn-secondary" style="width:100%; padding:12px;" id="placeOrderBtn" onclick="placeOnlineOrder()">✅ Place Order</button>
       </div>
     </div>
   </div>
@@ -363,6 +363,7 @@
 
   <div id="shopToast" class="toast"></div>
 
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <script src="js/config.js"></script>
   <script src="js/shop.js"></script>
 </body>

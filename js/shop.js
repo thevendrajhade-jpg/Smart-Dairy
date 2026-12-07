@@ -998,3 +998,305 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       renderAllShopViews();
       syncShopData(true);
     });
+
+
+// ============================================================================
+// V16 UPGRADE: AUTO-POLLING (20s) + TAB FOCUS SYNC + onEdit VERSION CHECK
+// ============================================================================
+let lastKnownShopSheetVersion = "";
+let shopPollTimer = null;
+let isShopPulling = false;
+
+function isShopUserBusy() {
+  const el = document.activeElement;
+  if (el) {
+    const tag = (el.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  }
+  const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal"];
+  return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
+}
+
+const _v15SyncShopData = syncShopData;
+syncShopData = async function(silent = true) {
+  if (isShopPulling) return;
+  isShopPulling = true;
+  try {
+    await _v15SyncShopData(silent);
+    try {
+      const vRes = await fetch((getSyncConfig().url || DEFAULT_GS_URL) + "?action=getVersion");
+      const vJson = await vRes.json();
+      if (vJson && vJson.version) lastKnownShopSheetVersion = String(vJson.version);
+    } catch (e) {}
+  } finally {
+    isShopPulling = false;
+  }
+};
+
+async function checkShopSheetVersionAndSync() {
+  if (isShopPulling || document.hidden || isShopUserBusy()) return;
+  try {
+    const res = await fetch((getSyncConfig().url || DEFAULT_GS_URL) + "?action=getVersion");
+    const json = await res.json();
+    if (json && json.status === "success" && json.version) {
+      const srvVer = String(json.version);
+      if (!lastKnownShopSheetVersion) {
+        lastKnownShopSheetVersion = srvVer;
+        return;
+      }
+      if (srvVer !== lastKnownShopSheetVersion) {
+        lastKnownShopSheetVersion = srvVer;
+        await syncShopData(true);
+        showToast("Store prices & stock updated!");
+      }
+    }
+  } catch (e) {}
+}
+
+function startShopAutoPolling() {
+  if (shopPollTimer) clearInterval(shopPollTimer);
+  shopPollTimer = setInterval(checkShopSheetVersionAndSync, 20000);
+}
+
+window.addEventListener("focus", checkShopSheetVersionAndSync);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkShopSheetVersionAndSync();
+});
+window.addEventListener("DOMContentLoaded", startShopAutoPolling);
+
+
+// ============================================================================
+// V17 UPGRADE: CASHFREE PAYMENT GATEWAY + AUTO VERIFY + ORDER HISTORY REDIRECT
+// ============================================================================
+storeSettings.enableCashfree = storeSettings.enableCashfree || "true";
+storeSettings.cashfreeMode = storeSettings.cashfreeMode || "sandbox";
+
+const _v16RenderCartDrawer = renderCartDrawer;
+renderCartDrawer = function() {
+  _v16RenderCartDrawer();
+  const buyer = getCurrentBuyer();
+  const hasSubInCart = cart.some(c => c.isSubscription);
+  const paySel = document.getElementById("checkoutPayment");
+  if (!paySel) return;
+
+  const useCashfree = String(storeSettings.enableCashfree) !== "false";
+  let payOpts = "";
+  if (!hasSubInCart) {
+    payOpts += '<option value="Cash on Delivery (COD)">💵 Cash on Delivery (COD)</option>';
+  }
+  if (useCashfree) {
+    payOpts += '<option value="Cashfree Online">💳 UPI / Online (Cashfree)</option>';
+  } else if (String(storeSettings.enableUpiQr) !== "false" && storeSettings.upiId) {
+    payOpts += '<option value="UPI Online">UPI Online (QR / App - Pre-Paid)</option>';
+  } else if (hasSubInCart) {
+    payOpts += '<option value="UPI Online">UPI Online (Pre-Paid)</option>';
+  }
+  if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata) === "true") {
+    payOpts += '<option value="Monthly Khata">📒 Monthly Khata (Credit)</option>';
+  }
+  paySel.innerHTML = payOpts;
+  if (hasSubInCart && useCashfree) paySel.value = "Cashfree Online";
+  onPaymentMethodChange();
+};
+
+const _v16OnPaymentMethodChange = onPaymentMethodChange;
+onPaymentMethodChange = function() {
+  const mode = document.getElementById("checkoutPayment")?.value || "";
+  if (mode === "Cashfree Online") {
+    const box = document.getElementById("upiQrBox");
+    if (box) box.style.display = "none";
+    return;
+  }
+  _v16OnPaymentMethodChange();
+};
+
+function finalizeVerifiedOrder(order, placedCart, buyer) {
+  allOrders.unshift(order);
+  syncOrderToLocalErp(order);
+  postToSheet({ action: "placeOrder", order });
+
+  placedCart.filter(c => c.isSubscription && c.subMeta).forEach((c, idx) => {
+    const sm = c.subMeta;
+    const subObj = {
+      id: "SUB-" + (Date.now() + idx).toString().slice(-5),
+      buyerId: buyer.id,
+      buyerName: buyer.name,
+      buyerPhone: buyer.phone,
+      productId: sm.productId,
+      productName: sm.productName,
+      unit: sm.unit,
+      qty: sm.qty,
+      rate: sm.rate,
+      frequency: `${sm.freq} • Pre-Paid ${sm.days}D: ₹${sm.finalAmt.toFixed(0)} (${sm.discPct}% Off, ${order.paymentMode}${order.utrNote ? " " + order.utrNote : ""})`,
+      slot: sm.slot || order.slot,
+      address: order.address || "GPS Pin Only",
+      gpsLink: order.gpsLink || "",
+      pausedDatesJson: "[]",
+      status: "Active",
+      billingType: "Pre-Paid",
+      planDays: sm.days,
+      discountPct: sm.discPct,
+      prepaidTotal: sm.finalAmt.toFixed(2),
+      paymentMode: order.paymentMode,
+      utrNote: order.utrNote || "",
+      createdAt: new Date().toISOString()
+    };
+    allSubs.unshift(subObj);
+    syncSubToLocalErp(subObj);
+    postToSheet({ action: "upsertSubscription", subscription: subObj });
+  });
+
+  const waMsg = encodeURIComponent(`New Order ${order.id}\nName: ${buyer.name} (${buyer.phone})\nItems: ${placedCart.map(c=>c.name+' x'+c.qty).join(', ')}\nTotal: ₹${order.total}\nSlot: ${order.slot}\nPayment: ${order.paymentMode} (${order.status})\nAddress: ${order.address}\n${order.gpsLink ? 'Map: '+order.gpsLink : ''}`);
+  document.getElementById("successOrderSummary").innerText = `Order ${order.id} for ₹${order.total} (${order.slot}) placed successfully!`;
+  const waBtn = document.getElementById("successWaBtn");
+  if (String(storeSettings.enableWhatsapp) !== "false" && storeSettings.whatsapp) {
+    waBtn.style.display = "inline-flex";
+    waBtn.href = `https://wa.me/${String(storeSettings.whatsapp).replace(/\D/g,"")}?text=${waMsg}`;
+  } else {
+    waBtn.style.display = "none";
+  }
+
+  cart = [];
+  appliedCoupon = null;
+  safeSet("dairy_shop_cart", "[]");
+  try { localStorage.removeItem("dairy_pending_cf_order"); } catch (e) {}
+  updateCartBadge();
+  closeCartDrawer();
+  document.getElementById("orderSuccessModal").classList.add("open");
+  renderMyOrders();
+  switchShopView("orders");
+}
+
+const _v16PlaceOnlineOrder = placeOnlineOrder;
+placeOnlineOrder = async function() {
+  const paymentMode = document.getElementById("checkoutPayment")?.value || "";
+  if (paymentMode !== "Cashfree Online") {
+    _v16PlaceOnlineOrder();
+    if (cart.length === 0) switchShopView("orders");
+    return;
+  }
+
+  if (cart.length === 0) { showToast("Cart is empty!"); return; }
+  const buyer = getCurrentBuyer();
+  if (!buyer) { openAuthModal(); showToast("Please login with your phone number first."); return; }
+
+  const subtotal = cart.reduce((s, c) => s + (c.rate * c.qty), 0);
+  const minOrder = parseFloat(storeSettings.minOrder) || 0;
+  if (subtotal < minOrder) { showToast(`Minimum order is ₹${minOrder}`); return; }
+
+  const address = (document.getElementById("checkoutManualAddr").value || document.getElementById("checkoutAddressSelect").value || "").trim();
+  if (!address && !capturedGpsLink) { showToast("Please enter delivery address or capture GPS."); return; }
+
+  if (typeof Cashfree !== "function") {
+    showToast("Cashfree SDK loading failed. Check internet.");
+    return;
+  }
+
+  const disc = appliedCoupon ? (subtotal * appliedCoupon.pct / 100) : 0;
+  const freeLimit = parseFloat(storeSettings.freeDeliveryAbove) || 300;
+  const onlySubs = cart.length > 0 && cart.every(c => c.isSubscription);
+  const fee = onlySubs ? 0 : (subtotal >= freeLimit ? 0 : (parseFloat(storeSettings.deliveryFee) || 0));
+  const total = Math.max(0, subtotal - disc + fee);
+  const slot = document.getElementById("checkoutSlot").value;
+
+  const now = new Date();
+  const order = {
+    id: "ORD-" + now.getTime().toString().slice(-6),
+    date: now.toISOString().slice(0, 10),
+    time: now.toTimeString().slice(0, 5),
+    buyerId: buyer.id,
+    buyerName: buyer.name,
+    buyerPhone: buyer.phone,
+    itemsJson: JSON.stringify(cart),
+    subtotal: subtotal.toFixed(2),
+    discount: disc.toFixed(2),
+    deliveryFee: fee.toFixed(2),
+    total: total.toFixed(2),
+    couponCode: appliedCoupon ? appliedCoupon.code : "",
+    slot,
+    paymentMode: "UPI / Online (Cashfree)",
+    utrNote: "",
+    address: address || "GPS Pin Only",
+    gpsLink: capturedGpsLink,
+    status: "Confirmed",
+    createdAt: now.toISOString()
+  };
+
+  const btn = document.getElementById("placeOrderBtn");
+  if (btn) { btn.disabled = true; btn.innerText = "⏳ Starting Cashfree..."; }
+
+  try {
+    const gsUrl = getSyncConfig().url || DEFAULT_GS_URL;
+    const cfMode = storeSettings.cashfreeMode || "sandbox";
+    const basePage = window.location.href.split("?")[0];
+    const retUrl = `${basePage}?cf_order_id=${encodeURIComponent(order.id)}`;
+    const qs = new URLSearchParams({
+      action: "createCashfreeOrder",
+      orderId: order.id,
+      amount: total.toFixed(2),
+      buyerId: buyer.id,
+      buyerName: buyer.name,
+      buyerPhone: buyer.phone,
+      returnUrl: retUrl,
+      mode: cfMode
+    });
+    const res = await fetch(`${gsUrl}?${qs.toString()}`);
+    const cfJson = await res.json();
+    if (!cfJson || cfJson.status !== "success" || !cfJson.payment_session_id) {
+      showToast(cfJson?.message || "Could not start Cashfree payment.");
+      return;
+    }
+
+    safeSet("dairy_pending_cf_order", JSON.stringify({ order, placedCart: [...cart], buyer }));
+    const cashfree = Cashfree({ mode: cfJson.mode || cfMode });
+    const result = await cashfree.checkout({
+      paymentSessionId: cfJson.payment_session_id,
+      returnUrl: retUrl,
+      redirectTarget: "_modal"
+    });
+
+    if (result && result.error) {
+      showToast(result.error.message || "Payment cancelled or failed.");
+      return;
+    }
+
+    // Verify payment status via Code.gs before confirming order
+    const vRes = await fetch(`${gsUrl}?action=verifyCashfreeOrder&orderId=${encodeURIComponent(order.id)}&mode=${encodeURIComponent(cfJson.mode || cfMode)}`);
+    const vJson = await vRes.json();
+    if (vJson && vJson.paid) {
+      order.utrNote = "CF:" + (vJson.cf_payment_id || "PAID");
+      finalizeVerifiedOrder(order, [...cart], buyer);
+    } else {
+      showToast("Payment not completed. Please try again.");
+    }
+  } catch (err) {
+    showToast("Payment error. Please try again.");
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = "✅ Place Order"; }
+  }
+};
+
+async function handleCashfreeReturnRedirect() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const cfOrderId = params.get("cf_order_id");
+    if (!cfOrderId) return;
+    const rawPending = safeGet("dairy_pending_cf_order");
+    const gsUrl = getSyncConfig().url || DEFAULT_GS_URL;
+    const cfMode = storeSettings.cashfreeMode || "sandbox";
+    const vRes = await fetch(`${gsUrl}?action=verifyCashfreeOrder&orderId=${encodeURIComponent(cfOrderId)}&mode=${encodeURIComponent(cfMode)}`);
+    const vJson = await vRes.json();
+    if (vJson && vJson.paid && rawPending) {
+      const pending = JSON.parse(rawPending);
+      if (pending && pending.order && pending.order.id === cfOrderId) {
+        pending.order.utrNote = "CF:" + (vJson.cf_payment_id || "PAID");
+        finalizeVerifiedOrder(pending.order, pending.placedCart || [], pending.buyer || getCurrentBuyer());
+      }
+    } else if (vJson && !vJson.paid) {
+      showToast("Payment was not completed.");
+    }
+    window.history.replaceState({}, document.title, window.location.pathname);
+  } catch (e) {}
+}
+
+window.addEventListener("DOMContentLoaded", handleCashfreeReturnRedirect);
