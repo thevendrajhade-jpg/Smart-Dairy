@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxd1iHIFqepMd-HwL7aUwPwntufv2SbtHV8SI9OeoBSse-mlGfqdpcYlha2Gol7ingr/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbw54teLWu9nUQ0W1vu_hSLz17pwwJlLx0c9m2Idb4Bssli9F6IxD_qs3ftAr03os3jJ/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxd1iHIFqepMd-Hw
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V23 - Admin Branding + Buyer Refresh Fix)
+// DAIRY MITRA ERP & BUYER PORTAL (V24 - Google Drive/Photos Fit-to-Screen Image Support)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
 //
 // Cashfree Setup (One-Time):
@@ -488,3 +488,37 @@ function updateFieldById(ss, sheetName, idField, idVal, targetField, newVal) {
         autoSync: safeGetStorage("dairy_erp_gs_auto", "true") !== "false"
       };
     }
+
+
+// --- V24: GOOGLE DRIVE & GOOGLE PHOTOS IMAGE URL NORMALIZER ---
+function extractGoogleDriveFileId(url) {
+  const s = String(url || "").trim();
+  if (!s) return "";
+  let m = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (m && m[1]) return m[1];
+  m = s.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/i);
+  if (m && m[1]) return m[1];
+  m = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+  if (m && m[1]) return m[1];
+  return "";
+}
+
+function isGooglePhotosPageLink(url) {
+  const s = String(url || "").trim().toLowerCase();
+  return s.includes("photos.app.goo.gl/") || s.includes("photos.google.com/share/") || s.includes("photos.google.com/photo/");
+}
+
+function normalizeCloudImageUrl(url) {
+  const s = String(url || "").trim();
+  if (!s) return "";
+  const driveId = extractGoogleDriveFileId(s);
+  if (driveId) {
+    return `https://lh3.googleusercontent.com/d/${driveId}=w1000`;
+  }
+  return s;
+}
+
+function getGoogleDriveFallbackUrl(url) {
+  const driveId = extractGoogleDriveFileId(url);
+  return driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000` : "";
+}

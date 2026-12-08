@@ -617,3 +617,22 @@
     color: #0f172a;
   }
 }
+
+
+/* V24: Fit-to-Screen Buyer Product Images & Logo */
+.prod-img-box {
+  height: 150px;
+  width: 100%;
+  overflow: hidden;
+}
+.prod-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+@media (max-width: 767px) {
+  .prod-img-box {
+    height: 115px;
+  }
+}

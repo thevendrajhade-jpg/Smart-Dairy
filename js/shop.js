@@ -1736,3 +1736,45 @@ syncShopData = async function(silent = true) {
     if (ordersBtn) { ordersBtn.disabled = false; ordersBtn.innerText = "🔄 Check Status"; }
   }
 };
+
+
+// ============================================================================
+// V24 UPGRADE: GOOGLE DRIVE / PHOTOS FIT-TO-SCREEN IMAGES IN BUYER PORTAL
+// ============================================================================
+function buildShopFitImg(rawUrl, fallbackEmoji = "🥛") {
+  const norm = normalizeCloudImageUrl(rawUrl);
+  const fb = getGoogleDriveFallbackUrl(rawUrl);
+  const safeNorm = norm.replace(/"/g, "&quot;");
+  const safeFb = fb.replace(/"/g, "&quot;");
+  const safeEmoji = String(fallbackEmoji || "🥛").replace(/'/g, "");
+  return `<img src="${safeNorm}" data-fb="${safeFb}" alt="Product" onerror="if(this.dataset.fb && !this.dataset.tried){this.dataset.tried='1';this.src=this.dataset.fb;}else{this.parentNode.innerHTML='${safeEmoji}';}">`;
+}
+
+const _v23ApplyStoreBranding = applyStoreBranding;
+applyStoreBranding = function() {
+  _v23ApplyStoreBranding();
+  const logoBox = document.getElementById("brandLogoBox");
+  if (logoBox && storeSettings.logoUrl) {
+    logoBox.innerHTML = buildShopFitImg(storeSettings.logoUrl, "🥛");
+  }
+};
+
+const _v23RenderCatalog = renderCatalog;
+renderCatalog = function() {
+  _v23RenderCatalog();
+  const grid = document.getElementById("shopProductGrid");
+  if (!grid) return;
+  const q = (document.getElementById("shopSearchInput")?.value || "").toLowerCase();
+  const filtered = catalogItems.filter(it =>
+    (activeCategory === "All" || (it.category || "General") === activeCategory) &&
+    ((it.name || "").toLowerCase().includes(q) || (it.description || "").toLowerCase().includes(q))
+  );
+  const cards = grid.querySelectorAll(".prod-card");
+  cards.forEach((card, idx) => {
+    const it = filtered[idx];
+    const box = card.querySelector(".prod-img-box");
+    if (it && box && it.imageUrl) {
+      box.innerHTML = buildShopFitImg(it.imageUrl, it.icon || "🥛");
+    }
+  });
+};

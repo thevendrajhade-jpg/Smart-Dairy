@@ -850,8 +850,12 @@
                   <input type="text" id="itemDescInput" class="form-control" data-i18n-placeholder="phItemDesc" placeholder="उदा. Pure A2 Cow Ghee 500ml jar">
                 </div>
                 <div class="form-group">
-                  <label for="itemImageInput">Image URL (Optional)</label>
-                  <input type="url" id="itemImageInput" class="form-control" placeholder="https://.../product.jpg">
+                  <label for="itemImageInput">Image URL (Google Drive / Photos / Direct Link)</label>
+                  <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="text" id="itemImageInput" class="form-control" placeholder="Paste Google Drive, Photos direct link, or URL..." oninput="updateSalesItemImgPreview()">
+                    <div id="itemImagePreviewBox" style="width:44px; height:44px; border-radius:8px; border:1px solid var(--border); background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; font-size:1.4rem;">🥛</div>
+                  </div>
+                  <small id="itemImageHint" style="color:#d97706; display:none; font-size:0.76rem; margin-top:2px;"></small>
                 </div>
                 <div class="form-group">
                   <label for="itemInStockInput">Stock Status</label>
@@ -1526,8 +1530,9 @@
                     <input type="text" id="brandAdminSubtitleInput" class="form-control" placeholder="e.g. Smart Dairy Management" oninput="updateAdminBrandingPreview()">
                   </div>
                   <div class="form-group">
-                    <label for="brandAdminLogoInput">Logo Image URL or Emoji (Blank = 🥛)</label>
-                    <input type="text" id="brandAdminLogoInput" class="form-control" placeholder="https://.../logo.png or 🥛" oninput="updateAdminBrandingPreview()">
+                    <label for="brandAdminLogoInput">Logo Image URL (Drive / Photos) or Emoji (Blank = 🥛)</label>
+                    <input type="text" id="brandAdminLogoInput" class="form-control" placeholder="Paste Google Drive, Photos direct link, or 🥛" oninput="updateAdminBrandingPreview()">
+                    <small id="brandLogoHint" style="color:#d97706; display:none; font-size:0.76rem; margin-top:2px;"></small>
                   </div>
                   <div class="form-group">
                     <label for="brandAdminLogoFile">Or Upload Logo Image (PNG/JPG)</label>

@@ -5543,3 +5543,118 @@ initApp = function() {
 };
 
 window.addEventListener("DOMContentLoaded", applyAdminBranding);
+
+
+// ============================================================================
+// V24 UPGRADE: GOOGLE DRIVE / PHOTOS FIT-TO-SCREEN LOGO & SALES ITEMS IMAGES
+// ============================================================================
+function buildFitImgTag(rawUrl, fallbackEmoji = "🥛", extraStyle = "width:100%;height:100%;object-fit:cover;display:block;") {
+  const norm = normalizeCloudImageUrl(rawUrl);
+  const fb = getGoogleDriveFallbackUrl(rawUrl);
+  const safeNorm = norm.replace(/"/g, "&quot;");
+  const safeFb = fb.replace(/"/g, "&quot;");
+  const safeEmoji = String(fallbackEmoji || "🥛").replace(/'/g, "");
+  return `<img src="${safeNorm}" data-fb="${safeFb}" alt="Img" style="${extraStyle}" onerror="if(this.dataset.fb && !this.dataset.tried){this.dataset.tried='1';this.src=this.dataset.fb;}else{this.parentNode.innerHTML='${safeEmoji}';}">`;
+}
+
+renderLogoHtml = function(logoVal) {
+  const s = normalizeCloudImageUrl(logoVal);
+  if (!s) return "🥛";
+  if (isImageLogoValue(s)) {
+    return buildFitImgTag(s, "🥛", "width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;");
+  }
+  return s;
+};
+
+const _v23UpdateAdminBrandingPreview = updateAdminBrandingPreview;
+updateAdminBrandingPreview = function() {
+  _v23UpdateAdminBrandingPreview();
+  const raw = (document.getElementById("brandAdminLogoInput")?.value || "").trim();
+  const hintEl = document.getElementById("brandLogoHint");
+  if (hintEl) {
+    if (isGooglePhotosPageLink(raw)) {
+      hintEl.style.display = "block";
+      hintEl.innerText = "Tip: Google Photos share link is a webpage. Open photo → Right-Click → 'Copy image address' (lh3.googleusercontent.com/...) or use a Google Drive link.";
+    } else {
+      hintEl.style.display = "none";
+    }
+  }
+};
+
+const _v23HandleSaveAdminBranding = handleSaveAdminBranding;
+handleSaveAdminBranding = function(e) {
+  const inp = document.getElementById("brandAdminLogoInput");
+  if (inp && inp.value.trim()) {
+    inp.value = normalizeCloudImageUrl(inp.value.trim());
+  }
+  _v23HandleSaveAdminBranding(e);
+};
+
+function updateSalesItemImgPreview() {
+  const inp = document.getElementById("itemImageInput");
+  const box = document.getElementById("itemImagePreviewBox");
+  const hint = document.getElementById("itemImageHint");
+  if (!inp || !box) return;
+  const raw = inp.value.trim();
+  if (hint) {
+    if (isGooglePhotosPageLink(raw)) {
+      hint.style.display = "block";
+      hint.innerText = "Tip: Google Photos share link is a webpage. Open photo → Right-Click → 'Copy image address' (lh3.googleusercontent.com/...) or use a Google Drive link.";
+    } else {
+      hint.style.display = "none";
+    }
+  }
+  if (!raw) {
+    box.innerHTML = "🥛";
+    return;
+  }
+  const norm = normalizeCloudImageUrl(raw);
+  if (isImageLogoValue(norm)) {
+    box.innerHTML = buildFitImgTag(norm, "🥛");
+  } else {
+    box.innerHTML = "🥛";
+  }
+}
+
+const _v23HandleSaveSalesItem = handleSaveSalesItem;
+handleSaveSalesItem = function(e) {
+  const inp = document.getElementById("itemImageInput");
+  if (inp && inp.value.trim()) {
+    inp.value = normalizeCloudImageUrl(inp.value.trim());
+  }
+  _v23HandleSaveSalesItem(e);
+  updateSalesItemImgPreview();
+};
+
+const _v23EditSalesItem = editSalesItem;
+editSalesItem = function(itemId) {
+  _v23EditSalesItem(itemId);
+  updateSalesItemImgPreview();
+};
+
+const _v23CancelSalesItemEdit = cancelSalesItemEdit;
+cancelSalesItemEdit = function() {
+  _v23CancelSalesItemEdit();
+  updateSalesItemImgPreview();
+};
+
+const _v23RenderSalesItemsTab = renderSalesItemsTab;
+renderSalesItemsTab = function() {
+  _v23RenderSalesItemsTab();
+  const tbody = document.getElementById("salesItemsTbody");
+  if (!tbody) return;
+  const data = getAppData();
+  tbody.querySelectorAll("tr").forEach(tr => {
+    const editBtn = tr.querySelector("button[onclick^='editSalesItem']");
+    if (!editBtn) return;
+    const m = editBtn.getAttribute("onclick").match(/editSalesItem\('([^']+)'\)/);
+    if (!m) return;
+    const p = (data.products || []).find(x => String(x.id) === String(m[1]));
+    if (p && p.imageUrl && tr.cells[0] && !tr.cells[0].querySelector("img")) {
+      const thumbWrap = document.createElement("span");
+      thumbWrap.style.cssText = "display:inline-flex;width:32px;height:32px;border-radius:6px;overflow:hidden;vertical-align:middle;margin-right:8px;border:1px solid var(--border);";
+      thumbWrap.innerHTML = buildFitImgTag(p.imageUrl, p.icon || "📦");
+      tr.cells[0].insertBefore(thumbWrap, tr.cells[0].firstChild);
+    }
+  });
+};
