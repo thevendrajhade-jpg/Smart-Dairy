@@ -1076,3 +1076,65 @@
     color: #000;
   }
 }
+
+/* V19 UPGRADE: Sticky Sidebar + Visible Sleek Scrollbar + Quick Up/Down Controls */
+@media (min-width: 1025px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+  .nav-list {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #60a5fa #1e293b;
+  }
+  .nav-list::-webkit-scrollbar {
+    width: 7px;
+  }
+  .nav-list::-webkit-scrollbar-track {
+    background: #1e293b;
+    border-radius: 6px;
+  }
+  .nav-list::-webkit-scrollbar-thumb {
+    background: #60a5fa;
+    border-radius: 6px;
+  }
+  .nav-list::-webkit-scrollbar-thumb:hover {
+    background: #93c5fd;
+  }
+}
+.sidebar-scroll-ctrl {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #0b1220;
+  border-bottom: 1px solid #1e293b;
+}
+.sidebar-scroll-btn {
+  flex: 1;
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.sidebar-scroll-btn:hover {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #3b82f6;
+}
+@media (max-width: 1024px) {
+  .sidebar-scroll-ctrl {
+    display: none;
+  }
+}

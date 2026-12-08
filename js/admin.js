@@ -4741,3 +4741,313 @@ renderOnlineOrdersTab = function() {
     }
   });
 };
+
+
+// ============================================================================
+// V19 UPGRADE: SIDEBAR SCROLL + CREDIT BUYER O/S PDF + 4s SMART AUTO-SYNC
+// ============================================================================
+function scrollSidebarNav(delta) {
+  const nav = document.querySelector(".sidebar .nav-list");
+  if (nav) nav.scrollBy({ top: delta, behavior: "smooth" });
+}
+
+function getAdminSyncIntervalMs() {
+  const saved = safeGetStorage("dairy_erp_sync_interval");
+  const val = parseInt(saved || "4000", 10);
+  return [4000, 10000, 20000].includes(val) ? val : 4000;
+}
+
+const _v18OpenSyncModal = openSyncModal;
+openSyncModal = function() {
+  _v18OpenSyncModal();
+  const sel = document.getElementById("gsPollIntervalSelect");
+  if (sel) sel.value = String(getAdminSyncIntervalMs());
+};
+
+const _v18SaveSyncSettings = saveSyncSettings;
+saveSyncSettings = function() {
+  const sel = document.getElementById("gsPollIntervalSelect");
+  if (sel) {
+    const ms = sel.value || "4000";
+    safeSetStorage("dairy_erp_sync_interval", ms);
+    const sf = getStoreSettings();
+    sf.syncIntervalMs = ms;
+    safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
+  }
+  _v18SaveSyncSettings();
+  startAdminAutoPolling();
+};
+
+startAdminAutoPolling = function() {
+  if (adminPollTimer) clearInterval(adminPollTimer);
+  adminPollTimer = setInterval(checkAdminSheetVersionAndPull, getAdminSyncIntervalMs());
+};
+
+// Update setReportModule & generatePeriodicReports for 6th tab: Credit Buyer O/S
+setReportModule = function(mod) {
+  activeReportModule = mod || "all";
+  const keys = ["milk", "inhouse", "online", "accounts", "all", "credit-os"];
+  document.querySelectorAll("#reportModuleTabs .sub-tab-btn").forEach((b, i) => {
+    b.classList.toggle("active", keys[i] === activeReportModule);
+  });
+  const modSel = document.getElementById("reportModuleSelect");
+  if (modSel && modSel.value !== activeReportModule) modSel.value = activeReportModule;
+  generatePeriodicReports();
+};
+
+let repCreditOsOnlyDue = false;
+let repCreditOsSearchQuery = "";
+
+function renderCreditOsReportSection() {
+  const extraPanel = document.getElementById("repExtraModulePanel");
+  if (!extraPanel) return;
+  const summary = computeBuyerCreditSummary();
+  const q = (repCreditOsSearchQuery || "").trim().toLowerCase();
+  const filtered = summary.filter(item => {
+    if (repCreditOsOnlyDue && item.due <= 0.009) return false;
+    if (!q) return true;
+    return item.id.toLowerCase().includes(q) ||
+      item.name.toLowerCase().includes(q) ||
+      String(item.phone).toLowerCase().includes(q);
+  });
+
+  const totCredit = filtered.reduce((s, x) => s + x.totalCredit, 0);
+  const totPaid = filtered.reduce((s, x) => s + x.paid, 0);
+  const totDue = filtered.reduce((s, x) => s + x.due, 0);
+
+  extraPanel.style.display = "block";
+  extraPanel.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <h3><span>💳</span> <span>Module 6: Credit Buyer O/S — Buyer-wise Last Closing Report</span></h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="repCreditOsSearch" class="form-control" style="width:210px; padding:6px 10px;" placeholder="Search Buyer ID, Name, Phone..." value="${repCreditOsSearchQuery.replace(/"/g, '&quot;')}" oninput="repCreditOsSearchQuery=this.value; renderCreditOsReportSection();">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600; cursor:pointer; background:#f8fafc; padding:6px 10px; border:1px solid var(--border); border-radius:8px;">
+            <input type="checkbox" ${repCreditOsOnlyDue ? "checked" : ""} onchange="repCreditOsOnlyDue=this.checked; renderCreditOsReportSection();"> Only Due &gt; ₹0
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="downloadCreditBuyersClosingPdf()">📄 Download Closing O/S PDF</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Listed Credit Buyers</div><div class="kpi-val">${filtered.length}</div></div>
+          <div class="kpi-card" style="--card-accent:#3b82f6;"><div class="kpi-label">Total Credit Billed</div><div class="kpi-val">₹${totCredit.toFixed(2)}</div></div>
+          <div class="kpi-card" style="--card-accent:#10b981;"><div class="kpi-label">Total Paid / Received</div><div class="kpi-val">₹${totPaid.toFixed(2)}</div></div>
+          <div class="kpi-card" style="--card-accent:#ef4444;"><div class="kpi-label">Closing O/S Balance Due</div><div class="kpi-val" style="color:${totDue>0?'var(--danger)':'var(--secondary)'};">₹${totDue.toFixed(2)}</div></div>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Buyer ID</th>
+                <th>Name &amp; Phone</th>
+                <th>In-House Credit (₹)</th>
+                <th>Online Khata (₹)</th>
+                <th>Total Credit (₹)</th>
+                <th>Paid / Received (₹)</th>
+                <th>Last Closing O/S (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length === 0
+                ? '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:20px;">No credit buyers match this filter.</td></tr>'
+                : filtered.map(item => `
+                  <tr>
+                    <td><strong>${item.id}</strong></td>
+                    <td><strong>${item.name}</strong><br><small style="color:#64748b;">${item.phone}</small></td>
+                    <td>₹${item.inhouseCredit.toFixed(2)}</td>
+                    <td>₹${item.onlineKhata.toFixed(2)}</td>
+                    <td><strong>₹${item.totalCredit.toFixed(2)}</strong></td>
+                    <td style="color:var(--primary);">₹${item.paid.toFixed(2)}</td>
+                    <td style="color:${item.due>0?'var(--danger)':'var(--secondary)'}; font-weight:800;">₹${item.due.toFixed(2)}</td>
+                  </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+const _v18GenReports = generatePeriodicReports;
+generatePeriodicReports = function() {
+  if (activeReportModule === "credit-os") {
+    const mainKpi = document.getElementById("repMainKpiGrid");
+    const mainTbl = document.getElementById("repMainTablesGrid");
+    if (mainKpi) mainKpi.style.display = "none";
+    if (mainTbl) mainTbl.style.display = "none";
+    renderCreditOsReportSection();
+    return;
+  }
+  const mainKpi = document.getElementById("repMainKpiGrid");
+  const mainTbl = document.getElementById("repMainTablesGrid");
+  if (mainKpi) mainKpi.style.display = (activeReportModule === "online" || activeReportModule === "accounts") ? "none" : "grid";
+  if (mainTbl) mainTbl.style.display = (activeReportModule === "online" || activeReportModule === "accounts") ? "none" : "grid";
+  _v18GenReports();
+};
+
+function downloadCreditBuyersClosingPdf() {
+  const isEn = getCurrentLang() === "en";
+  const summary = computeBuyerCreditSummary();
+  const q = (repCreditOsSearchQuery || "").trim().toLowerCase();
+  const rows = summary.filter(item => {
+    if (repCreditOsOnlyDue && item.due <= 0.009) return false;
+    if (!q) return true;
+    return item.id.toLowerCase().includes(q) ||
+      item.name.toLowerCase().includes(q) ||
+      String(item.phone).toLowerCase().includes(q);
+  });
+
+  const totInhouse = rows.reduce((s, x) => s + x.inhouseCredit, 0);
+  const totOnline = rows.reduce((s, x) => s + x.onlineKhata, 0);
+  const totCredit = rows.reduce((s, x) => s + x.totalCredit, 0);
+  const totPaid = rows.reduce((s, x) => s + x.paid, 0);
+  const totDue = rows.reduce((s, x) => s + x.due, 0);
+
+  const canvas = document.createElement("canvas");
+  const W = 1240;
+  const rowH = 42;
+  const headerH = 295;
+  const footerH = 140;
+  const H = Math.max(1754, headerH + (rows.length + 3) * rowH + footerH);
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Header Banner
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(40, 40, W - 80, 115);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 30px Arial, sans-serif";
+  ctx.fillText(isEn ? "Dairy Mitra - Credit Buyer O/S (Closing Report)" : "डेयरी मित्र - क्रेडिट खरीदार बकाया (Closing Report)", 70, 92);
+  ctx.font = "18px Arial, sans-serif";
+  ctx.fillStyle = "#dbeafe";
+  ctx.fillText("Buyer-wise In-House Credit, Online Khata, Paid & Last Closing Balance", 70, 126);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "17px Arial, sans-serif";
+  ctx.fillText("Date: " + new Date().toLocaleDateString("en-IN"), W - 70, 90);
+  ctx.fillText(repCreditOsOnlyDue ? "Filter: Due > ₹0 Only" : "Filter: All Credit Buyers", W - 70, 124);
+  ctx.textAlign = "left";
+
+  // KPI Strip
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(40, 165, W - 80, 90);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(40, 165, W - 80, 90);
+
+  const drawKpi = (lbl, val, x, color = "#0f172a") => {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "bold 14px Arial, sans-serif";
+    ctx.fillText(lbl, x, 195);
+    ctx.fillStyle = color;
+    ctx.font = "bold 23px Arial, sans-serif";
+    ctx.fillText(val, x, 230);
+  };
+  drawKpi("BUYERS COUNT", String(rows.length), 65);
+  drawKpi("IN-HOUSE + ONLINE CREDIT", "₹" + totCredit.toFixed(2), 290, "#1e40af");
+  drawKpi("TOTAL PAID / RECEIVED", "₹" + totPaid.toFixed(2), 620, "#059669");
+  drawKpi("CLOSING O/S BALANCE DUE", "₹" + totDue.toFixed(2), 920, totDue > 0 ? "#dc2626" : "#059669");
+
+  let y = 285;
+  const cols = [
+    { label: "BUYER ID", x: 55 },
+    { label: "NAME & PHONE", x: 185 },
+    { label: "IN-HOUSE (₹)", x: 470 },
+    { label: "ONLINE (₹)", x: 620 },
+    { label: "TOTAL CR (₹)", x: 760 },
+    { label: "PAID (₹)", x: 910 },
+    { label: "CLOSING O/S (₹)", x: 1050 }
+  ];
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(40, y, W - 80, rowH);
+  ctx.fillStyle = "#334155";
+  ctx.font = "bold 15px Arial, sans-serif";
+  cols.forEach(c => ctx.fillText(c.label, c.x, y + 27));
+  y += rowH;
+
+  rows.forEach((r, idx) => {
+    ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    ctx.fillRect(40, y, W - 80, rowH);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(40, y + rowH);
+    ctx.lineTo(W - 40, y + rowH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 15px Arial, sans-serif";
+    ctx.fillText(r.id, cols[0].x, y + 27);
+    ctx.font = "15px Arial, sans-serif";
+    ctx.fillText(`${String(r.name).slice(0, 18)} (${r.phone})`, cols[1].x, y + 27);
+    ctx.fillText("₹" + r.inhouseCredit.toFixed(2), cols[2].x, y + 27);
+    ctx.fillText("₹" + r.onlineKhata.toFixed(2), cols[3].x, y + 27);
+    ctx.font = "bold 15px Arial, sans-serif";
+    ctx.fillText("₹" + r.totalCredit.toFixed(2), cols[4].x, y + 27);
+    ctx.fillStyle = "#1e40af";
+    ctx.fillText("₹" + r.paid.toFixed(2), cols[5].x, y + 27);
+    ctx.fillStyle = r.due > 0 ? "#dc2626" : "#059669";
+    ctx.fillText("₹" + r.due.toFixed(2), cols[6].x, y + 27);
+    y += rowH;
+  });
+
+  // Grand Total
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(40, y, W - 80, rowH + 4);
+  ctx.strokeStyle = "#94a3b8";
+  ctx.strokeRect(40, y, W - 80, rowH + 4);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 16px Arial, sans-serif";
+  ctx.fillText("GRAND TOTAL", cols[0].x, y + 28);
+  ctx.fillText("₹" + totInhouse.toFixed(2), cols[2].x, y + 28);
+  ctx.fillText("₹" + totOnline.toFixed(2), cols[3].x, y + 28);
+  ctx.fillText("₹" + totCredit.toFixed(2), cols[4].x, y + 28);
+  ctx.fillStyle = "#1e40af";
+  ctx.fillText("₹" + totPaid.toFixed(2), cols[5].x, y + 28);
+  ctx.fillStyle = totDue > 0 ? "#dc2626" : "#059669";
+  ctx.fillText("₹" + totDue.toFixed(2), cols[6].x, y + 28);
+
+  const fy = y + 85;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "15px Arial, sans-serif";
+  ctx.fillText("* Computer-generated Credit Buyer Closing O/S Report. Dairy Mitra ERP.", 45, fy);
+  ctx.strokeStyle = "#64748b";
+  ctx.beginPath();
+  ctx.moveTo(W - 260, fy - 18);
+  ctx.lineTo(W - 50, fy - 18);
+  ctx.stroke();
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 16px Arial, sans-serif";
+  ctx.fillText("Dairy Operator Signature", W - 250, fy + 6);
+
+  buildPdfFromCanvas(canvas, `Credit_Buyers_Closing_OS_${new Date().toISOString().slice(0, 10)}.pdf`);
+  showToast("Credit Buyer O/S Closing PDF downloaded!", "📄");
+}
+
+const _v18ExportReportToCSV = exportReportToCSV;
+exportReportToCSV = function() {
+  if (typeof activeReportModule !== "undefined" && activeReportModule === "credit-os") {
+    const summary = computeBuyerCreditSummary();
+    const esc = v => '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"';
+    const csvRows = [["Buyer_ID", "Name", "Phone", "InHouse_Credit_INR", "Online_Khata_INR", "Total_Credit_INR", "Paid_INR", "Closing_OS_INR"].join(",")];
+    summary.forEach(item => {
+      csvRows.push([esc(item.id), esc(item.name), esc(item.phone), item.inhouseCredit.toFixed(2), item.onlineKhata.toFixed(2), item.totalCredit.toFixed(2), item.paid.toFixed(2), item.due.toFixed(2)].join(","));
+    });
+    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `credit_buyers_closing_os_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Credit Buyers O/S CSV downloaded!", "📥");
+    return;
+  }
+  _v18ExportReportToCSV();
+};

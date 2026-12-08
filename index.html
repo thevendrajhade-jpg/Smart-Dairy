@@ -31,6 +31,10 @@
         <div class="brand-subtitle" data-i18n="brandSub">Smart Dairy Management</div>
       </div>
     </div>
+    <div class="sidebar-scroll-ctrl no-print">
+      <button type="button" class="sidebar-scroll-btn" onclick="scrollSidebarNav(-180)" title="Scroll Modules Up">▲ Up</button>
+      <button type="button" class="sidebar-scroll-btn" onclick="scrollSidebarNav(180)" title="Scroll Modules Down">▼ Down</button>
+    </div>
     <ul class="nav-list">
       <li class="nav-item active" onclick="switchTab('dashboard')">
         <span class="nav-icon">📊</span>
@@ -627,6 +631,7 @@
           <button type="button" class="sub-tab-btn" onclick="setReportModule('online')">🛒 3. Online &amp; Subscriptions</button>
           <button type="button" class="sub-tab-btn" onclick="setReportModule('accounts')">📒 4. Accounts &amp; Ledger</button>
           <button type="button" class="sub-tab-btn active" onclick="setReportModule('all')">📊 5. Combined P&amp;L</button>
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('credit-os')">💳 6. Credit Buyer O/S (PDF)</button>
         </div>
         <div class="card no-print">
           <div class="card-header">
@@ -638,6 +643,7 @@
                 <option value="inhouse">🏪 2. In-House Counter</option>
                 <option value="online">🛒 3. Online &amp; Subscriptions</option>
                 <option value="accounts">📒 4. Accounts &amp; Ledger</option>
+                <option value="credit-os">💳 6. Credit Buyer O/S (Closing PDF)</option>
               </select>
               <select id="reportPeriodSelect" class="form-control" style="width: 190px;" onchange="onReportPeriodChange()">
                 <option value="today">Today</option>
@@ -1519,6 +1525,15 @@
         <div class="form-group" style="margin-bottom: 14px;">
           <label for="gsWebhookUrl" data-i18n="lblGsUrl">Google Apps Script Web App URL</label>
           <input type="url" id="gsWebhookUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="gsPollIntervalSelect">⚡ Auto-Sync Speed (Google Sheet ↔ Admin &amp; Buyer)</label>
+          <select id="gsPollIntervalSelect" class="form-control">
+            <option value="4000">⚡ 4 Seconds (Ultra-Fast Live)</option>
+            <option value="10000">🚀 10 Seconds (Fast)</option>
+            <option value="20000">⚖️ 20 Seconds (Balanced)</option>
+          </select>
         </div>
 
         <div class="switch-row">

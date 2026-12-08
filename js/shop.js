@@ -1300,3 +1300,28 @@ async function handleCashfreeReturnRedirect() {
 }
 
 window.addEventListener("DOMContentLoaded", handleCashfreeReturnRedirect);
+
+
+// ============================================================================
+// V19 UPGRADE: 4-SECOND SMART AUTO-SYNC (WITH TAB VISIBILITY AUTO-PAUSE)
+// ============================================================================
+function getShopSyncIntervalMs() {
+  const val = parseInt(storeSettings.syncIntervalMs || "4000", 10);
+  return [4000, 10000, 20000].includes(val) ? val : 4000;
+}
+
+let activeShopPollMs = 4000;
+startShopAutoPolling = function() {
+  activeShopPollMs = getShopSyncIntervalMs();
+  if (shopPollTimer) clearInterval(shopPollTimer);
+  shopPollTimer = setInterval(checkShopSheetVersionAndSync, activeShopPollMs);
+};
+
+const _v18ApplyStoreBranding = applyStoreBranding;
+applyStoreBranding = function() {
+  _v18ApplyStoreBranding();
+  const desired = getShopSyncIntervalMs();
+  if (desired !== activeShopPollMs) {
+    startShopAutoPolling();
+  }
+};
