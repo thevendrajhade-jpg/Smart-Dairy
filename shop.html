@@ -361,6 +361,26 @@
     </div>
   </div>
 
+
+  <!-- BUYER ORDER RECEIPT MODAL -->
+  <div id="buyerReceiptModal" class="modal-backdrop" onclick="if(event.target===this) closeBuyerReceiptModal()">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3>🧾 Order Receipt / Tax Invoice</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeBuyerReceiptModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="buyerReceiptContent" class="buyer-receipt-paper"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printBuyerOrderReceiptNow()">🖨️ Print Receipt</button>
+          <button type="button" class="btn btn-secondary" style="flex:1;" id="buyerReceiptPdfBtn">📥 Download PDF</button>
+          <button type="button" class="btn btn-outline" onclick="closeBuyerReceiptModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
+
   <div id="shopToast" class="toast"></div>
 
   <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>

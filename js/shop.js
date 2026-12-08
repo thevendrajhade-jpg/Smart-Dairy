@@ -1325,3 +1325,350 @@ applyStoreBranding = function() {
     startShopAutoPolling();
   }
 };
+
+
+// ============================================================================
+// V20 UPGRADE: BUYER MY ORDERS RECEIPT PRINT & DIRECT PDF DOWNLOAD
+// ============================================================================
+const _v19RenderMyOrders = renderMyOrders;
+renderMyOrders = function() {
+  _v19RenderMyOrders();
+  const box = document.getElementById("myOrdersContainer");
+  if (!box) return;
+  box.querySelectorAll("button[onclick^='reorderItems']").forEach(reBtn => {
+    const m = reBtn.getAttribute("onclick").match(/reorderItems\('([^']+)'\)/);
+    if (!m) return;
+    const oid = m[1];
+    const parent = reBtn.parentNode;
+    if (parent.querySelector(".buyer-receipt-actions")) return;
+
+    const wrap = document.createElement("div");
+    wrap.className = "buyer-receipt-actions";
+    wrap.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; align-items:center;";
+
+    const printBtn = document.createElement("button");
+    printBtn.type = "button";
+    printBtn.className = "btn btn-outline btn-sm";
+    printBtn.innerText = "🖨️ Receipt / Print";
+    printBtn.onclick = () => openBuyerOrderReceipt(oid);
+
+    const pdfBtn = document.createElement("button");
+    pdfBtn.type = "button";
+    pdfBtn.className = "btn btn-secondary btn-sm";
+    pdfBtn.innerText = "📥 Download PDF";
+    pdfBtn.onclick = () => downloadBuyerOrderPdf(oid);
+
+    parent.insertBefore(wrap, reBtn);
+    wrap.appendChild(printBtn);
+    wrap.appendChild(pdfBtn);
+    wrap.appendChild(reBtn);
+  });
+};
+
+function getOrderBreakup(o) {
+  let items = [];
+  try { items = typeof o.itemsJson === "string" ? JSON.parse(o.itemsJson) : (o.itemsJson || []); } catch (e) {}
+  const calcSub = items.reduce((s, it) => s + ((parseFloat(it.rate) || 0) * (parseFloat(it.qty) || 0)), 0);
+  const subtotal = (o.subtotal !== undefined && o.subtotal !== "") ? (parseFloat(o.subtotal) || calcSub) : calcSub;
+  const discount = parseFloat(o.discount || "0") || 0;
+  const deliveryFee = parseFloat(o.deliveryFee || "0") || 0;
+  const total = (o.total !== undefined && o.total !== "") ? (parseFloat(o.total) || Math.max(0, subtotal - discount + deliveryFee)) : Math.max(0, subtotal - discount + deliveryFee);
+  return { items, subtotal, discount, deliveryFee, total };
+}
+
+function escReceiptHtml(s) {
+  return String(s === undefined || s === null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function buildBuyerReceiptHtml(o) {
+  const b = getOrderBreakup(o);
+  const sName = storeSettings.dairyName || "Dairy Mitra Fresh";
+  const rowsHtml = b.items.map((it, idx) => {
+    const rate = parseFloat(it.rate) || 0;
+    const qty = parseFloat(it.qty) || 0;
+    const amt = rate * qty;
+    return `
+      <tr>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0;">${idx + 1}. ${escReceiptHtml(it.name)}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${escReceiptHtml(it.unit || "-")}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${qty}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:right;">₹${rate.toFixed(2)}</td>
+        <td style="padding:7px 6px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">₹${amt.toFixed(2)}</td>
+      </tr>`;
+  }).join("");
+
+  return `
+    <div style="border-bottom:2px solid #1e3a8a; padding-bottom:10px; margin-bottom:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+      <div>
+        <div style="font-size:1.15rem; font-weight:800; color:#1e3a8a;">🥛 ${escReceiptHtml(sName)}</div>
+        ${storeSettings.storeAddress ? `<div style="font-size:0.78rem; color:#475569;">📍 ${escReceiptHtml(storeSettings.storeAddress)}</div>` : ""}
+        ${storeSettings.contactPhone ? `<div style="font-size:0.78rem; color:#475569;">📞 ${escReceiptHtml(storeSettings.contactPhone)}</div>` : ""}
+        <div style="font-size:0.74rem; color:#64748b;">
+          ${storeSettings.fssaiNo ? `FSSAI: ${escReceiptHtml(storeSettings.fssaiNo)}` : ""}
+          ${storeSettings.fssaiNo && storeSettings.gstNo ? " • " : ""}
+          ${storeSettings.gstNo ? `GSTIN: ${escReceiptHtml(storeSettings.gstNo)}` : ""}
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.95rem; font-weight:800; color:#0f172a;">ORDER RECEIPT</div>
+        <div style="font-size:0.82rem; font-weight:700; color:#1e40af;">${escReceiptHtml(o.id)}</div>
+        <div style="font-size:0.76rem; color:#64748b;">${escReceiptHtml(o.date || "")} ${escReceiptHtml(o.time || "")}</div>
+        <div style="font-size:0.76rem; font-weight:700; color:#059669;">Status: ${escReceiptHtml(o.status || "Pending")}</div>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:12px; font-size:0.82rem;">
+      <div>
+        <div style="color:#64748b; font-weight:700; font-size:0.72rem;">BUYER DETAILS</div>
+        <div><strong>${escReceiptHtml(o.buyerName || "-")}</strong> (${escReceiptHtml(o.buyerId || "-")})</div>
+        <div>📞 ${escReceiptHtml(o.buyerPhone || "-")}</div>
+        <div>📍 ${escReceiptHtml(o.address || "-")}</div>
+      </div>
+      <div>
+        <div style="color:#64748b; font-weight:700; font-size:0.72rem;">PAYMENT &amp; DELIVERY</div>
+        <div><strong>Mode:</strong> ${escReceiptHtml(o.paymentMode || "COD")}</div>
+        ${o.utrNote ? `<div><strong>Ref / UTR:</strong> ${escReceiptHtml(o.utrNote)}</div>` : ""}
+        <div><strong>Slot:</strong> ${escReceiptHtml(o.slot || "-")}</div>
+      </div>
+    </div>
+
+    <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin-bottom:12px;">
+      <thead>
+        <tr style="background:#f1f5f9; color:#334155;">
+          <th style="padding:7px 6px; text-align:left;">Item</th>
+          <th style="padding:7px 6px; text-align:center;">Unit</th>
+          <th style="padding:7px 6px; text-align:center;">Qty</th>
+          <th style="padding:7px 6px; text-align:right;">Rate</th>
+          <th style="padding:7px 6px; text-align:right;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <div style="border-top:1px dashed #cbd5e1; padding-top:10px; font-size:0.86rem;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+        <span>Subtotal:</span><strong>₹${b.subtotal.toFixed(2)}</strong>
+      </div>
+      ${b.discount > 0 ? `<div style="display:flex; justify-content:space-between; margin-bottom:4px; color:#059669;"><span>Discount ${o.couponCode ? `(${escReceiptHtml(o.couponCode)})` : ""}:</span><strong>-₹${b.discount.toFixed(2)}</strong></div>` : ""}
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+        <span>Delivery Charge:</span><strong>${b.deliveryFee === 0 ? "FREE" : `₹${b.deliveryFee.toFixed(2)}`}</strong>
+      </div>
+      <div style="display:flex; justify-content:space-between; border-top:2px solid #0f172a; padding-top:8px; font-size:1.05rem; font-weight:800; color:#059669;">
+        <span>Grand Total:</span><span>₹${b.total.toFixed(2)}</span>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:14px; font-size:0.76rem; color:#64748b;">
+      Thank you for ordering from ${escReceiptHtml(sName)}! 🙏
+    </div>
+  `;
+}
+
+function openBuyerOrderReceipt(orderId) {
+  const o = allOrders.find(x => String(x.id) === String(orderId));
+  if (!o) return;
+  const html = buildBuyerReceiptHtml(o);
+  document.getElementById("buyerReceiptContent").innerHTML = html;
+  document.getElementById("buyerReceiptPrintArea").innerHTML = html;
+  const pdfBtn = document.getElementById("buyerReceiptPdfBtn");
+  if (pdfBtn) pdfBtn.onclick = () => downloadBuyerOrderPdf(orderId);
+  document.getElementById("buyerReceiptModal").classList.add("open");
+}
+
+function closeBuyerReceiptModal() {
+  document.getElementById("buyerReceiptModal").classList.remove("open");
+}
+
+function printBuyerOrderReceiptNow() {
+  document.body.classList.add("printing-buyer-receipt");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing-buyer-receipt"), 400);
+}
+
+function downloadBuyerOrderPdf(orderId) {
+  const o = allOrders.find(x => String(x.id) === String(orderId));
+  if (!o) return;
+  const b = getOrderBreakup(o);
+  const sName = storeSettings.dairyName || "Dairy Mitra Fresh";
+
+  const canvas = document.createElement("canvas");
+  const W = 1240;
+  const rowH = 44;
+  const headerH = 420;
+  const footerH = 260;
+  const H = Math.max(1754, headerH + (b.items.length + 2) * rowH + footerH);
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Header Banner
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(40, 40, W - 80, 140);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px Arial, sans-serif";
+  ctx.fillText(sName, 70, 95);
+  ctx.font = "18px Arial, sans-serif";
+  ctx.fillStyle = "#dbeafe";
+  const subLine = [storeSettings.storeAddress, storeSettings.contactPhone].filter(Boolean).join(" • ");
+  ctx.fillText(subLine || "100% Pure Farm Fresh Dairy", 70, 130);
+  const legLine = [storeSettings.fssaiNo ? "FSSAI: " + storeSettings.fssaiNo : "", storeSettings.gstNo ? "GSTIN: " + storeSettings.gstNo : ""].filter(Boolean).join("   |   ");
+  if (legLine) ctx.fillText(legLine, 70, 160);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 24px Arial, sans-serif";
+  ctx.fillText("ORDER RECEIPT", W - 70, 92);
+  ctx.font = "bold 20px Arial, sans-serif";
+  ctx.fillText(String(o.id || "-"), W - 70, 126);
+  ctx.font = "17px Arial, sans-serif";
+  ctx.fillText(`${o.date || ""} ${o.time || ""}  |  ${o.status || "Pending"}`, W - 70, 158);
+  ctx.textAlign = "left";
+
+  // Buyer & Payment Box
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(40, 195, W - 80, 170);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(40, 195, W - 80, 170);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "bold 15px Arial, sans-serif";
+  ctx.fillText("BUYER DETAILS", 65, 228);
+  ctx.fillText("PAYMENT & DELIVERY DETAILS", 640, 228);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 20px Arial, sans-serif";
+  ctx.fillText(`${o.buyerName || "-"}  (${o.buyerId || "-"})`, 65, 260);
+  ctx.fillText(`Payment Mode: ${o.paymentMode || "COD"}`, 640, 260);
+
+  ctx.font = "18px Arial, sans-serif";
+  ctx.fillStyle = "#334155";
+  ctx.fillText(`Phone: ${o.buyerPhone || "-"}`, 65, 294);
+  ctx.fillText(`Address: ${String(o.address || "-").slice(0, 48)}`, 65, 326);
+  ctx.fillText(`Delivery Slot: ${o.slot || "-"}`, 640, 294);
+  ctx.fillText(`Ref / UTR: ${o.utrNote || "-"}`, 640, 326);
+
+  // Items Table Header
+  let y = 395;
+  const cols = [
+    { label: "ITEM NAME", x: 55 },
+    { label: "UNIT", x: 580 },
+    { label: "QTY", x: 740 },
+    { label: "RATE (₹)", x: 890 },
+    { label: "AMOUNT (₹)", x: 1060 }
+  ];
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(40, y, W - 80, rowH);
+  ctx.fillStyle = "#334155";
+  ctx.font = "bold 16px Arial, sans-serif";
+  cols.forEach(c => ctx.fillText(c.label, c.x, y + 28));
+  y += rowH;
+
+  b.items.forEach((it, idx) => {
+    const rate = parseFloat(it.rate) || 0;
+    const qty = parseFloat(it.qty) || 0;
+    const amt = rate * qty;
+    ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    ctx.fillRect(40, y, W - 80, rowH);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(40, y + rowH);
+    ctx.lineTo(W - 40, y + rowH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "17px Arial, sans-serif";
+    ctx.fillText(`${idx + 1}. ${String(it.name || "-").slice(0, 42)}`, cols[0].x, y + 28);
+    ctx.fillText(String(it.unit || "-"), cols[1].x, y + 28);
+    ctx.fillText(String(qty), cols[2].x, y + 28);
+    ctx.fillText("₹" + rate.toFixed(2), cols[3].x, y + 28);
+    ctx.font = "bold 17px Arial, sans-serif";
+    ctx.fillText("₹" + amt.toFixed(2), cols[4].x, y + 28);
+    y += rowH;
+  });
+
+  // Totals Breakup Box
+  y += 24;
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(720, y, W - 760, 165);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.strokeRect(720, y, W - 760, 165);
+
+  const drawTotalRow = (lbl, val, ry, color = "#0f172a", bold = false) => {
+    ctx.fillStyle = color;
+    ctx.font = (bold ? "bold 22px" : "18px") + " Arial, sans-serif";
+    ctx.fillText(lbl, 745, ry);
+    ctx.textAlign = "right";
+    ctx.fillText(val, W - 65, ry);
+    ctx.textAlign = "left";
+  };
+
+  drawTotalRow("Subtotal:", "₹" + b.subtotal.toFixed(2), y + 36);
+  drawTotalRow("Discount" + (o.couponCode ? ` (${o.couponCode})` : "") + ":", "-₹" + b.discount.toFixed(2), y + 68, "#059669");
+  drawTotalRow("Delivery Charge:", b.deliveryFee === 0 ? "FREE" : ("₹" + b.deliveryFee.toFixed(2)), y + 100);
+  ctx.strokeStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.moveTo(740, y + 114);
+  ctx.lineTo(W - 60, y + 114);
+  ctx.stroke();
+  drawTotalRow("Grand Total:", "₹" + b.total.toFixed(2), y + 146, "#059669", true);
+
+  // Footer
+  ctx.fillStyle = "#64748b";
+  ctx.font = "16px Arial, sans-serif";
+  ctx.fillText(`Thank you for shopping with ${sName}! This is a computer-generated receipt.`, 45, y + 220);
+
+  // Build PDF-1.4 from JPEG Canvas
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+  const binStr = atob(dataUrl.split(",")[1]);
+  const jpgBytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) jpgBytes[i] = binStr.charCodeAt(i);
+
+  const pageW = 595.28;
+  const pageH = parseFloat((pageW * (H / W)).toFixed(2));
+  const enc = new TextEncoder();
+  const chunks = [];
+  const offsets = [];
+  let len = 0;
+  const pushStr = s => { const b = enc.encode(s); chunks.push(b); len += b.length; };
+  const pushBytes = b => { chunks.push(b); len += b.length; };
+
+  pushStr("%PDF-1.4\n");
+  offsets.push(len);
+  pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  offsets.push(len);
+  pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  offsets.push(len);
+  pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+  offsets.push(len);
+  pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgBytes.length} >>\nstream\n`);
+  pushBytes(jpgBytes);
+  pushStr("\nendstream\nendobj\n");
+  const contentStream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+  offsets.push(len);
+  pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+  const xrefStart = len;
+  pushStr("xref\n0 6\n0000000000 65535 f \n");
+  offsets.forEach(off => pushStr(String(off).padStart(10, "0") + " 00000 n \n"));
+  pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+  const pdfBytes = new Uint8Array(len);
+  let pos = 0;
+  chunks.forEach(c => { pdfBytes.set(c, pos); pos += c.length; });
+
+  const blob = new Blob([pdfBytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Order_Receipt_${o.id}.pdf`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Receipt PDF downloaded for ${o.id}!`);
+}
