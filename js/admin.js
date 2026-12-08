@@ -4460,3 +4460,284 @@ saveStorefrontSettings = function() {
   safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
   triggerAutoSync(getAppData());
 };
+
+
+// ============================================================================
+// V18 UPGRADE: IN-HOUSE CREDIT BUYER SEARCH + ACCOUNTS CREDIT RECOVERY
+// ============================================================================
+function computeBuyerCreditSummary() {
+  const data = getAppData();
+  const buyers = Array.isArray(data.buyers) ? data.buyers : [];
+  const sales = Array.isArray(data.productSales) ? data.productSales : [];
+  const orders = Array.isArray(data.onlineOrders) ? data.onlineOrders : [];
+
+  return buyers.map(b => {
+    const bid = String(b.id || "");
+    const inhouseCredit = sales
+      .filter(s => {
+        const pm = String(s.payment || "").toLowerCase();
+        const isCredit = pm.includes("credit") || pm.includes("उधार") || pm.includes("khata");
+        if (!isCredit) return false;
+        if (s.buyerId && String(s.buyerId) === bid) return true;
+        return bid && String(s.customer || "").includes(bid);
+      })
+      .reduce((sum, s) => sum + (parseFloat(s.total) || 0), 0);
+
+    const onlineKhata = orders
+      .filter(o => String(o.buyerId) === bid && String(o.paymentMode || "").includes("Khata") && o.status !== "Cancelled")
+      .reduce((sum, o) => sum + (parseFloat(o.total) || 0), 0);
+
+    const totalCredit = inhouseCredit + onlineKhata;
+    const paid = parseFloat(b.khataPaid) || 0;
+    const due = totalCredit - paid;
+    return {
+      buyer: b,
+      id: bid,
+      name: b.name || "-",
+      phone: b.phone || "-",
+      inhouseCredit,
+      onlineKhata,
+      totalCredit,
+      paid,
+      due
+    };
+  });
+}
+
+function populateInhouseBuyerDropdown(filterText = "") {
+  const sel = document.getElementById("inhouseBuyerSelect");
+  if (!sel) return;
+  const q = (filterText || "").trim().toLowerCase();
+  const prevVal = sel.value;
+  const summary = computeBuyerCreditSummary();
+  const matched = summary.filter(item =>
+    !q ||
+    item.id.toLowerCase().includes(q) ||
+    item.name.toLowerCase().includes(q) ||
+    String(item.phone).toLowerCase().includes(q)
+  );
+  sel.innerHTML = '<option value="">-- Walk-in / Select Buyer --</option>' +
+    matched.map(item => `<option value="${item.id}">${item.id} — ${item.name} (${item.phone}) [Due: ₹${item.due.toFixed(0)}]</option>`).join("");
+
+  if (q && matched.length === 1) {
+    sel.value = matched[0].id;
+    onInhouseBuyerSelect();
+  } else if (prevVal && matched.some(m => m.id === prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
+function filterInhouseBuyersList() {
+  const q = document.getElementById("inhouseBuyerSearch")?.value || "";
+  populateInhouseBuyerDropdown(q);
+}
+
+function onInhouseBuyerSelect() {
+  const sel = document.getElementById("inhouseBuyerSelect");
+  const badge = document.getElementById("inhouseBuyerDueBadge");
+  const custInp = document.getElementById("saleCustomer");
+  const paySel = document.getElementById("salePaymentMode");
+  if (!sel) return;
+  const bid = sel.value;
+  if (!bid) {
+    if (badge) badge.style.display = "none";
+    return;
+  }
+  const item = computeBuyerCreditSummary().find(x => x.id === bid);
+  if (item) {
+    if (custInp) custInp.value = `${item.name} (${item.id})`;
+    if (paySel) paySel.value = "उधार (Credit / Member Account)";
+    if (badge) {
+      badge.style.display = "inline-flex";
+      badge.innerText = `Credit Due: ₹${item.due.toFixed(2)}`;
+    }
+  }
+}
+
+const _v17RenderStoreTab = renderStoreTab;
+renderStoreTab = function() {
+  _v17RenderStoreTab();
+  const q = document.getElementById("inhouseBuyerSearch")?.value || "";
+  populateInhouseBuyerDropdown(q);
+};
+
+// Stamp buyerId onto In-House Counter Sales when a Buyer is selected
+const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
+handleProductSaleSubmit = function(e) {
+  const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
+  const prevCount = (getAppData().productSales || []).length;
+  _v17HandleProductSaleSubmit(e);
+  const data = getAppData();
+  const addedCount = (data.productSales || []).length - prevCount;
+  if (addedCount > 0 && selectedBuyerId) {
+    for (let i = 0; i < addedCount; i++) {
+      data.productSales[i].buyerId = selectedBuyerId;
+    }
+    saveAppData(data);
+    if (document.getElementById("inhouseBuyerSearch")) document.getElementById("inhouseBuyerSearch").value = "";
+    if (document.getElementById("inhouseBuyerSelect")) document.getElementById("inhouseBuyerSelect").value = "";
+    if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
+    populateInhouseBuyerDropdown("");
+  }
+};
+
+// Update Accounts Sub-Tabs to include 4th tab: Credit Buyers (Khata Received)
+setAccountsSubTab = function(tab) {
+  activeAccSubTab = tab;
+  document.querySelectorAll("#tab-accounts .sub-tab-btn").forEach((b, i) => {
+    const keys = ["vouchers", "wallets", "ledgers", "credit-buyers"];
+    b.classList.toggle("active", keys[i] === tab);
+  });
+  document.getElementById("accVouchersPanel").style.display = tab === "vouchers" ? "block" : "none";
+  document.getElementById("accWalletsPanel").style.display = tab === "wallets" ? "block" : "none";
+  document.getElementById("accLedgersPanel").style.display = tab === "ledgers" ? "block" : "none";
+  const cbPanel = document.getElementById("accCreditBuyersPanel");
+  if (cbPanel) cbPanel.style.display = tab === "credit-buyers" ? "block" : "none";
+  renderAccountsTab();
+};
+
+function renderCreditBuyersPanel() {
+  const summary = computeBuyerCreditSummary();
+  const q = (document.getElementById("cbSearchInput")?.value || "").trim().toLowerCase();
+  const filtered = summary.filter(item =>
+    !q ||
+    item.id.toLowerCase().includes(q) ||
+    item.name.toLowerCase().includes(q) ||
+    String(item.phone).toLowerCase().includes(q)
+  );
+
+  const cbSel = document.getElementById("cbBuyerSelect");
+  if (cbSel) {
+    const prev = cbSel.value;
+    cbSel.innerHTML = '<option value="">-- Select Credit Buyer --</option>' +
+      filtered.map(item => `<option value="${item.id}">${item.id} — ${item.name} (${item.phone}) [Due: ₹${item.due.toFixed(2)}]</option>`).join("");
+    if (prev && filtered.some(x => x.id === prev)) cbSel.value = prev;
+    else if (q && filtered.length === 1) cbSel.value = filtered[0].id;
+  }
+
+  const accSel = document.getElementById("cbAccountSelect");
+  if (accSel) {
+    const payAccounts = getLedgerHeads().filter(h => h.accountType === "Cash" || h.accountType === "Bank" || h.accountType === "Wallet");
+    const prevAcc = accSel.value;
+    accSel.innerHTML = payAccounts.map(a => `<option value="${a.id}">${a.name} (${a.accountType})</option>`).join("");
+    if (prevAcc && payAccounts.some(a => a.id === prevAcc)) accSel.value = prevAcc;
+  }
+
+  const cbDate = document.getElementById("cbDate");
+  if (cbDate && !cbDate.value) cbDate.value = new Date().toISOString().slice(0, 10);
+
+  const tbody = document.getElementById("creditBuyersSummaryTbody");
+  if (!tbody) return;
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px;">No buyers found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(item => `
+    <tr>
+      <td><strong>${item.id}</strong></td>
+      <td><strong>${item.name}</strong><br><small style="color:#64748b;">${item.phone}</small></td>
+      <td>₹${item.inhouseCredit.toFixed(2)}</td>
+      <td>₹${item.onlineKhata.toFixed(2)}</td>
+      <td><strong>₹${item.totalCredit.toFixed(2)}</strong></td>
+      <td style="color:var(--primary);">₹${item.paid.toFixed(2)}</td>
+      <td style="color:${item.due > 0 ? 'var(--danger)' : 'var(--secondary)'}; font-weight:800;">₹${item.due.toFixed(2)}</td>
+      <td>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="prefillCreditBuyerReceipt('${item.id}', ${Math.max(0, item.due).toFixed(2)})">💰 Receive</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function onCreditBuyerSelectChange() {
+  const bid = document.getElementById("cbBuyerSelect")?.value;
+  if (!bid) return;
+  const item = computeBuyerCreditSummary().find(x => x.id === bid);
+  const amtEl = document.getElementById("cbAmount");
+  if (item && amtEl && (!amtEl.value || parseFloat(amtEl.value) <= 0) && item.due > 0) {
+    amtEl.value = item.due.toFixed(2);
+  }
+}
+
+function prefillCreditBuyerReceipt(buyerId, dueAmt) {
+  const sel = document.getElementById("cbBuyerSelect");
+  const amtEl = document.getElementById("cbAmount");
+  if (sel) sel.value = buyerId;
+  if (amtEl) amtEl.value = dueAmt > 0 ? dueAmt : "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function handleSaveCreditBuyerReceipt(e) {
+  e.preventDefault();
+  const buyerId = document.getElementById("cbBuyerSelect")?.value;
+  const amt = parseFloat(document.getElementById("cbAmount")?.value || "0");
+  const date = document.getElementById("cbDate")?.value || new Date().toISOString().slice(0, 10);
+  const accId = document.getElementById("cbAccountSelect")?.value;
+  const note = (document.getElementById("cbNote")?.value || "").trim();
+
+  if (!buyerId || isNaN(amt) || amt <= 0) {
+    showConfirmModal("Please select a Credit Buyer and enter a valid received amount.", true);
+    return;
+  }
+
+  const data = getAppData();
+  const idx = (data.buyers || []).findIndex(b => String(b.id) === String(buyerId));
+  if (idx === -1) return;
+
+  const buyer = data.buyers[idx];
+  buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
+  saveAppData(data);
+
+  // Ensure Credit Buyer Recovery ledger head exists & create Receipt entry in Journal_Entries
+  const heads = getLedgerHeads();
+  if (!heads.some(h => h.id === "LH-CREDIT-REC")) {
+    heads.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" });
+    safeSetStorage("dairy_erp_ledger_heads", JSON.stringify(heads));
+  }
+  const accObj = heads.find(h => h.id === accId) || { name: accId };
+  const entries = getJournalEntries();
+  entries.unshift({
+    id: "JE-" + Date.now(),
+    autoRef: "CBREC-" + buyerId + "-" + Date.now(),
+    date,
+    voucherNo: "CR-" + (entries.length + 101),
+    type: "Receipt",
+    ledgerId: "LH-CREDIT-REC",
+    ledgerName: "Credit Buyer Recovery",
+    accountId: accId,
+    accountName: accObj.name,
+    amount: parseFloat(amt.toFixed(2)),
+    party: `${buyer.name} (${buyer.id})`,
+    narration: note || "Credit Sales Amount Received"
+  });
+  saveJournalEntries(entries);
+
+  document.getElementById("cbAmount").value = "";
+  document.getElementById("cbNote").value = "";
+  renderAccountsTab();
+  showToast(`Received ₹${amt.toFixed(2)} from ${buyer.name} & synced to Journal!`, "💰");
+}
+
+const _v17RenderAccountsTab = renderAccountsTab;
+renderAccountsTab = function() {
+  _v17RenderAccountsTab();
+  renderCreditBuyersPanel();
+};
+
+// Keep Online Orders -> Buyers & Monthly Khata aligned with combined credit total
+const _v17RenderOnlineOrdersTab = renderOnlineOrdersTab;
+renderOnlineOrdersTab = function() {
+  _v17RenderOnlineOrdersTab();
+  const buyerTbody = document.getElementById("onlineBuyersTbody");
+  if (!buyerTbody) return;
+  const summary = computeBuyerCreditSummary();
+  buyerTbody.querySelectorAll("tr").forEach(tr => {
+    const idCell = tr.cells[0]?.innerText?.trim();
+    const item = summary.find(x => x.id === idCell);
+    if (item && tr.cells.length >= 6) {
+      tr.cells[3].innerText = `₹${item.totalCredit.toFixed(2)}`;
+      tr.cells[4].innerText = `₹${item.paid.toFixed(2)}`;
+      tr.cells[5].innerText = `₹${item.due.toFixed(2)}`;
+      tr.cells[5].style.color = item.due > 0 ? "var(--danger)" : "var(--secondary)";
+    }
+  });
+};

@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxVJdAwKfx8d9P8QgQhgjsrNxAFGpQZyj7PcQ5Pv-3eRG8L8ZcQoKSlq5XpnG-3cr3M/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbydzl6sisxXOk6EGt2ZilcRg-_GtJZvv1No_wSwU1qsh7fNUjl5IytmTdyvqh5bUSu8/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxVJdAwKfx8d9P8Q
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V17 - Cashfree PG + Auto-Sync + onEdit)
+// DAIRY MITRA ERP & BUYER PORTAL (V18 - Credit Buyer Search + Recovery + Cashfree PG)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
 //
 // Cashfree Setup (One-Time):
@@ -132,7 +132,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxVJdAwKfx8d9P8Q
 var SHEET_HEADERS = {
   members: ["id", "name", "phone", "village", "milkType", "bank"],
   milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
-  productSales: ["id", "date", "customer", "productId", "productName", "qty", "rate", "total", "payment"],
+  productSales: ["id", "date", "customer", "buyerId", "productId", "productName", "qty", "rate", "total", "payment"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount"],
   buyers: ["id", "name", "phone", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
