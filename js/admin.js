@@ -5260,3 +5260,286 @@ generateMemberStatement = function() {
     }
   });
 };
+
+
+// ============================================================================
+// V22 UPGRADE: ADMIN BRANDING (LOGO & NAME ADD / UPDATE) + STORE_SETTINGS SYNC
+// ============================================================================
+const DEFAULT_ADMIN_BRANDING_PROFILE = {
+  id: "BRAND-DEFAULT",
+  title: "Dairy Mitra ERP",
+  subtitle: "Smart Dairy Management",
+  logo: "🥛",
+  isDefault: true
+};
+
+function getAdminBrandingState() {
+  const sf = getStoreSettings();
+  let profiles = [];
+  try {
+    if (sf.adminBrandingProfiles) {
+      const parsed = typeof sf.adminBrandingProfiles === "string"
+        ? JSON.parse(sf.adminBrandingProfiles)
+        : sf.adminBrandingProfiles;
+      if (Array.isArray(parsed)) profiles = parsed;
+    }
+  } catch (e) {}
+  if (profiles.length === 0) {
+    profiles = [{ ...DEFAULT_ADMIN_BRANDING_PROFILE }];
+  }
+  let activeId = sf.activeAdminBrandingId || profiles[0].id;
+  if (!profiles.some(p => String(p.id) === String(activeId))) {
+    activeId = profiles[0].id;
+  }
+  return { profiles, activeId };
+}
+
+function saveAdminBrandingState(profiles, activeId) {
+  const sf = getStoreSettings();
+  sf.adminBrandingProfiles = JSON.stringify(profiles);
+  sf.activeAdminBrandingId = activeId;
+  safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
+  triggerAutoSync(getAppData());
+}
+
+function isImageLogoValue(val) {
+  const s = String(val || "").trim();
+  return s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:image/") || s.startsWith("images/") || s.startsWith("/");
+}
+
+function renderLogoHtml(logoVal) {
+  const s = String(logoVal || "").trim() || "🥛";
+  if (isImageLogoValue(s)) {
+    const safeSrc = s.replace(/"/g, "&quot;");
+    return `<img src="${safeSrc}" alt="Logo" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">`;
+  }
+  return s;
+}
+
+function applyAdminBranding() {
+  const { profiles, activeId } = getAdminBrandingState();
+  const active = profiles.find(p => String(p.id) === String(activeId)) || DEFAULT_ADMIN_BRANDING_PROFILE;
+  const title = active.title || DEFAULT_ADMIN_BRANDING_PROFILE.title;
+  const subtitle = active.subtitle || DEFAULT_ADMIN_BRANDING_PROFILE.subtitle;
+  const logo = active.logo || "🥛";
+
+  const sbIcon = document.querySelector(".sidebar-header .brand-icon");
+  const sbTitle = document.querySelector(".sidebar-header .brand-title");
+  const sbSub = document.querySelector(".sidebar-header .brand-subtitle");
+  if (sbIcon) sbIcon.innerHTML = renderLogoHtml(logo);
+  if (sbTitle) sbTitle.innerText = title;
+  if (sbSub) sbSub.innerText = subtitle;
+
+  const lockLogo = document.querySelector(".passcode-card .passcode-logo");
+  const lockTitle = document.querySelector(".passcode-card h2");
+  if (lockLogo) lockLogo.innerHTML = renderLogoHtml(logo);
+  if (lockTitle) {
+    const isEn = getCurrentLang() === "en";
+    lockTitle.innerText = isEn ? `Welcome to ${title}` : `${title} में स्वागत है`;
+  }
+
+  document.title = `${title} - ${subtitle}`;
+}
+
+function updateAdminBrandingPreview() {
+  const title = (document.getElementById("brandAdminTitleInput")?.value || "").trim() || "Dairy Mitra ERP";
+  const sub = (document.getElementById("brandAdminSubtitleInput")?.value || "").trim() || "Smart Dairy Management";
+  const logo = (document.getElementById("brandAdminLogoInput")?.value || "").trim() || "🥛";
+
+  const iconEl = document.getElementById("brandAdminPreviewIcon");
+  const titleEl = document.getElementById("brandAdminPreviewTitle");
+  const subEl = document.getElementById("brandAdminPreviewSub");
+  if (iconEl) iconEl.innerHTML = renderLogoHtml(logo);
+  if (titleEl) titleEl.innerText = title;
+  if (subEl) subEl.innerText = sub;
+}
+
+function handleAdminLogoUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const maxDim = 128;
+      let w = img.width, h = img.height;
+      if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+      else if (h >= w && h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/png");
+      const inp = document.getElementById("brandAdminLogoInput");
+      if (inp) inp.value = dataUrl;
+      updateAdminBrandingPreview();
+      showToast("Logo image loaded! Click Add/Update to save.", "🖼️");
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderAdminBrandingPanel() {
+  const { profiles, activeId } = getAdminBrandingState();
+  const tbody = document.getElementById("adminBrandingTbody");
+  if (!tbody) return;
+  tbody.innerHTML = profiles.map(p => {
+    const isActive = String(p.id) === String(activeId);
+    const logoPreview = isImageLogoValue(p.logo)
+      ? `<img src="${String(p.logo).replace(/"/g, "&quot;")}" alt="Logo" style="width:36px;height:36px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">`
+      : `<span style="font-size:1.5rem;">${p.logo || "🥛"}</span>`;
+    return `
+      <tr>
+        <td>${logoPreview}</td>
+        <td><strong>${p.title || "-"}</strong></td>
+        <td><small style="color:var(--text-muted);">${p.subtitle || "-"}</small></td>
+        <td><span class="badge ${isActive ? "badge-green" : "badge-blue"}">${isActive ? "✅ Active" : "Inactive"}</span></td>
+        <td style="white-space:nowrap;">
+          ${isActive ? "" : `<button type="button" class="btn btn-secondary btn-sm" style="padding:4px 8px;margin-right:4px;" onclick="activateAdminBranding('${p.id}')">✅ Set Active</button>`}
+          <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px;" onclick="editAdminBranding('${p.id}')">✏️ Edit</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 8px;" onclick="deleteAdminBranding('${p.id}')">🗑️</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+  updateAdminBrandingPreview();
+}
+
+function handleSaveAdminBranding(e) {
+  e.preventDefault();
+  const editId = (document.getElementById("editBrandingId")?.value || "").trim();
+  const title = (document.getElementById("brandAdminTitleInput")?.value || "").trim();
+  const subtitle = (document.getElementById("brandAdminSubtitleInput")?.value || "").trim() || "Smart Dairy Management";
+  const logo = (document.getElementById("brandAdminLogoInput")?.value || "").trim() || "🥛";
+  if (!title) return;
+
+  const state = getAdminBrandingState();
+  let newActiveId = state.activeId;
+
+  if (editId) {
+    const idx = state.profiles.findIndex(p => String(p.id) === String(editId));
+    if (idx !== -1) {
+      state.profiles[idx] = { ...state.profiles[idx], title, subtitle, logo };
+      newActiveId = state.profiles[idx].id;
+    }
+    showToast(`Branding "${title}" updated & activated!`, "🎨");
+  } else {
+    const newId = "BRAND-" + Date.now().toString().slice(-4);
+    state.profiles.push({ id: newId, title, subtitle, logo });
+    newActiveId = newId;
+    showToast(`Branding "${title}" added & activated!`, "🎨");
+  }
+
+  saveAdminBrandingState(state.profiles, newActiveId);
+  cancelAdminBrandingEdit();
+  applyAdminBranding();
+  renderAdminBrandingPanel();
+}
+
+function editAdminBranding(id) {
+  const { profiles } = getAdminBrandingState();
+  const p = profiles.find(x => String(x.id) === String(id));
+  if (!p) return;
+  document.getElementById("editBrandingId").value = p.id;
+  document.getElementById("brandAdminTitleInput").value = p.title || "";
+  document.getElementById("brandAdminSubtitleInput").value = p.subtitle || "";
+  document.getElementById("brandAdminLogoInput").value = p.logo || "";
+  document.getElementById("brandingFormTitle").innerText = "Edit Admin Branding Profile";
+  document.getElementById("saveBrandingBtn").innerText = "💾 Update & Activate";
+  document.getElementById("cancelBrandingEditBtn").style.display = "inline-flex";
+  updateAdminBrandingPreview();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelAdminBrandingEdit() {
+  const form = document.getElementById("adminBrandingForm");
+  if (form) form.reset();
+  const editEl = document.getElementById("editBrandingId");
+  if (editEl) editEl.value = "";
+  const titleEl = document.getElementById("brandingFormTitle");
+  if (titleEl) titleEl.innerText = "Admin Branding — Logo & Name (Add / Update)";
+  const btnEl = document.getElementById("saveBrandingBtn");
+  if (btnEl) btnEl.innerText = "➕ Add & Activate Branding";
+  const cancelEl = document.getElementById("cancelBrandingEditBtn");
+  if (cancelEl) cancelEl.style.display = "none";
+  updateAdminBrandingPreview();
+}
+
+function activateAdminBranding(id) {
+  const { profiles } = getAdminBrandingState();
+  if (!profiles.some(p => String(p.id) === String(id))) return;
+  saveAdminBrandingState(profiles, id);
+  applyAdminBranding();
+  renderAdminBrandingPanel();
+  showToast("Admin Branding activated & synced!", "✅");
+}
+
+async function deleteAdminBranding(id) {
+  const state = getAdminBrandingState();
+  if (state.profiles.length <= 1) {
+    showConfirmModal("At least one Admin Branding profile must remain!", true);
+    return;
+  }
+  if (await showConfirmModal("Delete this Admin Branding profile?")) {
+    const remaining = state.profiles.filter(p => String(p.id) !== String(id));
+    const nextActive = String(state.activeId) === String(id) ? remaining[0].id : state.activeId;
+    saveAdminBrandingState(remaining, nextActive);
+    applyAdminBranding();
+    renderAdminBrandingPanel();
+    showToast("Branding profile deleted", "🗑️");
+  }
+}
+
+function resetDefaultAdminBranding() {
+  const state = getAdminBrandingState();
+  let def = state.profiles.find(p => p.id === "BRAND-DEFAULT");
+  if (!def) {
+    def = { ...DEFAULT_ADMIN_BRANDING_PROFILE };
+    state.profiles.unshift(def);
+  } else {
+    def.title = DEFAULT_ADMIN_BRANDING_PROFILE.title;
+    def.subtitle = DEFAULT_ADMIN_BRANDING_PROFILE.subtitle;
+    def.logo = DEFAULT_ADMIN_BRANDING_PROFILE.logo;
+  }
+  saveAdminBrandingState(state.profiles, def.id);
+  cancelAdminBrandingEdit();
+  applyAdminBranding();
+  renderAdminBrandingPanel();
+  showToast("Default Dairy Mitra ERP branding restored!", "🔄");
+}
+
+setSettingsSubTab = function(tab) {
+  const admPanel = document.getElementById("settingsAdminPanel");
+  const shopPanel = document.getElementById("settingsShopPanel");
+  const brandPanel = document.getElementById("settingsBrandingPanel");
+  if (admPanel) admPanel.style.display = tab === "admin" ? "block" : "none";
+  if (shopPanel) shopPanel.style.display = tab === "shop" ? "block" : "none";
+  if (brandPanel) brandPanel.style.display = tab === "branding" ? "block" : "none";
+  document.querySelectorAll("#settingsSubTabs .sub-tab-btn").forEach((b, i) => {
+    const keys = ["admin", "shop", "branding"];
+    b.classList.toggle("active", keys[i] === tab);
+  });
+  if (tab === "branding") renderAdminBrandingPanel();
+};
+
+const _v21RenderSettingsTab = renderSettingsTab;
+renderSettingsTab = function() {
+  _v21RenderSettingsTab();
+  renderAdminBrandingPanel();
+};
+
+const _v21SetLanguage = setLanguage;
+setLanguage = function(lang) {
+  _v21SetLanguage(lang);
+  applyAdminBranding();
+};
+
+const _v21InitApp = initApp;
+initApp = function() {
+  _v21InitApp();
+  applyAdminBranding();
+};
+
+window.addEventListener("DOMContentLoaded", applyAdminBranding);

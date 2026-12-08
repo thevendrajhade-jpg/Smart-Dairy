@@ -1265,6 +1265,7 @@
         <div class="sub-tabs" id="settingsSubTabs">
           <button type="button" class="sub-tab-btn active" onclick="setSettingsSubTab('admin')">🔐 Admin &amp; Passcode Settings</button>
           <button type="button" class="sub-tab-btn" onclick="setSettingsSubTab('shop')">🏪 Shop Settings (Header, Footer &amp; Policies)</button>
+          <button type="button" class="sub-tab-btn" onclick="setSettingsSubTab('branding')">🎨 Admin Branding (Add / Update)</button>
         </div>
         <div id="settingsAdminPanel">
         <div class="card">
@@ -1505,6 +1506,74 @@
             </div>
           </div>
         </div><!-- end #settingsShopPanel -->
+
+        <div id="settingsBrandingPanel" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🎨</span> <span id="brandingFormTitle">Admin Branding — Logo &amp; Name (Add / Update)</span></h3>
+              <button type="button" class="btn btn-outline btn-sm" onclick="resetDefaultAdminBranding()">🔄 Reset Default</button>
+            </div>
+            <div class="card-body">
+              <form id="adminBrandingForm" onsubmit="handleSaveAdminBranding(event)">
+                <input type="hidden" id="editBrandingId" value="">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="brandAdminTitleInput">Admin Panel Name / Title</label>
+                    <input type="text" id="brandAdminTitleInput" class="form-control" placeholder="e.g. Dairy Mitra ERP" required oninput="updateAdminBrandingPreview()">
+                  </div>
+                  <div class="form-group">
+                    <label for="brandAdminSubtitleInput">Subtitle / Tagline</label>
+                    <input type="text" id="brandAdminSubtitleInput" class="form-control" placeholder="e.g. Smart Dairy Management" oninput="updateAdminBrandingPreview()">
+                  </div>
+                  <div class="form-group">
+                    <label for="brandAdminLogoInput">Logo Image URL or Emoji (Blank = 🥛)</label>
+                    <input type="text" id="brandAdminLogoInput" class="form-control" placeholder="https://.../logo.png or 🥛" oninput="updateAdminBrandingPreview()">
+                  </div>
+                  <div class="form-group">
+                    <label for="brandAdminLogoFile">Or Upload Logo Image (PNG/JPG)</label>
+                    <input type="file" id="brandAdminLogoFile" class="form-control" accept="image/*" onchange="handleAdminLogoUpload(event)">
+                  </div>
+                </div>
+
+                <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px 16px; display:inline-flex; align-items:center; gap:12px; margin-bottom:16px; min-width:260px;">
+                  <div id="brandAdminPreviewIcon" class="brand-icon" style="flex-shrink:0;">🥛</div>
+                  <div>
+                    <div id="brandAdminPreviewTitle" style="font-weight:700; font-size:1.05rem;">Dairy Mitra ERP</div>
+                    <div id="brandAdminPreviewSub" style="font-size:0.75rem; color:#94a3b8;">Smart Dairy Management</div>
+                  </div>
+                  <span class="badge badge-green" style="margin-left:auto;">Live Preview</span>
+                </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="submit" id="saveBrandingBtn" class="btn btn-primary">➕ Add &amp; Activate Branding</button>
+                  <button type="button" id="cancelBrandingEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAdminBrandingEdit()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📋</span> <span>Saved Admin Branding Profiles</span></h3>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Logo</th>
+                      <th>Admin Name / Title</th>
+                      <th>Subtitle / Tagline</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminBrandingTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div><!-- end #settingsBrandingPanel -->
       </section>
 
     </main>
