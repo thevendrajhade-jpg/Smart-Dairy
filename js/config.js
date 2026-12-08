@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwJuu-kWhkDO-LnlNBc-w1cftTUYN29nV7XHxt4o29Ovn10vV4Y14Hx2SzX5DdGbmPG/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyQkL8nmVnTQ0v3WQzd8I953XDgXecVi_83Sev5or77wqI6MpJF3hcElg_dova7l-nb/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwJuu-kWhkDO-Lnl
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V20 - Buyer Order Receipt Print & PDF Download)
+// DAIRY MITRA ERP & BUYER PORTAL (V21 - Member Statement Search + Payment Mode + Accounts Sync)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
 //
 // Cashfree Setup (One-Time):
@@ -134,7 +134,7 @@ var SHEET_HEADERS = {
   milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
   productSales: ["id", "date", "customer", "buyerId", "productId", "productName", "qty", "rate", "total", "payment"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
-  memberPayments: ["id", "memberId", "date", "amount"],
+  memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
   onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "createdAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "createdAt"],

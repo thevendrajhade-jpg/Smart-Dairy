@@ -727,7 +727,9 @@
               id: p.id || ("PAY-" + idx),
               memberId: String(p.memberId || ""),
               date: String(p.date || "").slice(0, 10),
-              amount: parseFloat(p.amount) || 0
+              amount: parseFloat(p.amount) || 0,
+              paymentMode: String(p.paymentMode || ""),
+              accountId: String(p.accountId || "")
             }));
           }
           if (Array.isArray(json.data.salesItems) && json.data.salesItems.length > 0) {
@@ -5050,4 +5052,211 @@ exportReportToCSV = function() {
     return;
   }
   _v18ExportReportToCSV();
+};
+
+
+// ============================================================================
+// V21 UPGRADE: MEMBER STATEMENT SEARCH (ID/NAME/PHONE) + PAYMENT MODE + ACCOUNTS SYNC
+// ============================================================================
+function filterStmtMembersList() {
+  const q = (document.getElementById("stmtMemberSearch")?.value || "").trim().toLowerCase();
+  const stmtSelect = document.getElementById("stmtMemberSelect");
+  if (!stmtSelect) return;
+  const data = getAppData();
+  const prevVal = stmtSelect.value;
+  const selPlaceholder = getCurrentLang() === "en" ? "-- Select Member --" : "-- सदस्य चुनें --";
+
+  const matched = (data.members || []).filter(m =>
+    !q ||
+    String(m.id || "").toLowerCase().includes(q) ||
+    String(m.name || "").toLowerCase().includes(q) ||
+    String(trData(m.name) || "").toLowerCase().includes(q) ||
+    String(m.phone || "").toLowerCase().includes(q) ||
+    String(m.village || "").toLowerCase().includes(q)
+  );
+
+  stmtSelect.innerHTML = `<option value="">${selPlaceholder}</option>` +
+    matched.map(m => `<option value="${m.id}">${m.id} - ${trData(m.name)} (${m.phone || "-"} • ${trData(m.village)})</option>`).join("");
+
+  if (q && matched.length === 1) {
+    stmtSelect.value = matched[0].id;
+    generateMemberStatement();
+  } else if (prevVal && matched.some(m => m.id === prevVal)) {
+    stmtSelect.value = prevVal;
+  }
+}
+
+const _v20PopulateMemberDropdowns = populateMemberDropdowns;
+populateMemberDropdowns = function() {
+  _v20PopulateMemberDropdowns();
+  filterStmtMembersList();
+};
+
+function populateStmtPaymentModes() {
+  const sel = document.getElementById("stmtPaymentMode");
+  if (!sel) return;
+  const payAccounts = getLedgerHeads().filter(h => h.accountType === "Cash" || h.accountType === "Bank" || h.accountType === "Wallet");
+  const prev = sel.value;
+  sel.innerHTML = payAccounts.map(a => `<option value="${a.id}">${a.name} (${a.accountType})</option>`).join("");
+  if (prev && payAccounts.some(a => a.id === prev)) sel.value = prev;
+}
+
+const _v20RenderStatementTab = renderStatementTab;
+renderStatementTab = function() {
+  _v20RenderStatementTab();
+  populateStmtPaymentModes();
+};
+
+function recordMemberPayoutJournal(payId, dateStr, accId, amount, memberName, memberId) {
+  if (!amount || amount <= 0 || !accId) return;
+  const heads = getLedgerHeads();
+  if (!heads.some(h => h.id === "LH-MILK-PAYOUT")) {
+    heads.push({ id: "LH-MILK-PAYOUT", name: "Milk Purchase Payout", group: "Expenses", accountType: "Ledger", openingBalance: 0, accountNo: "" });
+    safeSetStorage("dairy_erp_ledger_heads", JSON.stringify(heads));
+  }
+  const accObj = heads.find(h => h.id === accId) || { name: accId };
+  const entries = getJournalEntries();
+  const autoRef = "MEMPAY-" + payId;
+  if (entries.some(e => e.autoRef === autoRef)) return;
+  entries.unshift({
+    id: "JE-" + Date.now() + Math.floor(Math.random() * 100),
+    autoRef: autoRef,
+    date: dateStr || new Date().toISOString().slice(0, 10),
+    voucherNo: "MP-" + String(payId).slice(-4),
+    type: "Expense",
+    ledgerId: "LH-MILK-PAYOUT",
+    ledgerName: "Milk Purchase Payout",
+    accountId: accId,
+    accountName: accObj.name,
+    amount: parseFloat(amount.toFixed(2)),
+    party: `${memberName} (${memberId})`,
+    narration: "Member Milk Payment"
+  });
+  saveJournalEntries(entries);
+}
+
+saveMemberPayment = function() {
+  const mid = document.getElementById("stmtMemberSelect").value;
+  const date = document.getElementById("stmtPaidDate").value;
+  const amount = parseFloat(document.getElementById("stmtPaidAmount").value);
+  const accId = document.getElementById("stmtPaymentMode")?.value || "";
+  const isEn = getCurrentLang() === "en";
+
+  if (!mid) {
+    showConfirmModal(isEn ? "Please select a member first!" : "कृपया पहले सदस्य चुनें!", true);
+    return;
+  }
+  if (!date) {
+    showConfirmModal(isEn ? "Please select payment date!" : "कृपया भुगतान तिथि चुनें!", true);
+    return;
+  }
+  if (isNaN(amount) || amount <= 0) {
+    showConfirmModal(isEn ? "Please enter a valid paid amount!" : "कृपया सही भुगतान राशि दर्ज करें!", true);
+    return;
+  }
+
+  const data = getAppData();
+  if (!Array.isArray(data.memberPayments)) data.memberPayments = [];
+  const accObj = getLedgerHeads().find(h => h.id === accId);
+  const modeLabel = accObj ? `${accObj.name} (${accObj.accountType})` : "Cash";
+  const payId = "PAY-" + Date.now();
+  const member = (data.members || []).find(m => m.id === mid) || { name: mid };
+
+  data.memberPayments.unshift({
+    id: payId,
+    memberId: mid,
+    date: date,
+    amount: parseFloat(amount.toFixed(2)),
+    paymentMode: modeLabel,
+    accountId: accId
+  });
+  saveAppData(data);
+  recordMemberPayoutJournal(payId, date, accId, amount, trData(member.name), mid);
+
+  document.getElementById("stmtPaidAmount").value = "";
+  generateMemberStatement();
+  showToast(isEn ? `Payment of ₹${amount.toFixed(2)} (${modeLabel}) saved & synced!` : `₹${amount.toFixed(2)} (${modeLabel}) भुगतान सुरक्षित किया गया!`, "💰");
+};
+
+saveAndPrintMemberSlip = function() {
+  const mid = document.getElementById("stmtMemberSelect").value;
+  const date = document.getElementById("stmtPaidDate").value;
+  const rawAmt = document.getElementById("stmtPaidAmount").value.trim();
+  const amount = parseFloat(rawAmt);
+  const accId = document.getElementById("stmtPaymentMode")?.value || "";
+  const isEn = getCurrentLang() === "en";
+
+  if (!mid) {
+    showConfirmModal(isEn ? "Please select a member first!" : "कृपया पहले सदस्य चुनें!", true);
+    return;
+  }
+
+  if (rawAmt !== "" && !isNaN(amount) && amount > 0) {
+    if (!date) {
+      showConfirmModal(isEn ? "Please select payment date!" : "कृपया भुगतान तिथि चुनें!", true);
+      return;
+    }
+    const data = getAppData();
+    if (!Array.isArray(data.memberPayments)) data.memberPayments = [];
+    const accObj = getLedgerHeads().find(h => h.id === accId);
+    const modeLabel = accObj ? `${accObj.name} (${accObj.accountType})` : "Cash";
+    const payId = "PAY-" + Date.now();
+    const member = (data.members || []).find(m => m.id === mid) || { name: mid };
+
+    data.memberPayments.unshift({
+      id: payId,
+      memberId: mid,
+      date: date,
+      amount: parseFloat(amount.toFixed(2)),
+      paymentMode: modeLabel,
+      accountId: accId
+    });
+    saveAppData(data);
+    recordMemberPayoutJournal(payId, date, accId, amount, trData(member.name), mid);
+
+    document.getElementById("stmtPaidAmount").value = "";
+    generateMemberStatement();
+    showToast(isEn ? `Payment of ₹${amount.toFixed(2)} (${modeLabel}) saved & synced!` : `₹${amount.toFixed(2)} (${modeLabel}) भुगतान सुरक्षित किया गया!`, "💰");
+  }
+
+  setTimeout(() => { downloadMemberPdfSlip(); }, 150);
+};
+
+const _v20DeleteMemberPayment = deleteMemberPayment;
+deleteMemberPayment = async function(payId) {
+  const beforeLen = (getAppData().memberPayments || []).length;
+  await _v20DeleteMemberPayment(payId);
+  const afterLen = (getAppData().memberPayments || []).length;
+  if (afterLen < beforeLen) {
+    const autoRef = "MEMPAY-" + payId;
+    const entries = getJournalEntries();
+    const filtered = entries.filter(e => e.autoRef !== autoRef);
+    if (filtered.length !== entries.length) {
+      saveJournalEntries(filtered);
+    }
+  }
+};
+
+// Show paymentMode badge in Statement table payment rows
+const _v20GenerateMemberStatement = generateMemberStatement;
+generateMemberStatement = function() {
+  _v20GenerateMemberStatement();
+  populateStmtPaymentModes();
+  const mid = document.getElementById("stmtMemberSelect")?.value;
+  if (!mid) return;
+  const data = getAppData();
+  const tbody = document.getElementById("stmtTableBody");
+  if (!tbody) return;
+  tbody.querySelectorAll("tr").forEach(tr => {
+    const delBtn = tr.querySelector("button[onclick^='deleteMemberPayment']");
+    if (delBtn && tr.cells.length >= 9) {
+      const m = delBtn.getAttribute("onclick").match(/deleteMemberPayment\('([^']+)'\)/);
+      if (m) {
+        const pay = (data.memberPayments || []).find(p => String(p.id) === String(m[1]));
+        if (pay && pay.paymentMode) {
+          tr.cells[2].innerHTML = `<span class="badge badge-blue" style="font-size:0.74rem;">${pay.paymentMode}</span>`;
+        }
+      }
+    }
+  });
 };
