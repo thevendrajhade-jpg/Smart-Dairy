@@ -32,7 +32,7 @@
     <button type="button" class="nav-pill" onclick="switchShopView('orders')">📦 My Orders</button>
     <button type="button" class="nav-pill" id="navSubsBtn" onclick="switchShopView('subscriptions')">🥛 Subscriptions</button>
     <button type="button" class="nav-pill" onclick="switchShopView('account')">👤 My Account &amp; Addresses</button>
-    <button type="button" class="nav-pill" onclick="syncShopData(false)">🔄 Refresh</button>
+    <button type="button" id="shopRefreshBtn" class="nav-pill" onclick="syncShopData(false)">🔄 Refresh</button>
   </nav>
 
   <main class="container">
@@ -120,7 +120,7 @@
       <div class="card">
         <div class="card-header">
           <h3><span>📦</span> <span>My Order History &amp; Live Status</span></h3>
-          <button type="button" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Check Status</button>
+          <button type="button" id="ordersRefreshBtn" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Check Status</button>
         </div>
         <div class="card-body" id="myOrdersContainer"></div>
       </div>

@@ -1672,3 +1672,67 @@ function downloadBuyerOrderPdf(orderId) {
   URL.revokeObjectURL(url);
   showToast(`Receipt PDF downloaded for ${o.id}!`);
 }
+
+
+// ============================================================================
+// V23 UPGRADE: FORCE FRESH REFRESH BUTTON + LOADING FEEDBACK + NO CACHE
+// ============================================================================
+syncShopData = async function(silent = true) {
+  const isManual = !silent;
+  if (isShopPulling && !isManual) return;
+
+  const refreshBtn = document.getElementById("shopRefreshBtn");
+  const ordersBtn = document.getElementById("ordersRefreshBtn");
+  if (isManual) {
+    if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.innerText = "⏳ Syncing..."; }
+    if (ordersBtn) { ordersBtn.disabled = true; ordersBtn.innerText = "⏳ Checking..."; }
+  }
+
+  isShopPulling = true;
+  try {
+    const baseUrl = (getSyncConfig().url || DEFAULT_GS_URL);
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${baseUrl}${sep}action=getAll&_t=${Date.now()}`, { cache: "no-store" });
+    const json = await res.json();
+    if (json && json.status === "success" && json.data) {
+      if (json.data.storeSettings && Object.keys(json.data.storeSettings).length > 0) {
+        storeSettings = { ...storeSettings, ...json.data.storeSettings };
+        safeSet("dairy_erp_store_settings", JSON.stringify(storeSettings));
+      }
+      if (Array.isArray(json.data.salesItems) && json.data.salesItems.length > 0) {
+        catalogItems = json.data.salesItems.filter(it => it.productName || it.name).map((it, i) => ({
+          id: String(it.id || ("SI-" + (i + 1))),
+          category: String(it.Catagory || it.category || "General"),
+          name: String(it.productName || it.name),
+          unit: String(it.Unit_KG_ML || it.unit || "Unit"),
+          rate: parseFloat(it.Sale_rate !== undefined ? it.Sale_rate : it.rate) || 0,
+          description: String(it.Description || ""),
+          imageUrl: String(it.Image_URL || ""),
+          inStock: String(it.In_Stock || "true").toLowerCase() !== "false",
+          icon: "🥛"
+        }));
+      }
+      if (Array.isArray(json.data.buyers)) allBuyers = json.data.buyers;
+      if (Array.isArray(json.data.onlineOrders)) allOrders = json.data.onlineOrders;
+      if (Array.isArray(json.data.subscriptions)) {
+        const serverIds = new Set(json.data.subscriptions.map(s => String(s.id)));
+        const localOnly = allSubs.filter(s => !serverIds.has(String(s.id)));
+        allSubs = [...localOnly, ...json.data.subscriptions];
+      }
+      const srvVer = json.version || json.data.version;
+      if (srvVer) lastKnownShopSheetVersion = String(srvVer);
+
+      applyStoreBranding();
+      renderAllShopViews();
+      if (isManual) showToast("✅ Store, Prices & Orders Refreshed!");
+    } else if (isManual) {
+      showToast("⚠️ Could not refresh from server.");
+    }
+  } catch (e) {
+    if (isManual) showToast("⚠️ Refresh failed. Check internet connection.");
+  } finally {
+    isShopPulling = false;
+    if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.innerText = "🔄 Refresh"; }
+    if (ordersBtn) { ordersBtn.disabled = false; ordersBtn.innerText = "🔄 Check Status"; }
+  }
+};
