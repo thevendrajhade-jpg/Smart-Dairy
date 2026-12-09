@@ -201,18 +201,20 @@ function renderSupportTab() {
   }).join("");
 }
 
-function openSupportTicketModal(ticketId) {
+function openSupportTicketModal(ticketId, preserveDraft = false) {
   const data = getSupportTicketsData();
   const t = data.supportTickets.find(x => String(x.id) === String(ticketId));
   if (!t) return;
   activeSupportTicketId = t.id;
-  supAdminReplyPhotoData = "";
-  const photoInput = document.getElementById("supAdminPhotoInput");
-  if (photoInput) photoInput.value = "";
-  const photoPreview = document.getElementById("supAdminPhotoPreview");
-  if (photoPreview) photoPreview.innerHTML = "";
-  const replyInput = document.getElementById("supAdminReplyText");
-  if (replyInput) replyInput.value = "";
+  if (!preserveDraft) {
+    supAdminReplyPhotoData = "";
+    const photoInput = document.getElementById("supAdminPhotoInput");
+    if (photoInput) photoInput.value = "";
+    const photoPreview = document.getElementById("supAdminPhotoPreview");
+    if (photoPreview) photoPreview.innerHTML = "";
+    const replyInput = document.getElementById("supAdminReplyText");
+    if (replyInput) replyInput.value = "";
+  }
 
   document.getElementById("supModalTitle").innerText = `🎫 Ticket ${t.id} — ${t.subject || "Support"}`;
 
@@ -352,8 +354,9 @@ async function handleAdminSupportPhotoSelect(event) {
 async function postSupportTicketToSheet(ticket) {
   try {
     const cfg = getSyncConfig();
-    if (!cfg || !cfg.url) return;
-    await fetch(cfg.url, {
+    const url = (cfg && cfg.url) || (typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "");
+    if (!url) return;
+    await fetch(url, {
       method: "POST",
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },

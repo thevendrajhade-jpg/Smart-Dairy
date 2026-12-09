@@ -1040,33 +1040,22 @@ let isShopPulling = false;
 function isShopUserBusy() {
   const el = document.activeElement;
   if (el) {
+    const id = String(el.id || "");
     const tag = (el.tagName || "").toUpperCase();
-    if (tag === "TEXTAREA" || (tag === "INPUT" && el.type !== "button" && el.type !== "submit")) return true;
+    if (!id.startsWith("buyerReplyInp-") && (tag === "TEXTAREA" || (tag === "INPUT" && el.type !== "button" && el.type !== "submit"))) {
+      return true;
+    }
   }
   const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal"];
   return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
 }
 
-const _v15SyncShopData = syncShopData;
-syncShopData = async function(silent = true) {
-  if (isShopPulling) return;
-  isShopPulling = true;
-  try {
-    await _v15SyncShopData(silent);
-    try {
-      const vRes = await fetch((getSyncConfig().url || DEFAULT_GS_URL) + "?action=getVersion&_t=" + Date.now());
-      const vJson = await vRes.json();
-      if (vJson && vJson.version) lastKnownShopSheetVersion = String(vJson.version);
-    } catch (e) {}
-  } finally {
-    isShopPulling = false;
-  }
-};
-
 async function checkShopSheetVersionAndSync() {
   if (isShopPulling || document.hidden || isShopUserBusy()) return;
   try {
-    const res = await fetch((getSyncConfig().url || DEFAULT_GS_URL) + "?action=getVersion&_t=" + Date.now());
+    const baseUrl = (getSyncConfig().url || DEFAULT_GS_URL);
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${baseUrl}${sep}action=getVersion&_t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
     if (json && json.status === "success" && json.version) {
       const srvVer = String(json.version);
@@ -1077,7 +1066,7 @@ async function checkShopSheetVersionAndSync() {
       if (srvVer !== lastKnownShopSheetVersion) {
         lastKnownShopSheetVersion = srvVer;
         await syncShopData(true);
-        showToast("Store prices & stock updated!");
+        showToast("Store & support updates synced!");
       }
     }
   } catch (e) {}
@@ -1085,7 +1074,7 @@ async function checkShopSheetVersionAndSync() {
 
 function startShopAutoPolling() {
   if (shopPollTimer) clearInterval(shopPollTimer);
-  shopPollTimer = setInterval(checkShopSheetVersionAndSync, 20000);
+  shopPollTimer = setInterval(checkShopSheetVersionAndSync, 5000);
 }
 
 window.addEventListener("focus", checkShopSheetVersionAndSync);
@@ -1748,6 +1737,26 @@ syncShopData = async function(silent = true) {
         const serverIds = new Set(json.data.subscriptions.map(s => String(s.id)));
         const localOnly = allSubs.filter(s => !serverIds.has(String(s.id)));
         allSubs = [...localOnly, ...json.data.subscriptions];
+      }
+      if (Array.isArray(json.data.supportTickets)) {
+        const localMap = new Map(allSupportTickets.map(t => [String(t.id), t]));
+        const merged = json.data.supportTickets.map(st => {
+          const loc = localMap.get(String(st.id));
+          if (!loc) return st;
+          let locMsgs = [], srvMsgs = [];
+          try { locMsgs = typeof loc.messagesJson === "string" ? JSON.parse(loc.messagesJson) : (loc.messagesJson || []); } catch (e) {}
+          try { srvMsgs = typeof st.messagesJson === "string" ? JSON.parse(st.messagesJson) : (st.messagesJson || []); } catch (e) {}
+          const locTime = new Date(loc.updatedAt || 0).getTime() || 0;
+          const srvTime = new Date(st.updatedAt || 0).getTime() || 0;
+          if (srvMsgs.length > locMsgs.length || srvTime >= locTime) {
+            return st;
+          }
+          return loc;
+        });
+        const srvIds = new Set(json.data.supportTickets.map(t => String(t.id)));
+        const localOnlyT = allSupportTickets.filter(t => !srvIds.has(String(t.id)));
+        allSupportTickets = [...localOnlyT, ...merged];
+        if (typeof persistBuyerSupportTickets === 'function') persistBuyerSupportTickets();
       }
       const srvVer = json.version || json.data.version;
       if (srvVer) lastKnownShopSheetVersion = String(srvVer);

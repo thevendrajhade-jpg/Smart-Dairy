@@ -216,6 +216,10 @@ function renderBuyerSupportTickets() {
   const box = document.getElementById("mySupportTicketsContainer");
   if (!box) return;
   const draftReplies = {};
+  const activeEl = document.activeElement;
+  const activeId = (activeEl && activeEl.id && activeEl.id.startsWith("buyerReplyInp-")) ? activeEl.id : "";
+  const activeStart = activeId ? activeEl.selectionStart : null;
+  const activeEnd = activeId ? activeEl.selectionEnd : null;
   box.querySelectorAll('input[id^="buyerReplyInp-"]').forEach(inp => {
     if (inp.value) draftReplies[inp.id] = inp.value;
   });
@@ -313,6 +317,15 @@ function renderBuyerSupportTickets() {
     const el = document.getElementById(id);
     if (el) el.value = draftReplies[id];
   });
+  if (activeId) {
+    const focusedEl = document.getElementById(activeId);
+    if (focusedEl) {
+      focusedEl.focus();
+      try {
+        if (activeStart !== null && activeEnd !== null) focusedEl.setSelectionRange(activeStart, activeEnd);
+      } catch (e) {}
+    }
+  }
 }
 
 window.addEventListener("storage", (ev) => {

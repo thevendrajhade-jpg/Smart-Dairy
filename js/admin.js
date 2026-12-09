@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v2.6 (Sheet Sync)",
+        footerVer: "संस्करण: v2.7 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v2.6 (Sheet Sync)",
+        footerVer: "Version: v2.7 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -713,7 +713,8 @@
       }
       updateSyncBadge("syncing");
       try {
-        const res = await fetch(cfg.url + "?action=getAll");
+        const sep = cfg.url.includes("?") ? "&" : "?";
+        const res = await fetch(`${cfg.url}${sep}action=getAll&_t=${Date.now()}`, { cache: "no-store" });
         const json = await res.json();
         if (json && json.status === "success" && json.data) {
           const current = getAppData();
@@ -793,9 +794,31 @@
           if (Array.isArray(json.data.staffDirectory)) current.staffDirectory = json.data.staffDirectory;
           if (Array.isArray(json.data.staffAttendance)) current.staffAttendance = json.data.staffAttendance;
           if (Array.isArray(json.data.staffPayroll)) current.staffPayroll = json.data.staffPayroll;
-          if (Array.isArray(json.data.supportTickets)) current.supportTickets = json.data.supportTickets;
+          if (Array.isArray(json.data.supportTickets)) {
+            const existing = Array.isArray(current.supportTickets) ? current.supportTickets : [];
+            const localMap = new Map(existing.map(t => [String(t.id), t]));
+            const merged = json.data.supportTickets.map(st => {
+              const loc = localMap.get(String(st.id));
+              if (!loc) return st;
+              let locMsgs = [], srvMsgs = [];
+              try { locMsgs = typeof loc.messagesJson === "string" ? JSON.parse(loc.messagesJson) : (loc.messagesJson || []); } catch (e) {}
+              try { srvMsgs = typeof st.messagesJson === "string" ? JSON.parse(st.messagesJson) : (st.messagesJson || []); } catch (e) {}
+              const locTime = new Date(loc.updatedAt || 0).getTime() || 0;
+              const srvTime = new Date(st.updatedAt || 0).getTime() || 0;
+              if (srvMsgs.length > locMsgs.length || srvTime >= locTime) return st;
+              return loc;
+            });
+            const srvIds = new Set(json.data.supportTickets.map(t => String(t.id)));
+            const localOnlyT = existing.filter(t => !srvIds.has(String(t.id)));
+            current.supportTickets = [...localOnlyT, ...merged];
+          }
           safeSetStorage("dairy_erp_data", JSON.stringify(current));
           initApp();
+          if (typeof renderSupportTab === "function") renderSupportTab();
+          const supModal = document.getElementById("supportDetailModal");
+          if (supModal && supModal.classList.contains("open") && typeof activeSupportTicketId !== "undefined" && activeSupportTicketId && typeof openSupportTicketModal === "function") {
+            openSupportTicketModal(activeSupportTicketId, true);
+          }
           updateSyncBadge("synced");
           if (!silent) showToast(getCurrentLang() === "en" ? "Data loaded from Google Sheet!" : "Google Sheet से डेटा लोड हो गया!", "⬇️");
         } else {
@@ -4422,7 +4445,8 @@ pullFromGoogleSheet = async function(silent = false) {
     }
     await _v15PullFromGoogleSheet(silent);
     try {
-      const vRes = await fetch(cfg.url + "?action=getVersion");
+      const vSep = cfg.url.includes("?") ? "&" : "?";
+      const vRes = await fetch(`${cfg.url}${vSep}action=getVersion&_t=${Date.now()}`, { cache: "no-store" });
       const vJson = await vRes.json();
       if (vJson && vJson.version) lastKnownAdminSheetVersion = String(vJson.version);
     } catch (e) {}
@@ -4437,7 +4461,8 @@ async function checkAdminSheetVersionAndPull() {
   if (document.hidden) return;
   if (isAdminUserBusyTyping()) return;
   try {
-    const res = await fetch(cfg.url + "?action=getVersion");
+    const vSep = cfg.url.includes("?") ? "&" : "?";
+    const res = await fetch(`${cfg.url}${vSep}action=getVersion&_t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
     if (json && json.status === "success" && json.version) {
       const srvVer = String(json.version);
@@ -4456,7 +4481,7 @@ async function checkAdminSheetVersionAndPull() {
 
 function startAdminAutoPolling() {
   if (adminPollTimer) clearInterval(adminPollTimer);
-  adminPollTimer = setInterval(checkAdminSheetVersionAndPull, 20000);
+  adminPollTimer = setInterval(checkAdminSheetVersionAndPull, 5000);
 }
 
 window.addEventListener("focus", checkAdminSheetVersionAndPull);
