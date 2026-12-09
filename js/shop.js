@@ -144,10 +144,16 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
             const localMap = new Map(allSupportTickets.map(t => [String(t.id), t]));
             const merged = json.data.supportTickets.map(st => {
               const loc = localMap.get(String(st.id));
-              if (loc && new Date(loc.updatedAt || 0).getTime() > new Date(st.updatedAt || 0).getTime()) {
-                return loc;
+              if (!loc) return st;
+              let locMsgs = [], srvMsgs = [];
+              try { locMsgs = typeof loc.messagesJson === "string" ? JSON.parse(loc.messagesJson) : (loc.messagesJson || []); } catch (e) {}
+              try { srvMsgs = typeof st.messagesJson === "string" ? JSON.parse(st.messagesJson) : (st.messagesJson || []); } catch (e) {}
+              const locTime = new Date(loc.updatedAt || 0).getTime() || 0;
+              const srvTime = new Date(st.updatedAt || 0).getTime() || 0;
+              if (srvMsgs.length > locMsgs.length || srvTime >= locTime) {
+                return st;
               }
-              return st;
+              return loc;
             });
             const srvIds = new Set(json.data.supportTickets.map(t => String(t.id)));
             const localOnlyT = allSupportTickets.filter(t => !srvIds.has(String(t.id)));
@@ -1035,7 +1041,7 @@ function isShopUserBusy() {
   const el = document.activeElement;
   if (el) {
     const tag = (el.tagName || "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "TEXTAREA" || (tag === "INPUT" && el.type !== "button" && el.type !== "submit")) return true;
   }
   const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal"];
   return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
@@ -2020,6 +2026,10 @@ function renderBuyerSupportTickets() {
   sweepBuyerExpiredTickets();
   const box = document.getElementById("mySupportTicketsContainer");
   if (!box) return;
+  const draftReplies = {};
+  box.querySelectorAll('input[id^="buyerReplyInp-"]').forEach(inp => {
+    if (inp.value) draftReplies[inp.id] = inp.value;
+  });
   const buyer = getCurrentBuyer();
   if (!buyer) {
     box.innerHTML = '<p style="color:var(--muted);">Please login to view or raise support tickets.</p>';
@@ -2110,7 +2120,23 @@ function renderBuyerSupportTickets() {
       </div>
     `;
   }).join("");
+  Object.keys(draftReplies).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = draftReplies[id];
+  });
 }
+
+window.addEventListener("storage", (ev) => {
+  if (ev.key === "dairy_erp_data" && ev.newValue) {
+    try {
+      const erp = JSON.parse(ev.newValue);
+      if (Array.isArray(erp.supportTickets)) {
+        allSupportTickets = erp.supportTickets;
+        renderBuyerSupportTickets();
+      }
+    } catch (e) {}
+  }
+});
 
 function sendBuyerTicketReply(ticketId) {
   const inp = document.getElementById(`buyerReplyInp-${ticketId}`);

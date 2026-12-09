@@ -221,7 +221,10 @@
       <div class="card" id="buyerSupportCard" style="margin-top:16px;">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <h3><span>🎫</span> <span>Support &amp; Helpdesk</span></h3>
-          <button type="button" class="btn btn-primary btn-sm" onclick="toggleRaiseTicketForm()">+ Raise New Ticket</button>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="toggleRaiseTicketForm()">+ Raise New Ticket</button>
+          </div>
         </div>
         <div class="card-body">
           <form id="raiseTicketFormWrap" onsubmit="submitBuyerTicket(event)" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:16px;">
