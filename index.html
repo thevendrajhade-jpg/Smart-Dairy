@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/admin.css">
   <link rel="stylesheet" href="modules/hrm/hrm.css">
   <link rel="stylesheet" href="modules/support/support.css">
+  <link rel="stylesheet" href="modules/payment/payment.css">
 </head>
 <body>
 
@@ -89,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v2.7 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v2.8 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1926,6 +1927,13 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
+              <div class="pay-admin-test-row">
+                <div class="pay-admin-test-info">
+                  <div class="pay-admin-test-title">🔌 Cashfree Gateway Health Check</div>
+                  <span id="cfTestConnStatus" class="pay-status-pill pay-status-idle">Not tested yet</span>
+                </div>
+                <button type="button" id="cfTestConnBtn" class="btn btn-outline btn-sm" onclick="testAdminCashfreeConnection()">🔌 Test Cashfree Connection</button>
+              </div>
               <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
               </div>
@@ -2219,5 +2227,6 @@
 
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
+  <script src="modules/payment/admin-payment.js"></script>
 </body>
 </html>

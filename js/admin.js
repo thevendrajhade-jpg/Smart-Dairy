@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v2.7 (Sheet Sync)",
+        footerVer: "संस्करण: v2.8 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v2.7 (Sheet Sync)",
+        footerVer: "Version: v2.8 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -4491,29 +4491,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("DOMContentLoaded", startAdminAutoPolling);
 
 
-// ============================================================================
-// V17 UPGRADE: CASHFREE GATEWAY SETTINGS IN ADMIN SHOP SETTINGS
-// ============================================================================
-const _v16LoadStorefrontForm = loadStorefrontSettingsForm;
-loadStorefrontSettingsForm = function() {
-  _v16LoadStorefrontForm();
-  const sf = getStoreSettings();
-  const modeEl = document.getElementById("sfCashfreeMode");
-  if (modeEl) modeEl.value = sf.cashfreeMode || "sandbox";
-  const togEl = document.getElementById("sfToggleCashfree");
-  if (togEl) togEl.checked = String(sf.enableCashfree) !== "false";
-};
-
-const _v16SaveStorefrontSettings = saveStorefrontSettings;
-saveStorefrontSettings = function() {
-  _v16SaveStorefrontSettings();
-  const sf = getStoreSettings();
-  sf.cashfreeMode = document.getElementById("sfCashfreeMode")?.value || "sandbox";
-  sf.enableCashfree = document.getElementById("sfToggleCashfree")?.checked ? "true" : "false";
-  safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
-  triggerAutoSync(getAppData());
-};
-
+// Cashfree Admin Settings & Connection Test moved to modules/payment/admin-payment.js
 
 // ============================================================================
 // V18 UPGRADE: IN-HOUSE CREDIT BUYER SEARCH + ACCOUNTS CREDIT RECOVERY

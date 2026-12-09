@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxQDBb6tjYCHkruei2U5r7cHZDLUcN9fjoET9LAZHMCDoeGEPK-4eAz3s6D8MhilDue/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzEoGzyFOa83CXapjcMIP9QOGtwM_ebOPk2JLjuNlLmiVJ5sguRHCsvnFyvMDK62QiE/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxQDBb6tjYCHkrue
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V27 - Buyer & Admin Support Helpdesk + Drive Photo Sync)
+// DAIRY MITRA ERP & BUYER PORTAL (V28 - Modular Cashfree Payment Gateway + Support + HRM)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -160,6 +160,60 @@ function getCashfreeConfig(overrideMode) {
   if (mode !== "production") mode = "sandbox";
   var baseUrl = (mode === "production") ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
   return { appId: appId, secret: secret, mode: mode, baseUrl: baseUrl };
+}
+
+function testCashfreeConnection(params) {
+  var cfg = getCashfreeConfig(params.mode);
+  if (!cfg.appId || !cfg.secret) {
+    return {
+      status: "error",
+      configured: false,
+      mode: cfg.mode,
+      message: "CF_APP_ID or CF_SECRET_KEY is not set in Apps Script Script Properties."
+    };
+  }
+  try {
+    var res = UrlFetchApp.fetch(cfg.baseUrl + "/orders/TEST_CONN_CHECK", {
+      method: "get",
+      headers: {
+        "x-client-id": cfg.appId,
+        "x-client-secret": cfg.secret,
+        "x-api-version": "2025-01-01",
+        "Accept": "application/json"
+      },
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    var body = {};
+    try { body = JSON.parse(res.getContentText() || "{}"); } catch (e) {}
+    if (code === 401 || code === 403) {
+      return {
+        status: "error",
+        configured: true,
+        mode: cfg.mode,
+        httpCode: code,
+        message: body.message || ("Cashfree " + cfg.mode.toUpperCase() + " Authentication Failed (HTTP " + code + ").")
+      };
+    }
+    if (code === 404 || (code >= 200 && code < 300)) {
+      return {
+        status: "success",
+        configured: true,
+        mode: cfg.mode,
+        httpCode: code,
+        message: "Cashfree " + cfg.mode.toUpperCase() + " connection verified!"
+      };
+    }
+    return {
+      status: "error",
+      configured: true,
+      mode: cfg.mode,
+      httpCode: code,
+      message: body.message || ("Cashfree HTTP " + code)
+    };
+  } catch (err) {
+    return { status: "error", configured: true, mode: cfg.mode, message: err.toString() };
+  }
 }
 
 function createCashfreeOrder(params) {
@@ -298,6 +352,9 @@ function doGet(e) {
     if (action === "verifyCashfreeOrder") {
       return jsonResponse(verifyCashfreeOrder(params));
     }
+    if (action === "testCashfreeConnection") {
+      return jsonResponse(testCashfreeConnection(params));
+    }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
       version: ver,
@@ -400,6 +457,49 @@ function doPost(e) {
       return jsonResponse({ status: "success", action: "upsertSupportTicket", ticket: ticketObj, version: bumpSheetVersion() });
     }
 
+
+    if (action === "recordCashfreeKhataPayment" && payload.buyerId && payload.amount) {
+      var amt = parseFloat(payload.amount) || 0;
+      if (amt <= 0) {
+        return jsonResponse({ status: "error", message: "Invalid Khata payment amount." });
+      }
+      var buyersSheet = ss.getSheetByName("Buyers");
+      var newPaid = amt;
+      if (buyersSheet) {
+        var bRows = buyersSheet.getDataRange().getValues();
+        if (bRows.length >= 2) {
+          var bHeaders = bRows[0];
+          var bIdCol = bHeaders.indexOf("id");
+          var bPaidCol = bHeaders.indexOf("khataPaid");
+          if (bIdCol !== -1 && bPaidCol !== -1) {
+            for (var bi = 1; bi < bRows.length; bi++) {
+              if (String(bRows[bi][bIdCol]) === String(payload.buyerId)) {
+                var curPaid = parseFloat(bRows[bi][bPaidCol]) || 0;
+                newPaid = Number((curPaid + amt).toFixed(2));
+                buyersSheet.getRange(bi + 1, bPaidCol + 1).setValue(newPaid);
+                break;
+              }
+            }
+          }
+        }
+      }
+      var jeObj = {
+        id: "JE-CFK-" + new Date().getTime(),
+        autoRef: "KHATA-CF-" + (payload.cfOrderId || new Date().getTime()),
+        date: payload.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd"),
+        voucherNo: payload.cfOrderId || ("CF-" + new Date().getTime().toString().slice(-6)),
+        type: "Receipt",
+        ledgerId: "LH-CREDIT-REC",
+        ledgerName: "Credit Buyer Recovery",
+        accountId: "ACC-BANK",
+        accountName: "Bank / UPI (Cashfree)",
+        amount: Number(amt.toFixed(2)),
+        party: String(payload.buyerName || payload.buyerId),
+        narration: "Cashfree Khata Due Payment • " + (payload.cfPaymentId ? ("CF:" + payload.cfPaymentId) : (payload.cfOrderId || ""))
+      };
+      upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+      return jsonResponse({ status: "success", action: "recordCashfreeKhataPayment", newKhataPaid: newPaid, journalEntry: jeObj, version: bumpSheetVersion() });
+    }
 
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
