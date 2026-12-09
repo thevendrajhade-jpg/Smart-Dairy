@@ -6,6 +6,7 @@
   <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
   <link rel="stylesheet" href="css/admin.css">
   <link rel="stylesheet" href="modules/hrm/hrm.css">
+  <link rel="stylesheet" href="modules/support/support.css">
 </head>
 <body>
 
@@ -81,9 +82,14 @@
         <span class="nav-icon">👨‍💼</span>
         <span data-i18n="navHrm">HRM &amp; Payroll</span>
       </li>
+      <li class="nav-item" onclick="switchTab('support')">
+        <span class="nav-icon">🎧</span>
+        <span data-i18n="navSupport">Help &amp; Support</span>
+        <span id="supportNavBadge" class="support-nav-badge" style="display:none;">0</span>
+      </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v2.5 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v2.6 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1624,6 +1630,62 @@
         </div>
       </section>
 
+
+      <!-- ================= TAB 13: HELP & SUPPORT (MODULAR) ================= -->
+      <section id="tab-support" class="tab-pane">
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--card-accent: #f59e0b;">
+            <div class="kpi-label">Open / Awaiting Reply</div>
+            <div class="kpi-value" id="supKpiOpen">0</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #10b981;">
+            <div class="kpi-label">Replied (12h Auto-Close)</div>
+            <div class="kpi-value" id="supKpiReplied">0</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #64748b;">
+            <div class="kpi-label">Closed / Resolved</div>
+            <div class="kpi-value" id="supKpiClosed">0</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #8b5cf6;">
+            <div class="kpi-label">Avg Buyer Rating</div>
+            <div class="kpi-value" id="supKpiRating">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><span>🎧</span> <span>Customer Helpdesk &amp; Support Tickets</span></h3>
+          </div>
+          <div class="card-body">
+            <div class="support-filter-bar">
+              <div class="support-filter-pills" id="supportFilterPills">
+                <button type="button" class="sup-pill active" onclick="setSupportFilter('All')">All Tickets</button>
+                <button type="button" class="sup-pill" onclick="setSupportFilter('Open')">🟡 Open</button>
+                <button type="button" class="sup-pill" onclick="setSupportFilter('Replied')">🟢 Replied (12h)</button>
+                <button type="button" class="sup-pill" onclick="setSupportFilter('Closed')">⚫ Closed</button>
+              </div>
+              <input type="text" id="supSearchInput" class="form-control" style="max-width:300px;" placeholder="Search Ticket ID, Buyer, Order ID..." oninput="renderSupportTab()">
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ticket &amp; Updated</th>
+                    <th>Buyer</th>
+                    <th>Order / Sub</th>
+                    <th>Subject &amp; Issue</th>
+                    <th>Status / Timer</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="supportTicketsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================= TAB 9: SETTINGS (ADMIN PASSCODE MANAGEMENT) ================= -->
       <section id="tab-settings" class="tab-pane">
         <div class="sub-tabs" id="settingsSubTabs">
@@ -2097,6 +2159,65 @@
   <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
   <script src="js/config.js"></script>
   <script src="js/admin.js"></script>
+
+  <!-- SUPPORT TICKET DETAIL & REPLY MODAL -->
+  <div id="supportDetailModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportDetailModal()">
+    <div class="modal-card" style="max-width:740px; width:95%;">
+      <div class="modal-header">
+        <h3 id="supModalTitle">🎫 Ticket Details</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeSupportDetailModal()">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:78vh; overflow-y:auto;">
+        <div id="supModalInfoGrid" class="sup-detail-grid"></div>
+
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">💬 Conversation Thread</div>
+        <div id="supModalThread" class="sup-thread-box"></div>
+
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">⚡ Quick Replies</div>
+        <div class="sup-quick-replies">
+          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('We are checking with our delivery team and will update you shortly.')">🚚 Checking Delivery</button>
+          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Replacement / extra quantity will be sent in your next delivery slot.')">🥛 Replacement Scheduled</button>
+          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Refund / Credit has been added to your Dairy Khata account.')">💰 Credit Added</button>
+          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Payment verified! Your order is confirmed.')">✅ Payment Verified</button>
+        </div>
+
+        <textarea id="supAdminReplyText" class="form-control" rows="3" placeholder="Type your reply to the buyer (starts 12-hour auto-close countdown)..."></textarea>
+        <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <div>
+            <label style="font-size:12px; font-weight:600; cursor:pointer; color:#334155;">
+              📷 Attach Photo Proof (Optional JPG):
+              <input type="file" id="supAdminPhotoInput" accept="image/*" onchange="handleAdminSupportPhotoSelect(event)" style="display:block; margin-top:4px; font-size:12px;">
+            </label>
+            <div id="supAdminPhotoPreview"></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="submitAdminSupportReply()">📤 Send Reply (12h Timer)</button>
+            <button type="button" id="supAdminCloseBtn" class="btn btn-outline" onclick="adminCloseSupportTicket()">✅ Close Ticket</button>
+            <button type="button" id="supAdminReopenBtn" class="btn btn-outline" style="display:none;" onclick="adminReopenSupportTicket()">🔄 Reopen Ticket</button>
+          </div>
+        </div>
+
+        <div class="sup-credit-box">
+          <span style="font-size:13px; font-weight:700; color:#166534;">💰 1-Click Buyer Khata Credit:</span>
+          <input type="number" id="supCreditAmount" class="form-control" style="max-width:130px;" placeholder="Amount ₹" min="1" step="1">
+          <button type="button" class="btn btn-success btn-sm" onclick="issueSupportBuyerCredit()">Credit Account &amp; Sync Journal</button>
+          <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="sendSupportWhatsApp()">📲 WhatsApp Update</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPPORT PHOTO ZOOM LIGHTBOX -->
+  <div id="supportPhotoLightbox" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportPhotoZoom()" style="z-index:10050;">
+    <div class="modal-card" style="max-width:90vw; width:auto; background:#0f172a; padding:12px; text-align:center;">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+        <button type="button" class="btn btn-outline btn-sm" style="color:#fff;border-color:#475569;" onclick="closeSupportPhotoZoom()">✕ Close</button>
+      </div>
+      <img id="supportZoomImg" src="" alt="Support Photo Zoom" style="max-width:85vw; max-height:78vh; border-radius:8px; object-fit:contain;">
+    </div>
+  </div>
+
   <script src="modules/hrm/hrm.js"></script>
+  <script src="modules/support/support.js"></script>
 </body>
 </html>

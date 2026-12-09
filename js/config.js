@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxjWTfMh7o1nlgT4sSOzzNlkdB16AMB1Brbvkv4nTaY3Vl0t8o2gIV1eWGvUMhWbDiB/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwY_OMvsBdYBiXmEykgVItBTzzuc8_Sfev2v7NPfvRKq_6ubQhdzWdawpS40QZ0eQuo/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,8 +116,8 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxjWTfMh7o1nlgT4
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V25 - Modular HRM, PF/ESIC Payroll & Delivery Route Tagging)
-// Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
+// DAIRY MITRA ERP & BUYER PORTAL (V26 - Buyer & Admin Support Helpdesk + Drive Photo Sync)
+// Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
 // 1. Open Apps Script -> Project Settings (Gear icon) -> Script Properties -> Add:
@@ -142,7 +142,8 @@ var SHEET_HEADERS = {
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"],
   staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
-  staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"]
+  staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
+  supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -313,7 +314,8 @@ function doGet(e) {
       journalEntries: sheetToObjects(ss.getSheetByName("Journal_Entries")),
       staffDirectory: sheetToObjects(ss.getSheetByName("Staff_Directory")),
       staffAttendance: sheetToObjects(ss.getSheetByName("Staff_Attendance")),
-      staffPayroll: sheetToObjects(ss.getSheetByName("Staff_Payroll"))
+      staffPayroll: sheetToObjects(ss.getSheetByName("Staff_Payroll")),
+      supportTickets: sheetToObjects(ss.getSheetByName("Support_Tickets"))
     };
     return jsonResponse({ status: "success", version: ver, data: result });
   } catch (err) {
@@ -346,6 +348,7 @@ function doPost(e) {
       if (data.staffDirectory) writeObjects(ss, "Staff_Directory", SHEET_HEADERS.staffDirectory, data.staffDirectory);
       if (data.staffAttendance) writeObjects(ss, "Staff_Attendance", SHEET_HEADERS.staffAttendance, data.staffAttendance);
       if (data.staffPayroll) writeObjects(ss, "Staff_Payroll", SHEET_HEADERS.staffPayroll, data.staffPayroll);
+      if (data.supportTickets) writeObjects(ss, "Support_Tickets", SHEET_HEADERS.supportTickets, data.supportTickets);
       return jsonResponse({ status: "success", action: "syncAll", version: bumpSheetVersion() });
     }
 
@@ -368,6 +371,35 @@ function doPost(e) {
       upsertRow(ss, "Subscriptions", SHEET_HEADERS.subscriptions, "id", payload.subscription);
       return jsonResponse({ status: "success", action: "upsertSubscription", version: bumpSheetVersion() });
     }
+
+    if (action === "upsertSupportTicket" && payload.ticket) {
+      var ticketObj = payload.ticket;
+      if (ticketObj.attachmentJpg && String(ticketObj.attachmentJpg).indexOf("data:image") === 0) {
+        var uploadedUrl = saveSupportPhotoToDrive(ticketObj.attachmentJpg, (ticketObj.id || "TKT") + "_main.jpg");
+        if (uploadedUrl) ticketObj.attachmentJpg = uploadedUrl;
+      }
+      if (ticketObj.messagesJson) {
+        try {
+          var msgs = (typeof ticketObj.messagesJson === "string") ? JSON.parse(ticketObj.messagesJson) : ticketObj.messagesJson;
+          if (Array.isArray(msgs)) {
+            var changed = false;
+            for (var m = 0; m < msgs.length; m++) {
+              if (msgs[m] && msgs[m].photo && String(msgs[m].photo).indexOf("data:image") === 0) {
+                var msgUrl = saveSupportPhotoToDrive(msgs[m].photo, (ticketObj.id || "TKT") + "_msg_" + (m + 1) + ".jpg");
+                if (msgUrl) {
+                  msgs[m].photo = msgUrl;
+                  changed = true;
+                }
+              }
+            }
+            if (changed) ticketObj.messagesJson = JSON.stringify(msgs);
+          }
+        } catch (parseErr) {}
+      }
+      upsertRow(ss, "Support_Tickets", SHEET_HEADERS.supportTickets, "id", ticketObj);
+      return jsonResponse({ status: "success", action: "upsertSupportTicket", ticket: ticketObj, version: bumpSheetVersion() });
+    }
+
 
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
@@ -486,6 +518,30 @@ function updateFieldById(ss, sheetName, idField, idVal, targetField, newVal) {
       sheet.getRange(i + 1, targetCol + 1).setValue(newVal);
       return;
     }
+  }
+}
+
+function saveSupportPhotoToDrive(base64DataUrl, fileName) {
+  try {
+    var str = String(base64DataUrl || "");
+    var commaIdx = str.indexOf(",");
+    if (commaIdx === -1) return "";
+    var meta = str.substring(0, commaIdx);
+    var b64 = str.substring(commaIdx + 1);
+    var mime = "image/jpeg";
+    var mimeMatch = meta.match(/data:([^;]+);base64/i);
+    if (mimeMatch && mimeMatch[1]) mime = mimeMatch[1];
+    var bytes = Utilities.base64Decode(b64);
+    var blob = Utilities.newBlob(bytes, mime, fileName || ("support_" + new Date().getTime() + ".jpg"));
+
+    var folderName = "Dairy_Mitra_Support_Photos";
+    var folders = DriveApp.getFoldersByName(folderName);
+    var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1000";
+  } catch (err) {
+    return "";
   }
 }
 `;

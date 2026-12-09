@@ -114,6 +114,7 @@
         navCalculator: "दूध कैलकुलेटर (Calculator)",
         navSalesItems: "बिक्री आइटम (Sales Items)",
         navHrm: "HRM व पेरोल (Staff & Payroll)",
+        navSupport: "हेल्प व सपोर्ट (Helpdesk)",
         catMgrTitle: "श्रेणी प्रबंधन (Category Add / Edit)",
         lblCategoryName: "श्रेणी का नाम (Category Name)",
         phCategoryName: "उदा. Ghee, Paneer, Sweets",
@@ -152,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v2.5 (Sheet Sync)",
+        footerVer: "संस्करण: v2.6 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -261,6 +262,7 @@
           "online-orders": "ऑनलाइन ऑर्डर व डिलीवरी (Online Orders)",
           accounts: "अकाउंट्स व जर्नल (Accounts & Journal)",
           hrm: "HRM, अटेंडेंस व पेरोल (Staff & Payroll)",
+          support: "ग्राहक सहायता व टिकट (Help & Support)",
           settings: "सेटिंग्स व एडमिन पासकोड (Settings)"
         }
       },
@@ -374,6 +376,7 @@
         navCalculator: "Milk Rate Calculator",
         navSalesItems: "Sales Items Management",
         navHrm: "HRM & Payroll",
+        navSupport: "Help & Support",
         catMgrTitle: "Category Management (Add / Edit)",
         lblCategoryName: "Category Name",
         phCategoryName: "e.g. Ghee, Paneer, Sweets",
@@ -412,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v2.5 (Sheet Sync)",
+        footerVer: "Version: v2.6 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -521,6 +524,7 @@
           accounts: "Accounts, Journal & Ledgers",
           "sales-items": "Sales Items & Category Management",
           hrm: "HRM, Attendance & PF/ESIC Payroll",
+          support: "Customer Helpdesk & Support Tickets",
           settings: "Settings & Admin Passcode Management"
         }
       }
@@ -552,6 +556,7 @@
       }
       updateSyncBadge();
       renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
       populateMemberDropdowns();
       renderMilkEntriesTable();
       renderStoreTab();
@@ -677,7 +682,8 @@
         journalEntries: getJournalEntries(),
         staffDirectory: raw.staffDirectory || [],
         staffAttendance: raw.staffAttendance || [],
-        staffPayroll: raw.staffPayroll || []
+        staffPayroll: raw.staffPayroll || [],
+        supportTickets: raw.supportTickets || []
       };
       updateSyncBadge("syncing");
       try {
@@ -787,6 +793,7 @@
           if (Array.isArray(json.data.staffDirectory)) current.staffDirectory = json.data.staffDirectory;
           if (Array.isArray(json.data.staffAttendance)) current.staffAttendance = json.data.staffAttendance;
           if (Array.isArray(json.data.staffPayroll)) current.staffPayroll = json.data.staffPayroll;
+          if (Array.isArray(json.data.supportTickets)) current.supportTickets = json.data.supportTickets;
           safeSetStorage("dairy_erp_data", JSON.stringify(current));
           initApp();
           updateSyncBadge("synced");
@@ -897,7 +904,7 @@
 
       // Update sidebar active class
       const navLinks = {
-        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5, 'calculator': 6, 'sales-items': 7, 'online-orders': 8, 'accounts': 9, 'hrm': 10
+        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5, 'calculator': 6, 'sales-items': 7, 'online-orders': 8, 'accounts': 9, 'hrm': 10, 'support': 11
       };
       const items = document.querySelectorAll(".nav-item");
       if (items[navLinks[tabId]]) items[navLinks[tabId]].classList.add("active");
@@ -907,6 +914,7 @@
       document.getElementById("pageHeading").innerText = (dict.headings && dict.headings[tabId]) || 'Dairy Mitra';
 
       if (tabId === 'dashboard') renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
       if (tabId === 'purchase') renderPurchaseTab();
       if (tabId === 'store') renderStoreTab();
       if (tabId === 'members') renderMembersTable();
@@ -1199,6 +1207,7 @@
       renderMembersTable();
       populateMemberDropdowns();
       renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
     }
 
     function editMember(mid) {
@@ -1410,6 +1419,7 @@
       renderSalesItemsTab();
       renderStoreTab();
       renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
     }
 
     function editSalesItem(itemId) {
@@ -1452,6 +1462,7 @@
         renderSalesItemsTab();
         renderStoreTab();
         renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
         showToast(getCurrentLang() === "en" ? "Item deleted" : "आइटम हटा दिया गया", "🗑️");
       }
     }
@@ -4178,6 +4189,7 @@
           recordAutoSaleJournal("INHOUSE-" + added[0].id, added[0].date, added[0].payment, totalBillAmt, added[0].customer, "In-House Counter Sale");
         }
         renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
       }
     };
 
@@ -4210,6 +4222,7 @@
           }
           if (changed) saveAppData(data);
           renderDashboard();
+      if (typeof refreshSupportBadge === "function") refreshSupportBadge();
         }
       }
     };
