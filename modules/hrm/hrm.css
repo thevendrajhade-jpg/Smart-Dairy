@@ -1,0 +1,122 @@
+/* ============================================================================
+   DAIRY MITRA ERP - MODULAR HRM, PF/ESIC PAYROLL & ROUTE DELIVERY SHEET (V25)
+   ============================================================================ */
+
+.hrm-statutory-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.hrm-statutory-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.att-pill-group {
+  display: inline-flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.att-pill-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.att-pill-btn:hover {
+  background: #e2e8f0;
+}
+
+.att-pill-btn.active-P {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.att-pill-btn.active-HD {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.att-pill-btn.active-A {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.att-pill-btn.active-PL {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.hrm-slip-paper {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.hrm-print-only {
+  display: none;
+}
+
+.route-sheet-paper {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+
+@media print {
+  body.printing-hrm-slip > *:not(#hrmSlipPrintArea) {
+    display: none !important;
+  }
+  body.printing-hrm-slip #hrmSlipPrintArea {
+    display: block !important;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 16px;
+    font-family: Arial, sans-serif;
+    color: #0f172a;
+  }
+  body.printing-route-sheet > *:not(#routeSheetPrintArea) {
+    display: none !important;
+  }
+  body.printing-route-sheet #routeSheetPrintArea {
+    display: block !important;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 16px;
+    font-family: Arial, sans-serif;
+    color: #0f172a;
+  }
+}
+
+@media (max-width: 640px) {
+  .att-pill-btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+}

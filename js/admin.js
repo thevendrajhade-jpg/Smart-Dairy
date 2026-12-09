@@ -113,6 +113,7 @@
         navReports: "रिपोर्ट्स (Reports)",
         navCalculator: "दूध कैलकुलेटर (Calculator)",
         navSalesItems: "बिक्री आइटम (Sales Items)",
+        navHrm: "HRM व पेरोल (Staff & Payroll)",
         catMgrTitle: "श्रेणी प्रबंधन (Category Add / Edit)",
         lblCategoryName: "श्रेणी का नाम (Category Name)",
         phCategoryName: "उदा. Ghee, Paneer, Sweets",
@@ -257,6 +258,9 @@
           reports: "आँकड़े एवं आवधिक रिपोर्ट्स (Periodic Reports & Analytics)",
           calculator: "दूध दर कैलकुलेटर (Milk Rate Calculator)",
           "sales-items": "बिक्री आइटम व श्रेणी प्रबंधन (Sales Items)",
+          "online-orders": "ऑनलाइन ऑर्डर व डिलीवरी (Online Orders)",
+          accounts: "अकाउंट्स व जर्नल (Accounts & Journal)",
+          hrm: "HRM, अटेंडेंस व पेरोल (Staff & Payroll)",
           settings: "सेटिंग्स व एडमिन पासकोड (Settings)"
         }
       },
@@ -369,6 +373,7 @@
         navReports: "Reports & Analytics",
         navCalculator: "Milk Rate Calculator",
         navSalesItems: "Sales Items Management",
+        navHrm: "HRM & Payroll",
         catMgrTitle: "Category Management (Add / Edit)",
         lblCategoryName: "Category Name",
         phCategoryName: "e.g. Ghee, Paneer, Sweets",
@@ -515,6 +520,7 @@
           "online-orders": "Online Orders & Delivery Dispatch",
           accounts: "Accounts, Journal & Ledgers",
           "sales-items": "Sales Items & Category Management",
+          hrm: "HRM, Attendance & PF/ESIC Payroll",
           settings: "Settings & Admin Passcode Management"
         }
       }
@@ -668,7 +674,10 @@
         onlineOrders: raw.onlineOrders || [],
         subscriptions: raw.subscriptions || [],
         ledgerHeads: getLedgerHeads(),
-        journalEntries: getJournalEntries()
+        journalEntries: getJournalEntries(),
+        staffDirectory: raw.staffDirectory || [],
+        staffAttendance: raw.staffAttendance || [],
+        staffPayroll: raw.staffPayroll || []
       };
       updateSyncBadge("syncing");
       try {
@@ -775,6 +784,9 @@
           if (Array.isArray(json.data.journalEntries)) {
             safeSetStorage("dairy_erp_journal_entries", JSON.stringify(json.data.journalEntries));
           }
+          if (Array.isArray(json.data.staffDirectory)) current.staffDirectory = json.data.staffDirectory;
+          if (Array.isArray(json.data.staffAttendance)) current.staffAttendance = json.data.staffAttendance;
+          if (Array.isArray(json.data.staffPayroll)) current.staffPayroll = json.data.staffPayroll;
           safeSetStorage("dairy_erp_data", JSON.stringify(current));
           initApp();
           updateSyncBadge("synced");
@@ -885,7 +897,7 @@
 
       // Update sidebar active class
       const navLinks = {
-        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5, 'calculator': 6, 'sales-items': 7, 'online-orders': 8, 'accounts': 9
+        'dashboard': 0, 'purchase': 1, 'store': 2, 'members': 3, 'statement': 4, 'reports': 5, 'calculator': 6, 'sales-items': 7, 'online-orders': 8, 'accounts': 9, 'hrm': 10
       };
       const items = document.querySelectorAll(".nav-item");
       if (items[navLinks[tabId]]) items[navLinks[tabId]].classList.add("active");
@@ -904,6 +916,7 @@
       if (tabId === 'sales-items') renderSalesItemsTab();
       if (tabId === 'online-orders') renderOnlineOrdersTab();
       if (tabId === 'accounts') renderAccountsTab();
+      if (tabId === 'hrm' && typeof renderHrmTab === 'function') renderHrmTab();
       if (tabId === 'settings') renderSettingsTab();
     }
 

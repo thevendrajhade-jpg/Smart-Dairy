@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbw54teLWu9nUQ0W1vu_hSLz17pwwJlLx0c9m2Idb4Bssli9F6IxD_qs3ftAr03os3jJ/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxjWTfMh7o1nlgT4sSOzzNlkdB16AMB1Brbvkv4nTaY3Vl0t8o2gIV1eWGvUMhWbDiB/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbw54teLWu9nUQ0W1
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V24 - Google Drive/Photos Fit-to-Screen Image Support)
+// DAIRY MITRA ERP & BUYER PORTAL (V25 - Modular HRM, PF/ESIC Payroll & Delivery Route Tagging)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1Gjg40pf0KgqUt50u29b_EWIPOCIV23qFvYeEpDM57Pg/edit
 //
 // Cashfree Setup (One-Time):
@@ -136,10 +136,13 @@ var SHEET_HEADERS = {
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
-  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "createdAt"],
-  subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "createdAt"],
+  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "createdAt"],
+  subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo"],
-  journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"]
+  journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"],
+  staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status"],
+  staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
+  staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -307,7 +310,10 @@ function doGet(e) {
       onlineOrders: sheetToObjects(ss.getSheetByName("Online_Orders")),
       subscriptions: sheetToObjects(ss.getSheetByName("Subscriptions")),
       ledgerHeads: sheetToObjects(ss.getSheetByName("Ledger_Heads")),
-      journalEntries: sheetToObjects(ss.getSheetByName("Journal_Entries"))
+      journalEntries: sheetToObjects(ss.getSheetByName("Journal_Entries")),
+      staffDirectory: sheetToObjects(ss.getSheetByName("Staff_Directory")),
+      staffAttendance: sheetToObjects(ss.getSheetByName("Staff_Attendance")),
+      staffPayroll: sheetToObjects(ss.getSheetByName("Staff_Payroll"))
     };
     return jsonResponse({ status: "success", version: ver, data: result });
   } catch (err) {
@@ -337,6 +343,9 @@ function doPost(e) {
       if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
       if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
       if (data.journalEntries) writeObjects(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, data.journalEntries);
+      if (data.staffDirectory) writeObjects(ss, "Staff_Directory", SHEET_HEADERS.staffDirectory, data.staffDirectory);
+      if (data.staffAttendance) writeObjects(ss, "Staff_Attendance", SHEET_HEADERS.staffAttendance, data.staffAttendance);
+      if (data.staffPayroll) writeObjects(ss, "Staff_Payroll", SHEET_HEADERS.staffPayroll, data.staffPayroll);
       return jsonResponse({ status: "success", action: "syncAll", version: bumpSheetVersion() });
     }
 

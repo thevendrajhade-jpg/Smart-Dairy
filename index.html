@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
   <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="modules/hrm/hrm.css">
 </head>
 <body>
 
@@ -75,6 +76,10 @@
       <li class="nav-item" onclick="switchTab('accounts')">
         <span class="nav-icon">📒</span>
         <span data-i18n="navAccounts">Accounts &amp; Journal</span>
+      </li>
+      <li class="nav-item" onclick="switchTab('hrm')">
+        <span class="nav-icon">👨‍💼</span>
+        <span data-i18n="navHrm">HRM &amp; Payroll</span>
       </li>
     </ul>
     <div class="sidebar-footer">
@@ -915,6 +920,10 @@
             <div class="card-header">
               <h3><span>🛒</span> <span id="onlineOrdersHeading">Online Portal Orders (shop.html)</span></h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select id="deliveryBoyFilter" class="form-control" style="width: 165px;" onchange="renderOnlineOrdersTab()">
+                  <option value="all">All Delivery Boys</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openRouteSheetModal()">🚚 Route Delivery Sheet</button>
                 <select id="deliverySlotFilter" class="form-control" style="width: 160px;" onchange="renderOnlineOrdersTab()">
                   <option value="all">All Slots</option>
                   <option value="Morning">Morning Slot</option>
@@ -1257,6 +1266,357 @@
                     </tr>
                   </thead>
                   <tbody id="creditBuyersSummaryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 12: HRM & PAYROLL (MODULAR) ================= -->
+      <section id="tab-hrm" class="tab-pane">
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--card-accent: #3b82f6;">
+            <div class="kpi-label">Active / Total Staff</div>
+            <div class="kpi-val" id="hrmKpiStaffCount">0 / 0</div>
+            <div class="kpi-sub">Registered dairy employees</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #10b981;">
+            <div class="kpi-label">Today Present</div>
+            <div class="kpi-val" id="hrmKpiTodayPresent">0</div>
+            <div class="kpi-sub">Marked Present / Half-Day</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #f59e0b;">
+            <div class="kpi-label">Pending Staff Advance</div>
+            <div class="kpi-val" id="hrmKpiPendingAdv">₹0</div>
+            <div class="kpi-sub">To deduct in payroll</div>
+          </div>
+          <div class="kpi-card" style="--card-accent: #8b5cf6;">
+            <div class="kpi-label">This Month Salary Paid</div>
+            <div class="kpi-val" id="hrmKpiMonthPaid">₹0</div>
+            <div class="kpi-sub">Synced with Accounts &amp; Journal</div>
+          </div>
+        </div>
+
+        <div class="sub-tabs no-print" id="hrmSubTabs">
+          <button type="button" class="sub-tab-btn active" onclick="setHrmSubTab('staff')">👥 Staff Directory (Add / Edit)</button>
+          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('attendance')">📅 Daily Attendance &amp; OT</button>
+          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('advance')">💸 Staff Advance / Udhaar</button>
+          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('payroll')">🧾 Monthly Payroll &amp; Salary Slip</button>
+        </div>
+
+        <!-- HRM Sub-Tab 1: Staff Directory -->
+        <div id="hrmPanel-staff">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>👥</span> <span id="hrmStaffFormTitle">Add / Edit Staff Member</span></h3>
+            </div>
+            <div class="card-body">
+              <form id="hrmStaffForm" onsubmit="handleSaveHrmStaff(event)">
+                <input type="hidden" id="hrmEditStaffOldId" value="">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="hrmStaffId">Staff ID</label>
+                    <input type="text" id="hrmStaffId" class="form-control" placeholder="EMP-101" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffName">Full Name</label>
+                    <input type="text" id="hrmStaffName" class="form-control" placeholder="e.g. Rakesh Verma" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffPhone">Mobile Number</label>
+                    <input type="tel" id="hrmStaffPhone" class="form-control" placeholder="e.g. 9876543210" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffRole">Role / Designation</label>
+                    <select id="hrmStaffRole" class="form-control">
+                      <option value="Delivery Boy">Delivery Boy</option>
+                      <option value="Milk Collector">Milk Collector</option>
+                      <option value="Plant Helper">Plant Helper</option>
+                      <option value="Manager">Manager</option>
+                      <option value="Accountant">Accountant</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffShift">Shift</label>
+                    <select id="hrmStaffShift" class="form-control">
+                      <option value="Full Day">Full Day</option>
+                      <option value="Morning">Morning</option>
+                      <option value="Evening">Evening</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffSalaryType">Salary Type</label>
+                    <select id="hrmStaffSalaryType" class="form-control">
+                      <option value="Monthly Fixed">Monthly Fixed</option>
+                      <option value="Daily Wage">Daily Wage</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffSalary">Basic Salary / Daily Rate (₹)</label>
+                    <input type="number" step="1" min="0" id="hrmStaffSalary" class="form-control" placeholder="e.g. 12000" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffJoinDate">Joining Date</label>
+                    <input type="date" id="hrmStaffJoinDate" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffBank">Bank A/c or UPI ID</label>
+                    <input type="text" id="hrmStaffBank" class="form-control" placeholder="e.g. SBI 1234 / rakesh@upi">
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffRoute">Default Delivery / Collection Route</label>
+                    <input type="text" id="hrmStaffRoute" class="form-control" placeholder="e.g. Morning Route A">
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffStatus">Status</label>
+                    <select id="hrmStaffStatus" class="form-control">
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- PF / ESIC Statutory Deductions -->
+                <div class="hrm-statutory-box">
+                  <div class="hrm-statutory-title">🏛️ PF &amp; ESIC Statutory Settings (Optional Per-Staff)</div>
+                  <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:10px;">
+                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
+                      <input type="checkbox" id="hrmPfApplicable" onchange="toggleHrmPfEsicInputs()"> PF Applicable
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
+                      <input type="checkbox" id="hrmEsicApplicable" onchange="toggleHrmPfEsicInputs()"> ESIC Applicable
+                    </label>
+                  </div>
+                  <div id="hrmPfFields" class="form-grid" style="display:none; margin-bottom:10px;">
+                    <div class="form-group">
+                      <label for="hrmPfPct">Employee PF Deduction (%)</label>
+                      <input type="number" step="0.1" min="0" max="50" id="hrmPfPct" class="form-control" value="12">
+                    </div>
+                    <div class="form-group">
+                      <label for="hrmUanNo">UAN Number (Optional)</label>
+                      <input type="text" id="hrmUanNo" class="form-control" placeholder="e.g. 100123456789">
+                    </div>
+                  </div>
+                  <div id="hrmEsicFields" class="form-grid" style="display:none; margin-bottom:0;">
+                    <div class="form-group">
+                      <label for="hrmEsicPct">Employee ESIC Deduction (%)</label>
+                      <input type="number" step="0.05" min="0" max="20" id="hrmEsicPct" class="form-control" value="0.75">
+                    </div>
+                    <div class="form-group">
+                      <label for="hrmEsicNo">ESIC IP Number (Optional)</label>
+                      <input type="text" id="hrmEsicNo" class="form-control" placeholder="e.g. 3100123456">
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="submit" id="hrmSaveStaffBtn" class="btn btn-primary">➕ Save Staff Member</button>
+                  <button type="button" id="hrmCancelStaffBtn" class="btn btn-outline" style="display:none;" onclick="cancelHrmStaffEdit()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📋</span> <span>Staff Directory</span></h3>
+              <input type="text" id="hrmStaffSearch" class="form-control" style="width:240px; padding:6px 12px;" placeholder="Search ID, Name, Role, Route..." oninput="renderHrmTab()">
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Name &amp; Phone</th>
+                      <th>Role &amp; Shift</th>
+                      <th>Salary</th>
+                      <th>PF / ESIC</th>
+                      <th>Route</th>
+                      <th>Bank / UPI</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmStaffTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HRM Sub-Tab 2: Daily Attendance & Overtime -->
+        <div id="hrmPanel-attendance" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📅</span> <span>Daily Attendance &amp; Overtime</span></h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <input type="date" id="hrmAttDate" class="form-control" style="width:160px;" onchange="renderHrmTab()">
+                <button type="button" class="btn btn-outline btn-sm" onclick="markAllHrmPresent()">✅ Mark All Present</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="saveDayAttendance()">💾 Save Day Attendance</button>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Staff Member</th>
+                      <th>Shift</th>
+                      <th>Attendance (P / HD / A / PL)</th>
+                      <th>Overtime (Hrs)</th>
+                      <th>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmAttDailyTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📊</span> <span>Monthly Attendance Summary</span></h3>
+              <input type="month" id="hrmAttSummaryMonth" class="form-control" style="width:170px;" onchange="renderHrmTab()">
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Staff Member</th>
+                      <th>Present (P)</th>
+                      <th>Half-Day (HD)</th>
+                      <th>Absent (A)</th>
+                      <th>Paid Leave (PL)</th>
+                      <th>Payable Days</th>
+                      <th>Total OT (Hrs)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmAttSummaryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HRM Sub-Tab 3: Staff Advance / Udhaar -->
+        <div id="hrmPanel-advance" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>💸</span> <span>Give Staff Advance / Udhaar (Auto-Syncs with Accounts)</span></h3>
+            </div>
+            <div class="card-body">
+              <form onsubmit="handleSaveHrmAdvance(event)">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="hrmAdvDate">Date</label>
+                    <input type="date" id="hrmAdvDate" class="form-control" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmAdvStaffSelect">Select Staff Member</label>
+                    <select id="hrmAdvStaffSelect" class="form-control" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmAdvAmount">Advance Amount (₹)</label>
+                    <input type="number" step="1" min="1" id="hrmAdvAmount" class="form-control" placeholder="e.g. 2000" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmAdvAccount">Payment Mode (Cash/Bank/Wallet)</label>
+                    <select id="hrmAdvAccount" class="form-control" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmAdvNote">Note (Optional)</label>
+                    <input type="text" id="hrmAdvNote" class="form-control" placeholder="e.g. Medical / Personal">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary">💸 Save Advance &amp; Sync Journal</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📋</span> <span>Staff Advance Register</span></h3>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Staff Member</th>
+                      <th>Payment Mode</th>
+                      <th>Amount (₹)</th>
+                      <th>Note</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmAdvTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HRM Sub-Tab 4: Monthly Payroll & Salary Slip -->
+        <div id="hrmPanel-payroll" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🧾</span> <span>Monthly Payroll &amp; PF/ESIC Salary Calculation</span></h3>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <label style="font-size:0.82rem;font-weight:700;">Month:</label>
+                <input type="month" id="hrmPayMonth" class="form-control" style="width:165px;" onchange="renderHrmTab()">
+                <label style="font-size:0.82rem;font-weight:700;">OT ₹/Hr:</label>
+                <input type="number" step="5" min="0" id="hrmOtRateInput" class="form-control" style="width:85px;" value="50" oninput="renderHrmTab()">
+                <label style="font-size:0.82rem;font-weight:700;">Pay Mode:</label>
+                <select id="hrmPayAccountSelect" class="form-control" style="width:190px;"></select>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Staff Member</th>
+                      <th>Payable Days</th>
+                      <th>Earned + OT</th>
+                      <th>Bonus (₹)</th>
+                      <th>PF (₹)</th>
+                      <th>ESIC (₹)</th>
+                      <th>Adv Deduct (₹)</th>
+                      <th>Net Payable</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmPayrollCalcTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><span>📜</span> <span>Paid Salary Register &amp; Slips</span></h3>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Month / Date</th>
+                      <th>Staff Member</th>
+                      <th>Gross (₹)</th>
+                      <th>PF / ESIC</th>
+                      <th>Adv Deducted</th>
+                      <th>Net Paid (₹)</th>
+                      <th>Payment Mode</th>
+                      <th>Slip / Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmPayrollHistTbody"></tbody>
                 </table>
               </div>
             </div>
@@ -1681,6 +2041,53 @@
   </div>
   <div id="thermalPrintArea" class="thermal-print-only"></div>
 
+  <!-- HRM Salary Slip Modal -->
+  <div id="hrmSalarySlipModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeHrmSlipModal()">
+    <div class="modal-box" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1.05rem; font-weight: 700;">🧾 Branded Staff Salary Slip</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeHrmSlipModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="hrmSlipContent" class="hrm-slip-paper"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printHrmSalarySlipNow()">🖨️ Print Slip</button>
+          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="downloadHrmSalarySlipPdf()">📥 Download PDF</button>
+          <button type="button" class="btn btn-outline" onclick="sendHrmSalaryWhatsApp()">💬 WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="hrmSlipPrintArea" class="hrm-print-only"></div>
+
+  <!-- Delivery Boy Route Delivery Sheet Modal -->
+  <div id="routeDeliverySheetModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeRouteSheetModal()">
+    <div class="modal-box" style="max-width: 820px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1.05rem; font-weight: 700;">🚚 Delivery Boy Route Sheet &amp; COD Summary</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeRouteSheetModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <select id="routeSheetBoyFilter" class="form-control" style="flex:1; min-width:160px;" onchange="renderRouteSheetPreview()"></select>
+          <input type="text" id="routeSheetRouteFilter" class="form-control" style="flex:1; min-width:150px;" placeholder="Filter by Route Name..." oninput="renderRouteSheetPreview()">
+          <select id="routeSheetSlotFilter" class="form-control" style="width:150px;" onchange="renderRouteSheetPreview()">
+            <option value="all">All Slots</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+          </select>
+        </div>
+        <div id="routeSheetPreviewContent" class="route-sheet-paper"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printRouteSheetNow()">🖨️ Print Route Sheet</button>
+          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="sendRouteSheetWhatsApp()">💬 Send to Boy (WhatsApp)</button>
+          <button type="button" class="btn btn-outline" onclick="closeRouteSheetModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="routeSheetPrintArea" class="hrm-print-only"></div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast">
     <span id="toastIcon">✅</span>
@@ -1690,5 +2097,6 @@
   <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
   <script src="js/config.js"></script>
   <script src="js/admin.js"></script>
+  <script src="modules/hrm/hrm.js"></script>
 </body>
 </html>
