@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzrjES-A57crYiQB_xP1pE4zeKscT1IzU-5opRqbGrmLLMPgO1QpyJ1eRaa5QNbzUQC/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwpeRdPu1r-vwzgYw-REv_dCgYJ2Y9dWyphBuaLHf0xAVuo6CY4CY0buQhYffiD_tsu/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {

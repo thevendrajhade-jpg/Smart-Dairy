@@ -390,10 +390,10 @@ async function submitAdminSupportReply() {
   t.closedAt = "";
   t.updatedAt = nowIso;
 
-  saveAppData(data);
-  postSupportTicketToSheet(t);
+  safeSetStorage("dairy_erp_data", JSON.stringify(data));
   renderSupportTab();
   openSupportTicketModal(t.id);
+  await postSupportTicketToSheet(t);
   showToast("Reply sent! 12-hour auto-close timer started.", "📤");
 }
 
@@ -408,10 +408,10 @@ async function adminCloseSupportTicket() {
   t.status = "Closed";
   t.closedAt = nowIso;
   t.updatedAt = nowIso;
-  saveAppData(data);
-  postSupportTicketToSheet(t);
+  safeSetStorage("dairy_erp_data", JSON.stringify(data));
   renderSupportTab();
   openSupportTicketModal(t.id);
+  await postSupportTicketToSheet(t);
   showToast("Ticket closed.", "✅");
 }
 
@@ -435,10 +435,10 @@ async function adminReopenSupportTicket() {
   t.reopenCount = (parseInt(t.reopenCount || 0, 10) + 1);
   t.updatedAt = nowIso;
 
-  saveAppData(data);
-  postSupportTicketToSheet(t);
+  safeSetStorage("dairy_erp_data", JSON.stringify(data));
   renderSupportTab();
   openSupportTicketModal(t.id);
+  await postSupportTicketToSheet(t);
   showToast("Ticket reopened!", "🔄");
 }
 
@@ -499,10 +499,10 @@ async function issueSupportBuyerCredit() {
   t.updatedAt = nowIso;
 
   if (amtEl) amtEl.value = "";
-  saveAppData(data);
-  postSupportTicketToSheet(t);
+  safeSetStorage("dairy_erp_data", JSON.stringify(data));
   renderSupportTab();
   openSupportTicketModal(t.id);
+  await postSupportTicketToSheet(t);
   showToast(`₹${amt.toFixed(2)} credited & synced to Journal!`, "💰");
 }
 
