@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzEoGzyFOa83CXapjcMIP9QOGtwM_ebOPk2JLjuNlLmiVJ5sguRHCsvnFyvMDK62QiE/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzohBjOLEqpbeZfC0Rl4xbD-n8eDchZbKjFubWHDaitZ60TdLu4uufr3-GIapLftH6a/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzEoGzyFOa83CXap
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V28 - Modular Cashfree Payment Gateway + Support + HRM)
+// DAIRY MITRA ERP & BUYER PORTAL (V29 - Gmail OTP PIN Reset + Delivery PDF Email + Secret-Clean)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -124,7 +124,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzEoGzyFOa83CXap
 //      CF_APP_ID     = <Your Cashfree App ID>
 //      CF_SECRET_KEY = <Your Cashfree Secret Key>
 //      CF_MODE       = sandbox   (change to "production" when live)
-// 2. Paste this code, Save (Ctrl+S), select "authorizeCashfreePermissions" & click Run
+// 2. Paste this code, Save (Ctrl+S), run "authorizeCashfreePermissions" & "authorizeMailPermissions" once
 //    once to approve UrlFetchApp ("Connect to an external service").
 // 3. Deploy -> Manage deployments -> Edit -> New version -> Deploy (Execute as: Me, Anyone).
 // ============================================================================
@@ -135,8 +135,8 @@ var SHEET_HEADERS = {
   productSales: ["id", "date", "customer", "buyerId", "productId", "productName", "qty", "rate", "total", "payment"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
-  buyers: ["id", "name", "phone", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
-  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "createdAt"],
+  buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
+  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryMailSent", "createdAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"],
@@ -150,6 +150,12 @@ var SHEET_HEADERS = {
 function authorizeCashfreePermissions() {
   var res = UrlFetchApp.fetch("https://sandbox.cashfree.com/pg", { muteHttpExceptions: true });
   Logger.log("Cashfree endpoint reachable. HTTP " + res.getResponseCode());
+}
+
+// Run this function once in the editor to authorize MailApp (Gmail OTP & PDF Receipt emails)
+function authorizeMailPermissions() {
+  var quota = MailApp.getRemainingDailyQuota();
+  Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -355,6 +361,12 @@ function doGet(e) {
     if (action === "testCashfreeConnection") {
       return jsonResponse(testCashfreeConnection(params));
     }
+    if (action === "sendBuyerResetOtp") {
+      return jsonResponse(sendBuyerResetOtp(params));
+    }
+    if (action === "verifyBuyerResetOtp") {
+      return jsonResponse(verifyBuyerResetOtp(params));
+    }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
       version: ver,
@@ -398,7 +410,26 @@ function doPost(e) {
       if (data.memberPayments) writeObjects(ss, "Member_Payments", SHEET_HEADERS.memberPayments, data.memberPayments);
       if (data.storeSettings) writeKeyValue(ss, "Store_Settings", data.storeSettings);
       if (data.buyers) writeObjects(ss, "Buyers", SHEET_HEADERS.buyers, data.buyers);
-      if (data.onlineOrders) writeObjects(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, data.onlineOrders);
+      if (data.onlineOrders) {
+        var existingOrders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+        var existingSentMap = {};
+        existingOrders.forEach(function(eo) {
+          if (eo && eo.id && String(eo.deliveryMailSent || "").toLowerCase() === "true") {
+            existingSentMap[String(eo.id)] = true;
+          }
+        });
+        data.onlineOrders.forEach(function(ord) {
+          if (!ord) return;
+          if (existingSentMap[String(ord.id)]) {
+            ord.deliveryMailSent = "true";
+          } else if (String(ord.status || "") === "Delivered" && String(ord.deliveryMailSent || "").toLowerCase() !== "true") {
+            if (sendOrderDeliveredEmail(ss, ord)) {
+              ord.deliveryMailSent = "true";
+            }
+          }
+        });
+        writeObjects(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, data.onlineOrders);
+      }
       if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
       if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
       if (data.journalEntries) writeObjects(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, data.journalEntries);
@@ -420,8 +451,31 @@ function doPost(e) {
     }
 
     if (action === "updateOrderStatus" && payload.orderId) {
-      updateFieldById(ss, "Online_Orders", "id", payload.orderId, "status", payload.status || "Pending");
+      var newStatus = payload.status || "Pending";
+      updateFieldById(ss, "Online_Orders", "id", payload.orderId, "status", newStatus);
+      if (newStatus === "Delivered") {
+        var allOrds = sheetToObjects(ss.getSheetByName("Online_Orders"));
+        for (var oi = 0; oi < allOrds.length; oi++) {
+          if (String(allOrds[oi].id) === String(payload.orderId)) {
+            if (String(allOrds[oi].deliveryMailSent || "").toLowerCase() !== "true") {
+              if (sendOrderDeliveredEmail(ss, allOrds[oi])) {
+                ensureSheetHeader(ss, "Online_Orders", "deliveryMailSent");
+                updateFieldById(ss, "Online_Orders", "id", payload.orderId, "deliveryMailSent", "true");
+              }
+            }
+            break;
+          }
+        }
+      }
       return jsonResponse({ status: "success", action: "updateOrderStatus", version: bumpSheetVersion() });
+    }
+
+    if (action === "sendBuyerResetOtp") {
+      return jsonResponse(sendBuyerResetOtp(payload));
+    }
+
+    if (action === "verifyBuyerResetOtp") {
+      return jsonResponse(verifyBuyerResetOtp(payload));
     }
 
     if (action === "upsertSubscription" && payload.subscription) {
@@ -642,6 +696,306 @@ function saveSupportPhotoToDrive(base64DataUrl, fileName) {
     return "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1000";
   } catch (err) {
     return "";
+  }
+}
+
+
+// ============================================================================
+// V29: GMAIL OTP PIN RESET + AUTO ORDER DELIVERED PDF RECEIPT EMAIL
+// ============================================================================
+function ensureSheetHeader(ss, sheetName, headerName) {
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return;
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  if (headers.indexOf(headerName) === -1) {
+    sheet.getRange(1, lastCol + 1).setValue(headerName);
+  }
+}
+
+function maskEmailForHint(email) {
+  var parts = String(email || "").split("@");
+  if (parts.length !== 2) return email;
+  var name = parts[0];
+  var visible = name.length <= 2 ? name.charAt(0) : name.substring(0, 2);
+  return visible + "***@" + parts[1];
+}
+
+function escapeHtmlGs(str) {
+  return String(str === undefined || str === null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function sendBuyerResetOtp(params) {
+  try {
+    var phone = String((params && params.phone) || "").replace(/\\D/g, "");
+    var emailInput = String((params && params.email) || "").trim().toLowerCase();
+    if (!/^\\d{10}$/.test(phone)) {
+      return { status: "error", message: "Please enter a valid 10-digit mobile number." };
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailInput)) {
+      return { status: "error", message: "Please enter a valid Gmail address." };
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+    var buyer = null;
+    for (var i = 0; i < buyers.length; i++) {
+      if (String(buyers[i].phone || "").replace(/\\D/g, "") === phone) {
+        buyer = buyers[i];
+        break;
+      }
+    }
+    if (!buyer) {
+      return { status: "error", message: "No buyer account found with this mobile number." };
+    }
+
+    var savedEmail = String(buyer.email || "").trim().toLowerCase();
+    if (!savedEmail) {
+      return { status: "error", message: "No Gmail is saved on this account yet. Please update your Email in Profile first." };
+    }
+    if (savedEmail !== emailInput) {
+      return { status: "error", message: "Entered Gmail does not match the registered email for this mobile number." };
+    }
+
+    var cache = CacheService.getScriptCache();
+    if (cache.get("otp_cd_" + phone)) {
+      return { status: "error", message: "Please wait 45 seconds before requesting another OTP." };
+    }
+
+    var otp = String(Math.floor(100000 + Math.random() * 900000));
+    cache.put("otp_reset_" + phone, JSON.stringify({ otp: otp, email: savedEmail, attempts: 0 }), 300);
+    cache.put("otp_cd_" + phone, "1", 45);
+
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    var storeName = String(settings.dairyName || "Dairy Mitra Fresh");
+
+    var htmlBody = ''
+      + '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">'
+      + '  <div style="background:#1e3a8a;color:#ffffff;padding:16px 20px;">'
+      + '    <h2 style="margin:0;font-size:18px;">' + escapeHtmlGs(storeName) + '</h2>'
+      + '    <p style="margin:4px 0 0;font-size:13px;opacity:0.9;">Buyer PIN Reset Verification</p>'
+      + '  </div>'
+      + '  <div style="padding:20px;color:#0f172a;">'
+      + '    <p style="margin:0 0 12px;">Hello <strong>' + escapeHtmlGs(buyer.name || "Customer") + '</strong>,</p>'
+      + '    <p style="margin:0 0 16px;font-size:14px;">Use the 6-digit OTP below to reset your 4-digit Buyer Login PIN. This code is valid for <strong>5 minutes</strong>.</p>'
+      + '    <div style="background:#f1f5f9;border:1px dashed #94a3b8;border-radius:10px;padding:14px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#1e40af;margin-bottom:16px;">' + otp + '</div>'
+      + '    <p style="margin:0;font-size:12px;color:#64748b;">If you did not request a PIN reset, please ignore this email.</p>'
+      + '  </div>'
+      + '</div>';
+
+    MailApp.sendEmail({
+      to: savedEmail,
+      subject: storeName + " — PIN Reset OTP: " + otp,
+      htmlBody: htmlBody
+    });
+
+    return { status: "success", message: "6-digit OTP sent to " + maskEmailForHint(savedEmail) };
+  } catch (err) {
+    return { status: "error", message: "Failed to send OTP: " + err.toString() };
+  }
+}
+
+function verifyBuyerResetOtp(params) {
+  try {
+    var phone = String((params && params.phone) || "").replace(/\\D/g, "");
+    var otpInput = String((params && params.otp) || "").trim();
+    var newPin = String((params && params.newPin) || "").trim();
+
+    if (!/^\\d{10}$/.test(phone)) {
+      return { status: "error", message: "Invalid 10-digit mobile number." };
+    }
+    if (!/^\\d{6}$/.test(otpInput)) {
+      return { status: "error", message: "Please enter a valid 6-digit OTP." };
+    }
+    if (!/^\\d{4}$/.test(newPin)) {
+      return { status: "error", message: "New PIN must be strictly 4 digits." };
+    }
+
+    var cache = CacheService.getScriptCache();
+    var raw = cache.get("otp_reset_" + phone);
+    if (!raw) {
+      return { status: "error", message: "OTP expired or not requested. Please request a new OTP." };
+    }
+
+    var record = JSON.parse(raw);
+    if (String(record.otp) !== otpInput) {
+      var attempts = (parseInt(record.attempts, 10) || 0) + 1;
+      if (attempts >= 5) {
+        cache.remove("otp_reset_" + phone);
+        return { status: "error", message: "Too many incorrect attempts. Please request a new OTP." };
+      }
+      cache.put("otp_reset_" + phone, JSON.stringify({ otp: record.otp, email: record.email, attempts: attempts }), 300);
+      return { status: "error", message: "Incorrect OTP. " + (5 - attempts) + " attempt(s) remaining." };
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Buyers");
+    if (!sheet) {
+      return { status: "error", message: "Buyers sheet not found." };
+    }
+    var rows = sheet.getDataRange().getValues();
+    if (rows.length < 2) {
+      return { status: "error", message: "Buyer record not found." };
+    }
+    var headers = rows[0];
+    var phoneCol = headers.indexOf("phone");
+    var pinCol = headers.indexOf("pin");
+    if (phoneCol === -1 || pinCol === -1) {
+      return { status: "error", message: "Buyers sheet columns missing." };
+    }
+    var updated = false;
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][phoneCol] || "").replace(/\\D/g, "") === phone) {
+        sheet.getRange(i + 1, pinCol + 1).setValue(newPin);
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) {
+      return { status: "error", message: "Buyer record not found." };
+    }
+
+    cache.remove("otp_reset_" + phone);
+    cache.remove("otp_cd_" + phone);
+    bumpSheetVersion();
+    return { status: "success", message: "PIN updated successfully! Please login with your new 4-digit PIN." };
+  } catch (err) {
+    return { status: "error", message: "Verification failed: " + err.toString() };
+  }
+}
+
+function sendOrderDeliveredEmail(ss, order) {
+  try {
+    if (!order || String(order.status || "") !== "Delivered") return false;
+    var buyerEmail = String(order.buyerEmail || "").trim().toLowerCase();
+    if (!buyerEmail) {
+      var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+      var orderPhone = String(order.buyerPhone || "").replace(/\\D/g, "");
+      for (var i = 0; i < buyers.length; i++) {
+        if ((order.buyerId && String(buyers[i].id) === String(order.buyerId)) ||
+            (orderPhone && String(buyers[i].phone || "").replace(/\\D/g, "") === orderPhone)) {
+          buyerEmail = String(buyers[i].email || "").trim().toLowerCase();
+          break;
+        }
+      }
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(buyerEmail)) {
+      return false;
+    }
+
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    var storeName = String(settings.dairyName || "Dairy Mitra Fresh");
+    var storePhone = String(settings.contactPhone || "");
+    var storeAddress = String(settings.storeAddress || "");
+    var fssaiNo = String(settings.fssaiNo || "");
+    var gstNo = String(settings.gstNo || "");
+
+    var items = [];
+    try {
+      items = (typeof order.itemsJson === "string") ? JSON.parse(order.itemsJson || "[]") : (order.itemsJson || []);
+    } catch (e) { items = []; }
+
+    var itemRowsHtml = "";
+    if (Array.isArray(items) && items.length > 0) {
+      items.forEach(function(it, idx) {
+        var qty = parseFloat(it.qty || 1) || 1;
+        var rate = parseFloat(it.rate || 0) || 0;
+        var lineTotal = parseFloat(it.total !== undefined ? it.total : (qty * rate)) || 0;
+        itemRowsHtml += ''
+          + '<tr>'
+          + '  <td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (idx + 1) + '</td>'
+          + '  <td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + escapeHtmlGs(it.name || "Dairy Item") + (it.unit ? " (" + escapeHtmlGs(it.unit) + ")" : "") + '</td>'
+          + '  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">' + qty + '</td>'
+          + '  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">Rs. ' + rate.toFixed(2) + '</td>'
+          + '  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">Rs. ' + lineTotal.toFixed(2) + '</td>'
+          + '</tr>';
+      });
+    } else {
+      itemRowsHtml = '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b;">Order items</td></tr>';
+    }
+
+    var orderId = String(order.id || "ORD");
+    var subtotal = parseFloat(order.subtotal || 0) || 0;
+    var discount = parseFloat(order.discount || 0) || 0;
+    var deliveryFee = parseFloat(order.deliveryFee || 0) || 0;
+    var total = parseFloat(order.total || 0) || 0;
+
+    var receiptHtml = ''
+      + '<!DOCTYPE html><html><head><meta charset="UTF-8"></head>'
+      + '<body style="font-family:Arial,sans-serif;color:#0f172a;padding:24px;max-width:680px;margin:0 auto;">'
+      + '  <div style="border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;">'
+      + '    <div>'
+      + '      <h1 style="margin:0;font-size:22px;color:#1e3a8a;">' + escapeHtmlGs(storeName) + '</h1>'
+      + (storeAddress ? '<p style="margin:3px 0;font-size:12px;color:#475569;">' + escapeHtmlGs(storeAddress) + '</p>' : '')
+      + (storePhone ? '<p style="margin:2px 0;font-size:12px;color:#475569;">Phone: ' + escapeHtmlGs(storePhone) + '</p>' : '')
+      + (fssaiNo || gstNo ? '<p style="margin:2px 0;font-size:11px;color:#64748b;">' + (fssaiNo ? 'FSSAI: ' + escapeHtmlGs(fssaiNo) + '  ' : '') + (gstNo ? 'GSTIN: ' + escapeHtmlGs(gstNo) : '') + '</p>' : '')
+      + '    </div>'
+      + '    <div style="text-align:right;">'
+      + '      <div style="font-size:16px;font-weight:700;color:#059669;">DELIVERED RECEIPT</div>'
+      + '      <div style="font-size:12px;color:#475569;margin-top:4px;">Order ID: <strong>' + escapeHtmlGs(orderId) + '</strong></div>'
+      + '      <div style="font-size:12px;color:#475569;">Date: ' + escapeHtmlGs(order.date || "") + '</div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;">'
+      + '    <div><strong>Customer:</strong> ' + escapeHtmlGs(order.buyerName || "Customer") + ' (' + escapeHtmlGs(order.buyerPhone || "") + ')</div>'
+      + '    <div style="margin-top:4px;"><strong>Delivery Address:</strong> ' + escapeHtmlGs(order.address || "-") + '</div>'
+      + '    <div style="margin-top:4px;"><strong>Delivery Slot:</strong> ' + escapeHtmlGs(order.slot || "-") + ' &nbsp;|&nbsp; <strong>Payment Mode:</strong> ' + escapeHtmlGs(order.paymentMode || "-") + '</div>'
+      + '  </div>'
+      + '  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">'
+      + '    <thead>'
+      + '      <tr style="background:#f1f5f9;text-align:left;">'
+      + '        <th style="padding:8px;border-bottom:2px solid #cbd5e1;">#</th>'
+      + '        <th style="padding:8px;border-bottom:2px solid #cbd5e1;">Item</th>'
+      + '        <th style="padding:8px;border-bottom:2px solid #cbd5e1;text-align:center;">Qty</th>'
+      + '        <th style="padding:8px;border-bottom:2px solid #cbd5e1;text-align:right;">Rate</th>'
+      + '        <th style="padding:8px;border-bottom:2px solid #cbd5e1;text-align:right;">Amount</th>'
+      + '      </tr>'
+      + '    </thead>'
+      + '    <tbody>' + itemRowsHtml + '</tbody>'
+      + '  </table>'
+      + '  <div style="width:260px;margin-left:auto;font-size:13px;">'
+      + '    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Subtotal:</span><span>Rs. ' + subtotal.toFixed(2) + '</span></div>'
+      + (discount > 0 ? '<div style="display:flex;justify-content:space-between;padding:4px 0;color:#059669;"><span>Discount:</span><span>- Rs. ' + discount.toFixed(2) + '</span></div>' : '')
+      + '    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Delivery Fee:</span><span>Rs. ' + deliveryFee.toFixed(2) + '</span></div>'
+      + '    <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #0f172a;font-size:15px;font-weight:800;margin-top:4px;"><span>Grand Total:</span><span>Rs. ' + total.toFixed(2) + '</span></div>'
+      + '  </div>'
+      + '  <p style="margin-top:24px;font-size:12px;color:#64748b;text-align:center;border-top:1px solid #e2e8f0;padding-top:12px;">Thank you for ordering from ' + escapeHtmlGs(storeName) + '! This is a computer-generated receipt.</p>'
+      + '</body></html>';
+
+    var pdfBlob = Utilities.newBlob(receiptHtml, "text/html", "Receipt_" + orderId + ".html")
+      .getAs("application/pdf")
+      .setName("Receipt_" + orderId + ".pdf");
+
+    var emailBody = ''
+      + '<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">'
+      + '  <div style="background:#059669;color:#ffffff;padding:16px 20px;">'
+      + '    <h2 style="margin:0;font-size:18px;">Order Delivered Successfully!</h2>'
+      + '    <p style="margin:4px 0 0;font-size:13px;opacity:0.95;">' + escapeHtmlGs(storeName) + ' • Order #' + escapeHtmlGs(orderId) + '</p>'
+      + '  </div>'
+      + '  <div style="padding:20px;color:#0f172a;font-size:14px;">'
+      + '    <p style="margin:0 0 10px;">Hello <strong>' + escapeHtmlGs(order.buyerName || "Customer") + '</strong>,</p>'
+      + '    <p style="margin:0 0 12px;">Your order <strong>' + escapeHtmlGs(orderId) + '</strong> (Total: <strong>Rs. ' + total.toFixed(2) + '</strong>) has been delivered.</p>'
+      + '    <p style="margin:0 0 12px;">Your official PDF Order Receipt (<strong>Receipt_' + escapeHtmlGs(orderId) + '.pdf</strong>) is attached to this email.</p>'
+      + '    <p style="margin:0;font-size:12px;color:#64748b;">Thank you for choosing ' + escapeHtmlGs(storeName) + '!</p>'
+      + '  </div>'
+      + '</div>';
+
+    MailApp.sendEmail({
+      to: buyerEmail,
+      subject: storeName + " — Order Delivered! (" + orderId + ")",
+      htmlBody: emailBody,
+      attachments: [pdfBlob]
+    });
+
+    return true;
+  } catch (err) {
+    Logger.log("sendOrderDeliveredEmail error: " + err.toString());
+    return false;
   }
 }
 `;

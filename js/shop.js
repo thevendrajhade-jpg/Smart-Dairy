@@ -585,6 +585,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         buyerId: buyer.id,
         buyerName: buyer.name,
         buyerPhone: buyer.phone,
+        buyerEmail: buyer.email || "",
         itemsJson: JSON.stringify(cart),
         subtotal: subtotal.toFixed(2),
         discount: disc.toFixed(2),
@@ -680,24 +681,176 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       switchShopView("orders");
     }
 
-    function openAuthModal() { document.getElementById("authModal").classList.add("open"); }
+    function openAuthModal() {
+      toggleForgotPinMode(false);
+      document.getElementById("authModal").classList.add("open");
+    }
     function closeAuthModal() { document.getElementById("authModal").classList.remove("open"); }
+
+    function setOtpStatus(msg, type) {
+      const box = document.getElementById("otpStatusBox");
+      if (!box) return;
+      if (!msg) {
+        box.className = "otp-status-box";
+        box.textContent = "";
+        return;
+      }
+      box.className = "otp-status-box " + (type || "info");
+      box.textContent = msg;
+    }
+
+    function toggleForgotPinMode(show) {
+      const form = document.getElementById("buyerAuthForm");
+      const panel = document.getElementById("forgotPinPanel");
+      const title = document.getElementById("authModalTitle");
+      if (!form || !panel) return;
+      if (show) {
+        form.style.display = "none";
+        panel.style.display = "block";
+        if (title) title.textContent = "🔑 Reset PIN via Gmail OTP";
+        const typedPhone = (document.getElementById("authPhone")?.value || "").trim();
+        if (typedPhone && document.getElementById("resetPhone")) {
+          document.getElementById("resetPhone").value = typedPhone;
+        }
+        const typedEmail = (document.getElementById("authEmail")?.value || "").trim();
+        if (typedEmail && document.getElementById("resetEmail")) {
+          document.getElementById("resetEmail").value = typedEmail;
+        }
+        resetOtpStepBack();
+      } else {
+        form.style.display = "block";
+        panel.style.display = "none";
+        if (title) title.textContent = "👤 Buyer Login / Quick Signup";
+        setOtpStatus("", "");
+      }
+    }
+
+    function resetOtpStepBack() {
+      const s1 = document.getElementById("otpStep1");
+      const s2 = document.getElementById("otpStep2");
+      if (s1) s1.style.display = "block";
+      if (s2) s2.style.display = "none";
+      setOtpStatus("", "");
+    }
+
+    async function sendBuyerOtpCode() {
+      const phone = (document.getElementById("resetPhone")?.value || "").replace(/\D/g, "");
+      const email = (document.getElementById("resetEmail")?.value || "").trim().toLowerCase();
+      if (!/^\d{10}$/.test(phone)) {
+        setOtpStatus("Please enter a valid 10-digit mobile number.", "error");
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setOtpStatus("Please enter a valid Gmail address.", "error");
+        return;
+      }
+      const btn = document.getElementById("sendOtpBtn");
+      const origText = btn ? btn.textContent : "📧 Send Gmail OTP";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Sending OTP..."; }
+      setOtpStatus("Sending 6-digit OTP to your Gmail...", "info");
+      try {
+        const base = getSyncConfig().url || DEFAULT_GS_URL;
+        const url = `${base}?action=sendBuyerResetOtp&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&_t=${Date.now()}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.status === "success") {
+          setOtpStatus(json.message || "OTP sent to your Gmail!", "success");
+          const s1 = document.getElementById("otpStep1");
+          const s2 = document.getElementById("otpStep2");
+          if (s1) s1.style.display = "none";
+          if (s2) s2.style.display = "block";
+        } else {
+          setOtpStatus((json && json.message) || "Could not send OTP.", "error");
+        }
+      } catch (err) {
+        setOtpStatus("Network error while sending OTP. Please try again.", "error");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+      }
+    }
+
+    async function verifyAndResetBuyerPin() {
+      const phone = (document.getElementById("resetPhone")?.value || "").replace(/\D/g, "");
+      const otp = (document.getElementById("resetOtpCode")?.value || "").trim();
+      const newPin = (document.getElementById("resetNewPin")?.value || "").trim();
+      if (!/^\d{6}$/.test(otp)) {
+        setOtpStatus("Please enter the 6-digit OTP from your Gmail.", "error");
+        return;
+      }
+      if (!/^\d{4}$/.test(newPin)) {
+        setOtpStatus("New PIN must be strictly 4 digits.", "error");
+        return;
+      }
+      const btn = document.getElementById("verifyOtpBtn");
+      const origText = btn ? btn.textContent : "✅ Verify OTP & Reset PIN";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Verifying..."; }
+      setOtpStatus("Verifying OTP and updating PIN...", "info");
+      try {
+        const base = getSyncConfig().url || DEFAULT_GS_URL;
+        const url = `${base}?action=verifyBuyerResetOtp&phone=${encodeURIComponent(phone)}&otp=${encodeURIComponent(otp)}&newPin=${encodeURIComponent(newPin)}&_t=${Date.now()}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.status === "success") {
+          const localBuyer = allBuyers.find(b => String(b.phone || "").replace(/\D/g, "") === phone);
+          if (localBuyer) {
+            localBuyer.pin = newPin;
+            try {
+              const erp = JSON.parse(safeGet("dairy_erp_data") || "{}");
+              if (Array.isArray(erp.buyers)) {
+                const eb = erp.buyers.find(b => String(b.phone || "").replace(/\D/g, "") === phone);
+                if (eb) eb.pin = newPin;
+                safeSet("dairy_erp_data", JSON.stringify(erp));
+              }
+            } catch (err) {}
+          }
+          if (document.getElementById("authPhone")) document.getElementById("authPhone").value = phone;
+          if (document.getElementById("authPin")) document.getElementById("authPin").value = newPin;
+          toggleForgotPinMode(false);
+          showToast(json.message || "PIN reset successful! Please click Continue.");
+        } else {
+          setOtpStatus((json && json.message) || "OTP verification failed.", "error");
+        }
+      } catch (err) {
+        setOtpStatus("Network error while verifying OTP. Please try again.", "error");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+      }
+    }
 
     function handleBuyerAuth(e) {
       e.preventDefault();
       const phone = document.getElementById("authPhone").value.trim();
       const pin = document.getElementById("authPin").value.trim();
       const name = document.getElementById("authName").value.trim();
+      const email = (document.getElementById("authEmail")?.value || "").trim().toLowerCase();
+
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast("Please enter a valid Gmail address.");
+        return;
+      }
 
       let buyer = allBuyers.find(b => String(b.phone) === phone);
       if (buyer) {
         if (String(buyer.pin) !== pin) { showToast("Incorrect PIN!"); return; }
+        if (email && String(buyer.email || "").trim().toLowerCase() !== email) {
+          buyer.email = email;
+          try {
+            const erp = JSON.parse(safeGet("dairy_erp_data") || "{}");
+            if (Array.isArray(erp.buyers)) {
+              const eb = erp.buyers.find(b => String(b.id) === String(buyer.id));
+              if (eb) eb.email = email;
+              safeSet("dairy_erp_data", JSON.stringify(erp));
+            }
+          } catch (err) {}
+          postToSheet({ action: "upsertBuyer", buyer });
+        }
       } else {
         if (!name) { showToast("Please enter your Full Name to register."); return; }
         buyer = {
           id: "BUY-" + Date.now().toString().slice(-5),
           name,
           phone,
+          email: email || "",
           pin,
           addressesJson: "[]",
           allowKhata: "false",
@@ -934,6 +1087,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         <form onsubmit="updateBuyerProfile(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
           <div class="form-group"><label>Full Name</label><input type="text" id="profName" class="form-control" value="${buyer.name}" required></div>
           <div class="form-group"><label>Phone Number</label><input type="text" class="form-control" value="${buyer.phone}" disabled></div>
+          <div class="form-group"><label>Gmail Address (OTP &amp; Receipts)</label><input type="email" id="profEmail" class="form-control" value="${buyer.email || ""}" placeholder="name@gmail.com"></div>
           <div style="display:flex;align-items:flex-end;margin-bottom:12px;"><button type="submit" class="btn btn-primary">💾 Update Profile</button></div>
         </form>
       `;
@@ -954,7 +1108,21 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       e.preventDefault();
       const buyer = getCurrentBuyer();
       if (!buyer) return;
+      const email = (document.getElementById("profEmail")?.value || "").trim().toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast("Please enter a valid Gmail address.");
+        return;
+      }
       buyer.name = document.getElementById("profName").value.trim();
+      buyer.email = email;
+      try {
+        const erp = JSON.parse(safeGet("dairy_erp_data") || "{}");
+        if (Array.isArray(erp.buyers)) {
+          const eb = erp.buyers.find(b => String(b.id) === String(buyer.id));
+          if (eb) { eb.name = buyer.name; eb.email = buyer.email; }
+          safeSet("dairy_erp_data", JSON.stringify(erp));
+        }
+      } catch (err) {}
       setCurrentBuyer(buyer);
       postToSheet({ action: "upsertBuyer", buyer });
       showToast("Profile updated!");
