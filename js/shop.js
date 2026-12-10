@@ -550,8 +550,9 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         showToast("GPS not supported on this device.");
         return;
       }
-      if (statusEl) statusEl.innerText = "⏳ Fetching high-accuracy GPS...";
-      navigator.geolocation.getCurrentPosition(async pos => {
+      if (statusEl) statusEl.innerText = "⏳ Fetching GPS location...";
+
+      const handleSuccess = async pos => {
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
         capturedGpsLink = `https://maps.google.com/?q=${lat},${lng}`;
@@ -593,12 +594,31 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
           statusEl.innerHTML = `${label} <a href="${capturedGpsLink}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;margin-left:6px;">📍 View Pin on Map</a>`;
         }
         showToast(resolvedAddress ? "GPS address auto-filled!" : "GPS coordinates filled!");
-      }, err => {
+      };
+
+      const handleError = err => {
         if (!statusEl) return;
-        if (err && err.code === 1) statusEl.innerText = "⚠️ GPS permission denied. Please allow location access.";
-        else if (err && err.code === 3) statusEl.innerText = "⚠️ GPS timeout. Please try again outdoors.";
-        else statusEl.innerText = "⚠️ Unable to fetch GPS location.";
-      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+        if (err && err.code === 1) statusEl.innerText = "⚠️ Location permission denied. Please allow location access.";
+        else if (err && err.code === 3) statusEl.innerText = "⚠️ Location timeout. Please turn ON phone GPS/Location and try again.";
+        else statusEl.innerText = "⚠️ Unable to fetch GPS location. Please turn ON phone Location.";
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        handleSuccess,
+        err => {
+          if (err && err.code === 1) {
+            handleError(err);
+            return;
+          }
+          if (statusEl) statusEl.innerText = "⏳ Trying network/Wi-Fi location...";
+          navigator.geolocation.getCurrentPosition(
+            handleSuccess,
+            handleError,
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
+      );
     }
 
     function placeOnlineOrder() {
