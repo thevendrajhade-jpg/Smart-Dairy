@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzohBjOLEqpbeZfC0Rl4xbD-n8eDchZbKjFubWHDaitZ60TdLu4uufr3-GIapLftH6a/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwwpdMWchr3pe1qGvU6P4cQCCRhHnAydT5ZVVE45ojWRl3JLcZuw-2LGV_QTywZWoR2/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzohBjOLEqpbeZfC
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V29 - Gmail OTP PIN Reset + Delivery PDF Email + Secret-Clean)
+// DAIRY MITRA ERP & BUYER PORTAL (V29.01 - Gmail OTP PIN Reset + Delivery PDF Email + Secret-Clean)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):

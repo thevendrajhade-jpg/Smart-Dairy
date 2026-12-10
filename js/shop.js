@@ -542,18 +542,63 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       }
     }
 
-    function captureGpsLocation() {
+    async function captureGpsLocation() {
+      const statusEl = document.getElementById("gpsStatusText");
+      const addrInput = document.getElementById("checkoutManualAddr");
+      const addrSel = document.getElementById("checkoutAddressSelect");
       if (!navigator.geolocation) {
         showToast("GPS not supported on this device.");
         return;
       }
-      document.getElementById("gpsStatusText").innerText = "Fetching GPS...";
-      navigator.geolocation.getCurrentPosition(pos => {
-        capturedGpsLink = `https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
-        document.getElementById("gpsStatusText").innerText = "✅ GPS Pin Captured!";
-      }, () => {
-        document.getElementById("gpsStatusText").innerText = "⚠️ GPS permission denied.";
-      });
+      if (statusEl) statusEl.innerText = "⏳ Fetching high-accuracy GPS...";
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        capturedGpsLink = `https://maps.google.com/?q=${lat},${lng}`;
+        if (statusEl) {
+          statusEl.innerHTML = `📍 GPS Pin Captured! Fetching address... <a href="${capturedGpsLink}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;margin-left:6px;">View Map</a>`;
+        }
+        let resolvedAddress = "";
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1`, {
+            headers: { "Accept": "application/json" }
+          });
+          if (res.ok) {
+            const geo = await res.json();
+            if (geo && geo.address) {
+              const a = geo.address;
+              const parts = [
+                a.house_number || a.building || "",
+                a.road || a.pedestrian || a.residential || "",
+                a.neighbourhood || a.suburb || a.locality || a.village || a.town || "",
+                a.city || a.state_district || a.county || "",
+                a.state || "",
+                a.postcode || ""
+              ].map(x => String(x || "").trim()).filter(Boolean);
+              const uniqueParts = [...new Set(parts)];
+              resolvedAddress = uniqueParts.join(", ");
+            }
+            if (!resolvedAddress && geo && geo.display_name) {
+              resolvedAddress = String(geo.display_name).trim();
+            }
+          }
+        } catch (err) {}
+
+        if (addrSel) addrSel.value = "";
+        if (addrInput) {
+          addrInput.value = resolvedAddress || `GPS Pin: ${lat}, ${lng}`;
+        }
+        if (statusEl) {
+          const label = resolvedAddress ? "✅ GPS Pin & Address Captured!" : "✅ GPS Pin Captured (Coordinates filled)!";
+          statusEl.innerHTML = `${label} <a href="${capturedGpsLink}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;margin-left:6px;">📍 View Pin on Map</a>`;
+        }
+        showToast(resolvedAddress ? "GPS address auto-filled!" : "GPS coordinates filled!");
+      }, err => {
+        if (!statusEl) return;
+        if (err && err.code === 1) statusEl.innerText = "⚠️ GPS permission denied. Please allow location access.";
+        else if (err && err.code === 3) statusEl.innerText = "⚠️ GPS timeout. Please try again outdoors.";
+        else statusEl.innerText = "⚠️ Unable to fetch GPS location.";
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }
 
     function placeOnlineOrder() {
