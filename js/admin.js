@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v30.01 (Sheet Sync)",
+        footerVer: "संस्करण: v31.0 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v30.01 (Sheet Sync)",
+        footerVer: "Version: v31.0 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3258,25 +3258,102 @@
       renderAccountsTab();
     }
 
+    function isDebitNormalGroup(headObj) {
+      if (!headObj) return true;
+      const g = String(headObj.group || "").toLowerCase();
+      const t = String(headObj.accountType || "").toLowerCase();
+      if (t === "cash" || t === "bank" || t === "wallet") return true;
+      if (g.includes("asset") || g.includes("expense") || g.includes("loss")) return true;
+      return false; // Liabilities, Equity/Capital, Income/Revenue are Credit-normal
+    }
+
+    function postLedgerLeg(balances, headMap, ledgerId, side, amt) {
+      if (balances[ledgerId] === undefined) return;
+      const debitNormal = isDebitNormalGroup(headMap[ledgerId]);
+      if (debitNormal) {
+        balances[ledgerId] += (side === "DR" ? amt : -amt);
+      } else {
+        balances[ledgerId] += (side === "CR" ? amt : -amt);
+      }
+    }
+
     function computeAccountBalances() {
       const heads = getLedgerHeads();
       const entries = getJournalEntries();
       const balances = {};
-      heads.forEach(h => { balances[h.id] = parseFloat(h.openingBalance) || 0; });
+      const headMap = {};
+      heads.forEach(h => {
+        balances[h.id] = parseFloat(h.openingBalance) || 0;
+        headMap[h.id] = h;
+      });
+      // DEALER Double-Entry Rules: every voucher posts equal DR and CR legs
       entries.forEach(e => {
         const amt = parseFloat(e.amount) || 0;
-        if (e.type === "Expense") {
-          if (balances[e.accountId] !== undefined) balances[e.accountId] -= amt;
-          if (balances[e.ledgerId] !== undefined) balances[e.ledgerId] += amt;
+        if (amt === 0) return;
+        if (e.type === "Expense" || e.type === "Contra") {
+          // Expense/Contra: ledgerId (or To A/c) = DR, accountId (From A/c) = CR
+          postLedgerLeg(balances, headMap, e.ledgerId, "DR", amt);
+          postLedgerLeg(balances, headMap, e.accountId, "CR", amt);
         } else if (e.type === "Receipt") {
-          if (balances[e.accountId] !== undefined) balances[e.accountId] += amt;
-          if (balances[e.ledgerId] !== undefined) balances[e.ledgerId] += amt;
-        } else if (e.type === "Contra") {
-          if (balances[e.accountId] !== undefined) balances[e.accountId] -= amt;
-          if (balances[e.ledgerId] !== undefined) balances[e.ledgerId] += amt;
+          // Receipt: accountId (Cash/Bank) = DR, ledgerId (Income or Expense reversal) = CR
+          postLedgerLeg(balances, headMap, e.accountId, "DR", amt);
+          postLedgerLeg(balances, headMap, e.ledgerId, "CR", amt);
         }
       });
       return balances;
+    }
+
+    function formatJournalDateIST(val) {
+      if (!val) return "-";
+      const raw = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+        const dt = new Date(raw);
+        if (!isNaN(dt.getTime())) {
+          const parts = new Intl.DateTimeFormat("en-IN", {
+            timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric"
+          }).formatToParts(dt);
+          const dd = (parts.find(p => p.type === "day") || {}).value || "";
+          const mm = (parts.find(p => p.type === "month") || {}).value || "";
+          const yy = (parts.find(p => p.type === "year") || {}).value || "";
+          return dd && mm && yy ? `${dd}-${mm}-${yy}` : raw;
+        }
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        const p = raw.split("-");
+        return `${p[2]}-${p[1]}-${p[0]}`;
+      }
+      return raw;
+    }
+
+    function onVoucherLedgerChange() {
+      const ledId = document.getElementById("vLedger")?.value || "";
+      const grp = document.getElementById("vStaffGroup");
+      const sel = document.getElementById("vStaffSelect");
+      if (!grp || !sel) return;
+      const appData = typeof getAppData === "function" ? getAppData() : {};
+      const staff = Array.isArray(appData.staffDirectory) ? appData.staffDirectory : [];
+      const linked = staff.filter(s => {
+        const pId = String(s.parentLedgerId || (ledId === "LH-SALARY" ? "LH-SALARY" : "")).trim();
+        return ledId && pId === ledId;
+      });
+      if (linked.length > 0 && document.getElementById("vType")?.value !== "Contra") {
+        sel.innerHTML = '<option value="">-- Select Staff (Optional) --</option>' +
+          linked.map(s => `<option value="${s.id}" data-name="${String(s.name || "").replace(/"/g, "&quot;")}">${s.id} • ${s.name}${s.role ? " (" + s.role + ")" : ""}</option>`).join("");
+        grp.style.display = "";
+      } else {
+        sel.innerHTML = "";
+        grp.style.display = "none";
+      }
+    }
+
+    function onVoucherStaffChange() {
+      const sel = document.getElementById("vStaffSelect");
+      const partyEl = document.getElementById("vParty");
+      if (!sel || !partyEl) return;
+      const sid = sel.value;
+      if (!sid) return;
+      const opt = sel.options[sel.selectedIndex];
+      const name = opt ? (opt.getAttribute("data-name") || "") : "";
+      partyEl.value = name ? `${sid} • ${name}` : sid;
     }
 
     function populateVoucherDropdowns() {
@@ -3301,6 +3378,7 @@
         accLbl.innerText = type === "Expense" ? "Paid From (Cash/Bank/Wallet Cr.)" : "Received In (Cash/Bank/Wallet Dr.)";
         ledSel.innerHTML = ledgers.map(l => `<option value="${l.id}">${l.name} (${l.group})</option>`).join("");
       }
+      onVoucherLedgerChange();
     }
 
     function renderAccountsTab() {
@@ -3340,7 +3418,7 @@
           ? '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px;">No journal entries yet.</td></tr>'
           : filtered.map(e => `
             <tr>
-              <td>${e.date}</td>
+              <td>${formatJournalDateIST(e.date)}</td>
               <td><strong>${e.voucherNo}</strong></td>
               <td><span class="badge ${e.type==='Expense'?'badge-red':(e.type==='Receipt'?'badge-green':'badge-blue')}">${e.type}</span></td>
               <td><strong>${e.ledgerName}</strong></td>
@@ -3403,6 +3481,7 @@
       const amount = parseFloat(document.getElementById("vAmount").value) || 0;
       const party = document.getElementById("vParty").value.trim();
       const narration = document.getElementById("vNarration").value.trim();
+      const staffId = document.getElementById("vStaffSelect")?.value || "";
       if (amount <= 0) return;
 
       const heads = getLedgerHeads();
@@ -3413,7 +3492,7 @@
       if (editId) {
         const idx = entries.findIndex(x => x.id === editId);
         if (idx !== -1) {
-          entries[idx] = { ...entries[idx], date, type, ledgerId, ledgerName: ledgerObj.name, accountId, accountName: accObj.name, amount, party, narration };
+          entries[idx] = { ...entries[idx], date, type, ledgerId, ledgerName: ledgerObj.name, accountId, accountName: accObj.name, amount, party, narration, staffId };
         }
         cancelVoucherEdit();
         showToast("Journal entry updated!", "✏️");
@@ -3429,7 +3508,8 @@
           accountName: accObj.name,
           amount,
           party,
-          narration
+          narration,
+          staffId
         });
         document.getElementById("vAmount").value = "";
         document.getElementById("vParty").value = "";
@@ -3448,6 +3528,10 @@
       document.getElementById("vType").value = e.type;
       populateVoucherDropdowns();
       document.getElementById("vLedger").value = e.ledgerId;
+      onVoucherLedgerChange();
+      if (document.getElementById("vStaffSelect") && e.staffId) {
+        document.getElementById("vStaffSelect").value = e.staffId;
+      }
       document.getElementById("vAccount").value = e.accountId;
       document.getElementById("vAmount").value = e.amount;
       document.getElementById("vParty").value = e.party || "";
@@ -3552,6 +3636,11 @@
     }
 
     async function deleteLedgerHead(id) {
+      const target = getLedgerHeads().find(h => h.id === id);
+      if (target && (target.isDefault === true || String(target.isDefault || "").toUpperCase() === "TRUE")) {
+        showToast(`"${target.name}" ek Default system ledger hai — ise delete nahi kar sakte.`, "🔒");
+        return;
+      }
       if (await showConfirmModal("Delete this ledger / account?")) {
         saveLedgerHeads(getLedgerHeads().filter(h => h.id !== id));
         renderAccountsTab();

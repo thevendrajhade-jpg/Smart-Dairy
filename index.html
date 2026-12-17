@@ -90,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v30.01 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.0 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1084,7 +1084,11 @@
                   </div>
                   <div class="form-group">
                     <label for="vLedger" id="vLedgerLabel">Ledger Head (Expense/Income)</label>
-                    <select id="vLedger" class="form-control" required></select>
+                    <select id="vLedger" class="form-control" onchange="onVoucherLedgerChange()" required></select>
+                  </div>
+                  <div class="form-group" id="vStaffGroup" style="display:none;">
+                    <label for="vStaffSelect">Staff / Employee (Sub-Ledger)</label>
+                    <select id="vStaffSelect" class="form-control" onchange="onVoucherStaffChange()"></select>
                   </div>
                   <div class="form-group">
                     <label for="vAccount" id="vAccountLabel">Payment Mode (Cash/Bank/Wallet)</label>

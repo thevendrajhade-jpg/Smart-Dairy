@@ -132,7 +132,7 @@ function renderHrmStaffPanel(data) {
         <td>${pfBadge || esicBadge ? `${pfBadge} ${esicBadge}` : '<small style="color:#94a3b8;">None</small>'}</td>
         <td><small>${escHrmHtml(s.routeName || "-")}</small></td>
         <td><small>${escHrmHtml(s.bankUpi || "-")}</small></td>
-        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${(s.dpin || s.pin) ? " • PIN: "+escHrmHtml(s.dpin || s.pin) : " • No PIN"}</small>` : ""}</td>
+        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${String(s.dpin || s.pin || "").replace(/^\x27/, "").trim() ? " • PIN: "+escHrmHtml(String(s.dpin || s.pin || "").replace(/^\x27/, "").trim()) : " • No PIN"}</small>` : ""}</td>
         <td style="white-space:nowrap;">
           <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;" onclick="editHrmStaff('${escHrmHtml(s.id)}')">✏️</button>
           <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 8px;" onclick="deleteHrmStaff('${escHrmHtml(s.id)}')">🗑️</button>
@@ -156,9 +156,15 @@ function handleSaveHrmStaff(e) {
   const bankUpi = (document.getElementById("hrmStaffBank")?.value || "").trim();
   const routeName = (document.getElementById("hrmStaffRoute")?.value || "").trim();
   const status = document.getElementById("hrmStaffStatus")?.value || "Active";
-  const pin = (document.getElementById("hrmStaffPin")?.value || "").replace(/\D/g, "").slice(0, 4);
+  const rawPin = (document.getElementById("hrmStaffPin")?.value || "").replace(/\D/g, "").slice(0, 4);
+  if (rawPin && rawPin.length !== 4) {
+    showToast("Rider Login PIN exact 4 digits ka hona chahiye (e.g. 1234).", "⚠️");
+    return;
+  }
+  const pin = rawPin;
   const existingStaff = oldId ? getHrmData().staffDirectory.find(x => String(x.id) === oldId) : null;
   const riderStatus = (existingStaff && existingStaff.riderStatus) ? existingStaff.riderStatus : "Active";
+  const parentLedgerId = (existingStaff && existingStaff.parentLedgerId) ? existingStaff.parentLedgerId : "LH-SALARY";
 
   const pfApplicable = document.getElementById("hrmPfApplicable")?.checked ? "true" : "false";
   const pfPct = parseFloat(document.getElementById("hrmPfPct")?.value || "12") || 0;
@@ -170,7 +176,7 @@ function handleSaveHrmStaff(e) {
   if (!id || !name) return;
   const data = getHrmData();
   const item = {
-    id, name, phone, role, shift, salaryType, basicSalary, joiningDate, bankUpi,
+    id, name, phone, role, shift, parentLedgerId, salaryType, basicSalary, joiningDate, bankUpi,
     pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, dpin: pin, pin, riderStatus
   };
 
@@ -196,6 +202,18 @@ function handleSaveHrmStaff(e) {
   }
 
   saveAppData(data);
+  if (pin && pin.length === 4 && typeof getGsConfig === "function") {
+    try {
+      const cfg = getGsConfig();
+      if (cfg && cfg.url) {
+        fetch(cfg.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "setStaffPin", staffId: id, dpin: pin })
+        }).catch(() => {});
+      }
+    } catch (err) {}
+  }
   cancelHrmStaffEdit();
   renderHrmTab();
 }
@@ -217,7 +235,7 @@ function editHrmStaff(staffId) {
   document.getElementById("hrmStaffBank").value = s.bankUpi || "";
   document.getElementById("hrmStaffRoute").value = s.routeName || "";
   document.getElementById("hrmStaffStatus").value = s.status || "Active";
-  if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = s.dpin || s.pin || "";
+  if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = String(s.dpin || s.pin || "").replace(/^\x27/, "").trim();
 
   document.getElementById("hrmPfApplicable").checked = String(s.pfApplicable) === "true";
   document.getElementById("hrmPfPct").value = s.pfPct !== undefined && s.pfPct !== "" ? s.pfPct : 12;
