@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.03 (Sheet Sync)",
+        footerVer: "संस्करण: v31.05 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.03 (Sheet Sync)",
+        footerVer: "Version: v31.05 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3133,7 +3133,7 @@
         if (activeOnlineSubTab === "delivery") {
           filtered = orders.filter(o => o.status === "Confirmed" || o.status === "Out for Delivery");
         } else if (statusFilter !== "all") {
-          filtered = orders.filter(o => o.status === statusFilter);
+          filtered = orders.filter(o => getLiveDisplayStatus(o) === statusFilter || o.status === statusFilter);
         }
         tbody.innerHTML = "";
         if (filtered.length === 0) {
@@ -3144,7 +3144,9 @@
             try { itemsList = typeof o.itemsJson === "string" ? JSON.parse(o.itemsJson) : (o.itemsJson || []); } catch (e) {}
             const itemsSummary = itemsList.map(it => `${it.name} x${it.qty}`).join(", ") || "-";
             const gpsBtn = o.gpsLink ? `<a href="${o.gpsLink}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="padding:2px 8px;margin-top:4px;">📍 Map</a>` : "";
-            const waText = encodeURIComponent(`Hello ${o.buyerName}, your Dairy Mitra Order ${o.id} (₹${o.total}) status is now: ${o.status}.`);
+            const liveStatus = getLiveDisplayStatus(o);
+            const waText = encodeURIComponent(`Hello ${o.buyerName}, your Dairy Mitra Order ${o.id} (₹${o.total}) status is now: ${liveStatus}.`);
+            const cancelNote = (o.status === "Cancelled" && o.notReceivedReason) ? `<br><small style="color:#b91c1c;font-weight:600;">Reason: ${o.notReceivedReason}</small>` : "";
             const tr = document.createElement("tr");
             tr.innerHTML = `
               <td><strong>${o.id}</strong><br><small style="color:#64748b;">${formatOrderDateTimeIST(o.date, o.time)}</small></td>
@@ -3155,8 +3157,8 @@
               <td><strong style="color:var(--secondary);">₹${parseFloat(o.total || 0).toFixed(2)}</strong></td>
               <td>
                 <select class="form-control" style="padding:4px 8px;font-size:0.82rem;" onchange="updateOnlineOrderStatus('${o.id}', this.value)">
-                  ${["Pending","Confirmed","Out for Delivery","Delivered","Cancelled"].map(st => `<option value="${st}" ${o.status===st?"selected":""}>${st}</option>`).join("")}
-                </select>
+                  ${["Pending","Confirmed","Near by Pickup","Pickup Done","On the Way","Near by Location","Out for Delivery","Delivered","Cancelled"].map(st => `<option value="${st}" ${liveStatus===st?"selected":""}>${st}</option>`).join("")}
+                </select>${cancelNote}
               </td>
               <td style="white-space:nowrap;">
                 <a href="https://wa.me/${String(o.buyerPhone||"").replace(/\D/g,"")}?text=${waText}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="padding:4px 8px;">💬</a>
@@ -3235,14 +3237,44 @@
       }
     }
 
-    function updateOnlineOrderStatus(orderId, newStatus) {
+    function updateOnlineOrderStatus(orderId, selectedStatus) {
       const data = getAppData();
       const idx = (data.onlineOrders || []).findIndex(o => String(o.id) === String(orderId));
       if (idx !== -1) {
-        data.onlineOrders[idx].status = newStatus;
+        const liveStages = ["Near by Pickup", "Pickup Done", "On the Way", "Near by Location"];
+        const ord = data.onlineOrders[idx];
+        let colR = selectedStatus;
+        let colW = ord.deliveryStage || "";
+        if (liveStages.includes(selectedStatus)) {
+          colR = "Out for Delivery";
+          colW = selectedStatus;
+        } else if (selectedStatus === "Delivered") {
+          colR = "Delivered";
+          colW = "Delivered";
+        } else if (selectedStatus === "Cancelled") {
+          colR = "Cancelled";
+          colW = "Not Received";
+        } else if (selectedStatus === "Pending" || selectedStatus === "Confirmed") {
+          colW = "";
+        }
+        ord.status = colR;
+        ord.deliveryStage = colW;
         saveAppData(data);
         renderOnlineOrdersTab();
-        showToast(`Order ${orderId} → ${newStatus}`, "📦");
+        showToast(`✓ OK, Successfully! Order ${orderId} → ${selectedStatus}`, "✅");
+        const cfg = getSyncConfig();
+        if (cfg && cfg.enabled && cfg.url) {
+          fetch(cfg.url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "updateOrderStatus",
+              orderId: orderId,
+              status: colR,
+              deliveryStage: colW
+            })
+          }).catch(() => {});
+        }
       }
     }
 

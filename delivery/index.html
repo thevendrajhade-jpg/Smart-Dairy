@@ -155,33 +155,66 @@
     </main>
   </div>
 
-  <!-- NOT RECEIVED REASON MODAL -->
+  <!-- NOT RECEIVED / CANCEL ORDER MODAL -->
   <div id="notReceivedModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-head">
-        <h3>⚠️ Mark Order Not Received</h3>
+        <h3>⚠️ Not Received? / Cancel Order</h3>
         <button type="button" class="close-btn" onclick="closeNotReceivedModal()">✕</button>
       </div>
       <div class="modal-body">
+        <div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 12px;border-radius:8px;font-weight:600;margin-bottom:12px;">
+          Buyer confirmed to Cancel Order? Kya sahi hai, Order Cancel ho jayega.
+        </div>
         <input type="hidden" id="nrOrderId">
         <div class="form-group">
-          <label for="nrReason">Select Reason</label>
+          <label for="nrReason">Select Reason (Optional)</label>
           <select id="nrReason" class="form-control">
-            <option value="Buyer not home">Buyer not home</option>
-            <option value="Phone off / unreachable">Phone off / unreachable</option>
+            <option value="Buyer Cancelled">Buyer Cancelled</option>
+            <option value="Buyer not home">Not at Home</option>
+            <option value="Wrong address">Wrong Address</option>
+            <option value="Phone off / unreachable">Phone Unreachable</option>
             <option value="Refused delivery">Refused delivery</option>
-            <option value="Wrong address">Wrong address</option>
             <option value="Shop closed">Shop closed</option>
           </select>
         </div>
         <div class="form-group">
           <label for="nrNote">Optional Note</label>
-          <textarea id="nrNote" class="form-control" rows="2" placeholder="e.g. Called twice, will retry evening slot"></textarea>
+          <textarea id="nrNote" class="form-control" rows="2" placeholder="e.g. Buyer confirmed cancellation on call"></textarea>
         </div>
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-outline" onclick="closeNotReceivedModal()">Cancel</button>
-        <button type="button" class="btn btn-danger" onclick="submitNotReceived()">Save Not Received</button>
+        <button type="button" class="btn btn-danger" onclick="submitNotReceived()">✓ Confirm Cancel Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL CONFIRMATION MODAL (ZERO BROWSER confirm()) -->
+  <div id="deliveryConfirmModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="delConfirmTitle">Confirm Action</h3>
+        <button type="button" class="close-btn" id="delConfirmCloseBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="delConfirmMessage" style="font-size:0.98rem;line-height:1.5;margin:0;color:#0f172a;font-weight:600;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" id="delConfirmCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-emerald" id="delConfirmOkBtn">✓ Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL ✓ OK, SUCCESSFULLY POPUP -->
+  <div id="deliveryOkModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:360px;text-align:center;">
+      <div class="modal-body" style="padding:24px 20px;">
+        <div style="width:52px;height:52px;border-radius:50%;background:#d1fae5;color:#059669;font-size:1.7rem;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">✓</div>
+        <h3 style="margin:0 0 8px;color:#065f46;">OK, Successfully!</h3>
+        <p id="delOkMessage" style="margin:0 0 16px;color:#334155;font-size:0.94rem;"></p>
+        <button type="button" class="btn btn-emerald btn-block" onclick="closeDeliveryOkPopup()">✓ OK</button>
       </div>
     </div>
   </div>

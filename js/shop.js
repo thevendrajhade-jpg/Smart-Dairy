@@ -976,13 +976,22 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       box.innerHTML = mine.map(o => {
         let items = [];
         try { items = typeof o.itemsJson === "string" ? JSON.parse(o.itemsJson) : (o.itemsJson || []); } catch (e) {}
-        const stCls = "st-" + String(o.status || "Pending").split(" ")[0];
+        const liveStatus = (typeof getLiveDisplayStatus === "function") ? getLiveDisplayStatus(o) : (o.status || "Pending");
+        const stCls = (typeof getLiveStatusPillClass === "function")
+          ? getLiveStatusPillClass(liveStatus)
+          : ("st-" + String(liveStatus).split(" ")[0]);
+        const formattedDt = (typeof formatOrderDateTimeIST === "function")
+          ? formatOrderDateTimeIST(o.date, o.time)
+          : `${o.date || ""} ${o.time || ""}`.trim();
+        const cancelReasonHtml = (liveStatus === "Cancelled" && o.notReceivedReason)
+          ? `<div style="font-size:0.78rem;color:#b91c1c;margin-bottom:6px;"><strong>Reason:</strong> ${o.notReceivedReason}</div>`
+          : "";
         return `
           <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <div><strong>${o.id}</strong> • <small style="color:var(--muted);">${o.date} ${o.time||""}</small></div>
-              <span class="st-pill ${stCls}">${o.status || "Pending"}</span>
-            </div>
+              <div><strong>${o.id}</strong> • <small style="color:var(--muted);">${formattedDt}</small></div>
+              <span class="st-pill ${stCls}">${liveStatus}</span>
+            </div>${cancelReasonHtml}
             <div style="font-size:0.88rem;margin-bottom:6px;">${items.map(i => `${i.name} x ${i.qty}`).join(", ")}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <strong style="color:var(--secondary);">Total: ₹${parseFloat(o.total||0).toFixed(2)} (${o.paymentMode})</strong>
@@ -1513,7 +1522,7 @@ function buildBuyerReceiptHtml(o) {
         <div style="font-size:0.95rem; font-weight:800; color:#0f172a;">ORDER RECEIPT</div>
         <div style="font-size:0.82rem; font-weight:700; color:#1e40af;">${escReceiptHtml(o.id)}</div>
         <div style="font-size:0.76rem; color:#64748b;">${escReceiptHtml(o.date || "")} ${escReceiptHtml(o.time || "")}</div>
-        <div style="font-size:0.76rem; font-weight:700; color:#059669;">Status: ${escReceiptHtml(o.status || "Pending")}</div>
+        <div style="font-size:0.76rem; font-weight:700; color:#059669;">Status: ${escReceiptHtml(typeof getLiveDisplayStatus === "function" ? getLiveDisplayStatus(o) : (o.status || "Pending"))}</div>
       </div>
     </div>
 
@@ -1624,7 +1633,7 @@ function downloadBuyerOrderPdf(orderId) {
   ctx.font = "bold 20px Arial, sans-serif";
   ctx.fillText(String(o.id || "-"), W - 70, 126);
   ctx.font = "17px Arial, sans-serif";
-  ctx.fillText(`${o.date || ""} ${o.time || ""}  |  ${o.status || "Pending"}`, W - 70, 158);
+  ctx.fillText(`${typeof formatOrderDateTimeIST === "function" ? formatOrderDateTimeIST(o.date, o.time) : ((o.date || "") + " " + (o.time || ""))}  |  ${typeof getLiveDisplayStatus === "function" ? getLiveDisplayStatus(o) : (o.status || "Pending")}`, W - 70, 158);
   ctx.textAlign = "left";
 
   // Buyer & Payment Box

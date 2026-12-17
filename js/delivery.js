@@ -392,7 +392,7 @@ function renderOrdersList(list, depMap) {
         <div class="order-top">
           <div>
             <div class="order-id">${escHtml(o.id)}</div>
-            <div class="order-meta">${escHtml(o.date || "")} • ${escHtml(o.slot || "Any Slot")}${o.routeName ? " • " + escHtml(o.routeName) : ""}</div>
+            <div class="order-meta">${escHtml(typeof formatOrderDateTimeIST === "function" ? formatOrderDateTimeIST(o.date, o.time) : (o.date || ""))} • ${escHtml(o.slot || "Any Slot")}${o.routeName ? " • " + escHtml(o.routeName) : ""}</div>
           </div>
           <span class="pay-badge ${cod ? "pay-cod" : "pay-paid"}">${cod ? "COD ₹" + amt.toFixed(0) : "PAID ₹" + amt.toFixed(0)}</span>
         </div>
@@ -419,7 +419,7 @@ function renderOrdersList(list, depMap) {
           ${mapUrl ? `<a href="${escHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="flex:1;">📍 Map${o.gpsLink ? " (GPS)" : ""}</a>` : ""}
         </div>
 
-        ${!delivered ? `
+        ${(!delivered && String(o.status || "") !== "Cancelled") ? `
           <div class="stage-btns">
             ${stageSteps.map(s => `
               <button type="button" class="stage-btn ${stage === s ? "active" : ""}" onclick="setOrderStage('${escHtml(o.id)}', '${s}')">${s}</button>
@@ -431,7 +431,7 @@ function renderOrdersList(list, depMap) {
               ${cod ? "💵 Cash Collected & Delivered" : "✅ Mark Delivered"}
             </button>
           </div>
-        ` : `<div class="order-meta" style="color:#059669;font-weight:700;">✅ Delivered ${o.deliveredAt ? "at " + escHtml(o.deliveredAt) : ""}</div>`}
+        ` : (String(o.status || "") === "Cancelled" ? `<div class="order-meta" style="color:#b91c1c;font-weight:700;">❌ Cancelled ${o.notReceivedReason ? "(" + escHtml(o.notReceivedReason) + ")" : ""}</div>` : `<div class="order-meta" style="color:#059669;font-weight:700;">✅ Delivered ${o.deliveredAt ? "at " + escHtml(o.deliveredAt) : ""}</div>`)}
       </article>
     `;
   }).join("");
@@ -450,12 +450,12 @@ async function setOrderStage(orderId, stage) {
     const ord = riderOrders.find(x => String(x.id) === String(orderId));
     if (ord) {
       ord.deliveryStage = stage;
-      if (stage === "On the Way" || stage === "Near by Location" || stage === "Pickup Done") {
+      if (stage === "Near by Pickup" || stage === "Pickup Done" || stage === "On the Way" || stage === "Near by Location") {
         ord.status = "Out for Delivery";
       }
     }
     renderRiderDashboard();
-    showRiderToast(`${orderId} → ${stage}`);
+    showDeliveryOkPopup(`${orderId} → ${stage}`);
   } catch (err) {
     showRiderToast("Update failed: " + err.message);
   }
@@ -463,6 +463,18 @@ async function setOrderStage(orderId, stage) {
 
 async function completeOrderDelivery(orderId, isCod) {
   if (!riderSession) return;
+  const ordPreview = riderOrders.find(x => String(x.id) === String(orderId));
+  const amtPreview = parseFloat((ordPreview && ordPreview.total) || 0) || 0;
+  const confirmMsg = isCod
+    ? `Confirm Delivered? Verify ₹${amtPreview.toFixed(2)} COD Cash buyer se collect ho gaya.`
+    : `Confirm Mark Delivered? Order ₹${amtPreview.toFixed(2)} buyer ko deliver ho gaya.`;
+  const confirmed = await showDeliveryConfirmModal({
+    title: isCod ? "💵 Confirm Cash Collected & Delivered" : "✓ Confirm Mark Delivered",
+    message: confirmMsg,
+    confirmText: "✓ Confirm Delivered",
+    confirmClass: "btn-emerald"
+  });
+  if (!confirmed) return;
   try {
     const res = await postRiderAction({
       action: "updateDeliveryStage",
@@ -481,7 +493,7 @@ async function completeOrderDelivery(orderId, isCod) {
       ord.deliveredAt = new Date().toISOString().slice(0, 16).replace("T", " ");
     }
     renderRiderDashboard();
-    showRiderToast(res.mailSent ? "✅ Delivered + PDF Receipt emailed!" : "✅ Order marked Delivered!");
+    showDeliveryOkPopup(res.mailSent ? `Order ${orderId} Delivered + PDF Receipt emailed!` : `Order ${orderId} marked Delivered!`);
   } catch (err) {
     showRiderToast("Error: " + err.message);
   }
@@ -512,13 +524,15 @@ async function submitNotReceived() {
     });
     const ord = riderOrders.find(x => String(x.id) === String(orderId));
     if (ord) {
+      ord.status = "Cancelled";
       ord.deliveryStage = "Not Received";
+      ord.closingBalance = 0;
       ord.notReceivedReason = reason;
       ord.deliveryNote = note;
     }
     closeNotReceivedModal();
     renderRiderDashboard();
-    showRiderToast("Marked Not Received: " + reason);
+    showDeliveryOkPopup(`Order ${orderId} Cancelled (${reason}).`);
   } catch (err) {
     showRiderToast("Failed: " + err.message);
   }
@@ -539,6 +553,13 @@ function closeCashDepositModal() {
 }
 async function submitCashDepositRequest() {
   if (!riderSession || currentDueCodOrders.length === 0) return;
+  const okDep = await showDeliveryConfirmModal({
+    title: "💵 Cash Deposited at Counter",
+    message: `Confirm "Cash Deposited at Counter" for ₹${currentDueCodAmount.toFixed(2)} across ${currentDueCodOrders.length} COD order(s)?`,
+    confirmText: "✓ Confirm Deposit",
+    confirmClass: "btn-emerald"
+  });
+  if (!okDep) return;
   const btn = document.getElementById("depSubmitBtn");
   if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
   try {
@@ -561,7 +582,7 @@ async function submitCashDepositRequest() {
     }
     closeCashDepositModal();
     renderRiderDashboard();
-    showRiderToast("Deposit sent for Admin Verification!");
+    showDeliveryOkPopup(`Deposit ₹${currentDueCodAmount.toFixed(2)} sent for Admin Verification!`);
   } catch (err) {
     showRiderToast("Deposit error: " + err.message);
   } finally {
@@ -681,3 +702,47 @@ window.addEventListener("DOMContentLoaded", async () => {
     }
   }
 });
+
+// V31.05: Custom Confirmation & Universal OK Popup (ZERO browser alert/confirm/prompt)
+let _delOkTimer = null;
+function showDeliveryOkPopup(msg) {
+  const modal = document.getElementById("deliveryOkModal");
+  const msgEl = document.getElementById("delOkMessage");
+  if (!modal || !msgEl) { showRiderToast("✓ OK, Successfully — " + msg); return; }
+  msgEl.textContent = msg;
+  modal.classList.add("open");
+  if (_delOkTimer) clearTimeout(_delOkTimer);
+  _delOkTimer = setTimeout(() => { modal.classList.remove("open"); }, 2400);
+}
+function closeDeliveryOkPopup() {
+  if (_delOkTimer) clearTimeout(_delOkTimer);
+  document.getElementById("deliveryOkModal")?.classList.remove("open");
+}
+function showDeliveryConfirmModal(opts) {
+  return new Promise(resolve => {
+    const modal = document.getElementById("deliveryConfirmModal");
+    const titleEl = document.getElementById("delConfirmTitle");
+    const msgEl = document.getElementById("delConfirmMessage");
+    const okBtn = document.getElementById("delConfirmOkBtn");
+    const cancelBtn = document.getElementById("delConfirmCancelBtn");
+    const closeBtn = document.getElementById("delConfirmCloseBtn");
+    if (!modal || !okBtn) { resolve(true); return; }
+
+    titleEl.textContent = opts.title || "Confirm Action";
+    msgEl.textContent = opts.message || "Are you sure?";
+    okBtn.textContent = opts.confirmText || "✓ Confirm";
+    okBtn.className = "btn " + (opts.confirmClass || "btn-emerald");
+
+    const done = (val) => {
+      modal.classList.remove("open");
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      closeBtn.onclick = null;
+      resolve(val);
+    };
+    okBtn.onclick = () => done(true);
+    cancelBtn.onclick = () => done(false);
+    closeBtn.onclick = () => done(false);
+    modal.classList.add("open");
+  });
+}

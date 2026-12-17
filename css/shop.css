@@ -710,3 +710,10 @@
   border: 1px solid #a7f3d0;
   color: #047857;
 }
+
+/* V31.05: Live 3-Way Status Pill Styles */
+.st-pending { background: #fef3c7; color: #92400e; }
+.st-confirmed { background: #dbeafe; color: #1d4ed8; }
+.st-out { background: #e0e7ff; color: #3730a3; }
+.st-delivered { background: #d1fae5; color: #065f46; }
+.st-cancelled { background: #fee2e2; color: #b91c1c; }

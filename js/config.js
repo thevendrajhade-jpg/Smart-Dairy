@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz9z5f39eTsEnxoQkhWRdNoq3NBMu5RIxw7kXHOLXRruaUOvJpkHOamhRfPYEN66-bJ/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxWFK0HSGqYnhO_I3UCU8TwWBRt09jFa_jZ7OAr_hgv_Fpe7Pm8wD7_ZnvrbPLbX3jB/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz9z5f39eTsEnxoQ
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.03 - Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.05 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -159,9 +159,82 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// Run this function once from the editor to add ALL missing column headers safely (no data deleted)
+// ============================================================================
+// V31.04: AUTO HEADER LOCK / UNLOCK / RE-LOCK HELPERS
+// (Protects Row 1 headers & freezes Row 1 on all tabs. Code.gs auto-unlocks
+// before adding any new header column, then immediately re-locks it.)
+// ============================================================================
+var HEADER_LOCK_DESC = "LOCKED_ERP_HEADER";
+
+function unlockSheetHeader_(sheet) {
+  if (!sheet) return;
+  try {
+    var protections = sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE);
+    for (var i = 0; i < protections.length; i++) {
+      if (protections[i].getDescription() === HEADER_LOCK_DESC) {
+        protections[i].remove();
+      }
+    }
+  } catch (err) {
+    Logger.log("unlockSheetHeader_ skipped on " + sheet.getName() + ": " + err);
+  }
+}
+
+function lockSheetHeader_(sheet, strictMode) {
+  if (!sheet) return;
+  try {
+    sheet.setFrozenRows(1);
+    unlockSheetHeader_(sheet);
+    var maxCols = Math.max(sheet.getMaxColumns(), 1);
+    var headerRange = sheet.getRange(1, 1, 1, maxCols);
+    var protection = headerRange.protect().setDescription(HEADER_LOCK_DESC);
+    if (strictMode === true) {
+      protection.setWarningOnly(false);
+      var editors = protection.getEditors();
+      if (editors && editors.length) {
+        protection.removeEditors(editors);
+      }
+      if (protection.canDomainEdit()) {
+        protection.setDomainEdit(false);
+      }
+    } else {
+      protection.setWarningOnly(true);
+    }
+  } catch (err) {
+    Logger.log("lockSheetHeader_ skipped on " + sheet.getName() + ": " + err);
+  }
+}
+
+// Run manually from editor to lock & freeze Row 1 headers on ALL tabs (default: Warning mode)
+// Pass true (or call lockAllHeadersStrict) to strictly block all non-owner editors.
+function lockAllHeadersAndTabs(strictMode) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  var strict = (strictMode === true);
+  sheets.forEach(function(sheet) {
+    lockSheetHeader_(sheet, strict);
+  });
+  Logger.log("Locked Row 1 headers on " + sheets.length + " tabs (" + (strict ? "Strict Owner-Only" : "Warning Mode") + ").");
+}
+
+function lockAllHeadersStrict() {
+  lockAllHeadersAndTabs(true);
+}
+
+// Run manually from editor to remove Row 1 header locks across ALL tabs
+function unlockAllHeaders() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  sheets.forEach(function(sheet) {
+    unlockSheetHeader_(sheet);
+  });
+  Logger.log("Unlocked Row 1 headers on " + sheets.length + " tabs.");
+}
+
+// Run this function once from the editor to add ALL missing column headers safely (auto unlock -> sync -> re-lock, no data deleted)
 function setupAllSheetHeaders() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  unlockAllHeaders();
   var sheetMap = {
     "सदस्य सूची (Members Directory)": SHEET_HEADERS.members,
     "दूध संकलन (Milk Purchase)": SHEET_HEADERS.milkCollections,
@@ -200,7 +273,8 @@ function setupAllSheetHeaders() {
       if (ci !== -1) sd.getRange(2, ci + 1, sd.getLastRow() - 1, 1).setNumberFormat("@");
     });
   }
-  Logger.log("ALL SHEET HEADERS READY (V31.03)!");
+  lockAllHeadersAndTabs(false);
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.05)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -626,28 +700,52 @@ function doPost(e) {
     }
 
     if (action === "updateOrderStatus" && payload.orderId) {
-      var newStatus = payload.status || "Pending";
-      updateFieldById(ss, "Online_Orders", "id", payload.orderId, "status", newStatus);
+      var rawStatus = String(payload.status || "Pending").trim();
+      var liveStages = ["Near by Pickup", "Pickup Done", "On the Way", "Near by Location"];
+      var newStatus = rawStatus;
+      var newStage = payload.deliveryStage !== undefined && payload.deliveryStage !== null
+        ? String(payload.deliveryStage).trim()
+        : "";
+      if (liveStages.indexOf(rawStatus) !== -1) {
+        newStatus = "Out for Delivery";
+        newStage = rawStatus;
+      } else if (rawStatus === "Delivered") {
+        newStage = "Delivered";
+      } else if (rawStatus === "Cancelled") {
+        newStage = newStage || "Not Received";
+      } else if (rawStatus === "Pending" || rawStatus === "Confirmed") {
+        if (!payload.deliveryStage) newStage = "";
+      }
+
+      ensureSheetHeader(ss, "Online_Orders", "deliveryStage");
       ensureSheetHeader(ss, "Online_Orders", "parentLedgerId");
       ensureSheetHeader(ss, "Online_Orders", "closingBalance");
       ensureSheetHeader(ss, "Online_Orders", "updatedAt");
+      updateFieldById(ss, "Online_Orders", "id", payload.orderId, "status", newStatus);
+      updateFieldById(ss, "Online_Orders", "id", payload.orderId, "deliveryStage", newStage);
+      if (payload.notReceivedReason !== undefined) {
+        ensureSheetHeader(ss, "Online_Orders", "notReceivedReason");
+        updateFieldById(ss, "Online_Orders", "id", payload.orderId, "notReceivedReason", String(payload.notReceivedReason || "").trim());
+      }
       updateFieldById(ss, "Online_Orders", "id", payload.orderId, "parentLedgerId", "LH-SALES");
       updateFieldById(ss, "Online_Orders", "id", payload.orderId, "updatedAt", getNowIstGs());
-      if (newStatus === "Delivered") {
-        var allOrds = sheetToObjects(ss.getSheetByName("Online_Orders"));
-        for (var oi = 0; oi < allOrds.length; oi++) {
-          if (String(allOrds[oi].id) === String(payload.orderId)) {
-            if (String(allOrds[oi].deliveryMailSent || "").toLowerCase() !== "true") {
-              if (sendOrderDeliveredEmail(ss, allOrds[oi])) {
-                ensureSheetHeader(ss, "Online_Orders", "deliveryMailSent");
-                updateFieldById(ss, "Online_Orders", "id", payload.orderId, "deliveryMailSent", "true");
-              }
+
+      var allOrds = sheetToObjects(ss.getSheetByName("Online_Orders"));
+      for (var oi = 0; oi < allOrds.length; oi++) {
+        if (String(allOrds[oi].id) === String(payload.orderId)) {
+          allOrds[oi].status = newStatus;
+          allOrds[oi].deliveryStage = newStage;
+          updateFieldById(ss, "Online_Orders", "id", payload.orderId, "closingBalance", computeOnlineOrderDueGs(allOrds[oi]));
+          if (newStatus === "Delivered" && String(allOrds[oi].deliveryMailSent || "").toLowerCase() !== "true") {
+            if (sendOrderDeliveredEmail(ss, allOrds[oi])) {
+              ensureSheetHeader(ss, "Online_Orders", "deliveryMailSent");
+              updateFieldById(ss, "Online_Orders", "id", payload.orderId, "deliveryMailSent", "true");
             }
-            break;
           }
+          break;
         }
       }
-      return jsonResponse({ status: "success", action: "updateOrderStatus", version: bumpSheetVersion() });
+      return jsonResponse({ status: "success", action: "updateOrderStatus", orderStatus: newStatus, deliveryStage: newStage, version: bumpSheetVersion() });
     }
 
     if (action === "sendBuyerResetOtp") {
@@ -969,7 +1067,22 @@ function ensureSheetHeader(ss, sheetName, headerName) {
   if (lastCol < 1) return;
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   if (headers.indexOf(headerName) === -1) {
+    var wasProtected = false;
+    var wasWarningOnly = true;
+    try {
+      var prots = sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE);
+      for (var p = 0; p < prots.length; p++) {
+        if (prots[p].getDescription() === HEADER_LOCK_DESC) {
+          wasProtected = true;
+          wasWarningOnly = prots[p].isWarningOnly();
+          prots[p].remove();
+        }
+      }
+    } catch (e) {}
     sheet.getRange(1, lastCol + 1).setValue(headerName);
+    if (wasProtected) {
+      lockSheetHeader_(sheet, !wasWarningOnly);
+    }
   }
 }
 
@@ -1417,7 +1530,7 @@ function updateDeliveryStage(ss, payload) {
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
   var nowStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm");
 
-  if (stage === "On the Way" || stage === "Near by Location" || stage === "Pickup Done") {
+  if (stage === "Near by Pickup" || stage === "Pickup Done" || stage === "On the Way" || stage === "Near by Location") {
     newOrderStatus = "Out for Delivery";
   } else if (stage === "Delivered") {
     newOrderStatus = "Delivered";
@@ -1428,11 +1541,12 @@ function updateDeliveryStage(ss, payload) {
       order.codCollected = "true";
     }
     updateFieldById(ss, "Online_Orders", "id", orderId, "notReceivedReason", "");
+    order.notReceivedReason = "";
   } else if (stage === "Not Received") {
-    var reason = String(payload.notReceivedReason || "Buyer not home").trim();
+    var reason = String(payload.notReceivedReason || "Buyer Cancelled").trim();
     updateFieldById(ss, "Online_Orders", "id", orderId, "notReceivedReason", reason);
     order.notReceivedReason = reason;
-    newOrderStatus = "Out for Delivery";
+    newOrderStatus = "Cancelled";
   }
 
   if (payload.deliveryNote !== undefined && payload.deliveryNote !== null) {
@@ -1441,6 +1555,7 @@ function updateDeliveryStage(ss, payload) {
     order.deliveryNote = noteStr;
   }
 
+  order.status = newOrderStatus;
   updateFieldById(ss, "Online_Orders", "id", orderId, "status", newOrderStatus);
   ensureSheetHeader(ss, "Online_Orders", "parentLedgerId");
   ensureSheetHeader(ss, "Online_Orders", "closingBalance");
@@ -1448,7 +1563,6 @@ function updateDeliveryStage(ss, payload) {
   updateFieldById(ss, "Online_Orders", "id", orderId, "parentLedgerId", "LH-SALES");
   updateFieldById(ss, "Online_Orders", "id", orderId, "closingBalance", computeOnlineOrderDueGs(order));
   updateFieldById(ss, "Online_Orders", "id", orderId, "updatedAt", nowStr);
-  order.status = newOrderStatus;
 
   var mailSentNow = false;
   if (newOrderStatus === "Delivered" && String(order.deliveryMailSent || "").toLowerCase() !== "true") {
@@ -1613,4 +1727,75 @@ function normalizeCloudImageUrl(url) {
 function getGoogleDriveFallbackUrl(url) {
   const driveId = extractGoogleDriveFileId(url);
   return driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000` : "";
+}
+
+// =========================================================================
+// V31.05: SHARED 3-WAY LIVE STATUS SYNC & IST DATE FORMATTING HELPERS
+// =========================================================================
+const LIVE_DELIVERY_STAGES = [
+  "Near by Pickup",
+  "Pickup Done",
+  "On the Way",
+  "Near by Location"
+];
+
+function getLiveDisplayStatus(order) {
+  if (!order) return "Pending";
+  const st = String(order.status || "").trim();
+  const stage = String(order.deliveryStage || "").trim();
+  if (st === "Delivered" || stage === "Delivered") return "Delivered";
+  if (st === "Cancelled" || stage === "Not Received") return "Cancelled";
+  if (stage && LIVE_DELIVERY_STAGES.includes(stage)) return stage;
+  if (stage) return stage;
+  return st || "Pending";
+}
+
+function getLiveStatusPillClass(statusLabel) {
+  const s = String(statusLabel || "").toLowerCase();
+  if (s === "delivered") return "st-delivered";
+  if (s === "cancelled" || s === "not received") return "st-cancelled";
+  if (s === "confirmed") return "st-confirmed";
+  if (s === "near by pickup" || s === "pickup done" || s === "on the way" || s === "near by location" || s === "out for delivery") {
+    return "st-out";
+  }
+  return "st-pending";
+}
+
+function formatOrderDateTimeIST(dateVal, timeVal) {
+  let dStr = "";
+  let tStr = "";
+  if (dateVal) {
+    const rawD = String(dateVal).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(rawD)) {
+      const dt = new Date(rawD);
+      if (!isNaN(dt.getTime())) {
+        const parts = new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric"
+        }).formatToParts(dt);
+        const dd = (parts.find(p => p.type === "day") || {}).value || "";
+        const mm = (parts.find(p => p.type === "month") || {}).value || "";
+        const yy = (parts.find(p => p.type === "year") || {}).value || "";
+        dStr = dd && mm && yy ? `${dd}-${mm}-${yy}` : rawD;
+      }
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(rawD)) {
+      const p = rawD.split("-");
+      dStr = `${p[2]}-${p[1]}-${p[0]}`;
+    } else {
+      dStr = rawD;
+    }
+  }
+  if (timeVal) {
+    const rawT = String(timeVal).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(rawT)) {
+      const dtT = new Date(rawT);
+      if (!isNaN(dtT.getTime())) {
+        tStr = new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true
+        }).format(dtT).toUpperCase();
+      }
+    } else {
+      tStr = rawT;
+    }
+  }
+  return [dStr, tStr].filter(Boolean).join(" • ");
 }
