@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwe7mTxVf0wR1I3z3GBfkTr1GKUS5DEiE8_Vc0IET_Py2DPdf4Xq1GgiFHfipBuTV9j/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbx1M7hgzeWuyQVLdkOB_F-isJ15Tt6ThKfVGAdaXteT03bp5f2F3JEBrGXOqfgxEZ1o/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwe7mTxVf0wR1I3z
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.01 - Delivery Boy Portal + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.02 - Delivery Boy Portal + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -130,7 +130,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwe7mTxVf0wR1I3z
 // ============================================================================
 
 var SHEET_HEADERS = {
-  members: ["id", "name", "phone", "village", "milkType", "bank"],
+  members: ["id", "name", "phone", "village", "milkType", "bank", "parentLedgerId", "closingBalance", "createdAt", "updatedAt"],
   milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
   productSales: ["id", "date", "customer", "buyerId", "productId", "productName", "qty", "rate", "total", "payment"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
@@ -138,7 +138,7 @@ var SHEET_HEADERS = {
   buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
   onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "createdAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
-  ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault"],
+  ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault", "closingBalance", "createdAt", "updatedAt"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration", "staffId"],
   staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
@@ -200,7 +200,7 @@ function setupAllSheetHeaders() {
       if (ci !== -1) sd.getRange(2, ci + 1, sd.getLastRow() - 1, 1).setNumberFormat("@");
     });
   }
-  Logger.log("ALL SHEET HEADERS READY (V31.01)!");
+  Logger.log("ALL SHEET HEADERS READY (V31.02)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -452,7 +452,33 @@ function doPost(e) {
 
     if (action === "syncAll") {
       var data = payload.data || {};
-      if (data.members) writeObjects(ss, "सदस्य सूची (Members Directory)", SHEET_HEADERS.members, data.members);
+      if (data.members) {
+        var nowIstMem = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd HH:mm");
+        var existingMemMap = {};
+        sheetToObjects(ss.getSheetByName("सदस्य सूची (Members Directory)")).forEach(function(em) {
+          if (em && em.id) existingMemMap[String(em.id)] = em;
+        });
+        var milkByMem = {};
+        (data.milkCollections || []).forEach(function(mc) {
+          var mid = String((mc && mc.memberId) || "");
+          if (mid) milkByMem[mid] = (milkByMem[mid] || 0) + (parseFloat(mc.total) || 0);
+        });
+        var payByMem = {};
+        (data.memberPayments || []).forEach(function(mp) {
+          var mid = String((mp && mp.memberId) || "");
+          if (mid) payByMem[mid] = (payByMem[mid] || 0) + (parseFloat(mp.amount) || 0);
+        });
+        data.members.forEach(function(m) {
+          if (!m) return;
+          var prev = existingMemMap[String(m.id)] || {};
+          if (!m.parentLedgerId) m.parentLedgerId = prev.parentLedgerId || "LH-PURC";
+          var bal = (milkByMem[String(m.id)] || 0) - (payByMem[String(m.id)] || 0);
+          m.closingBalance = Number(bal.toFixed(2));
+          if (!m.createdAt) m.createdAt = prev.createdAt || nowIstMem;
+          m.updatedAt = nowIstMem;
+        });
+        writeObjects(ss, "सदस्य सूची (Members Directory)", SHEET_HEADERS.members, data.members);
+      }
       if (data.milkCollections) writeObjects(ss, "दूध संकलन (Milk Purchase)", SHEET_HEADERS.milkCollections, data.milkCollections);
       if (data.productSales) writeObjects(ss, "उत्पाद बिक्री (Product Sales)", SHEET_HEADERS.productSales, data.productSales);
       if (data.salesItems) writeObjects(ss, "Sales_Items", SHEET_HEADERS.salesItems, data.salesItems);
@@ -480,7 +506,54 @@ function doPost(e) {
         writeObjects(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, data.onlineOrders);
       }
       if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
-      if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
+      if (data.ledgerHeads) {
+        var nowIstLh = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd HH:mm");
+        var defaultLhIds = ["LH-SALES","ACC-CASH","ACC-BANK1","ACC-WAL1","LH-FEED","LH-PETROL","LH-SALARY","LH-ELEC","LH-OTHERINC","LH-LOAN","LH-0229","LH-CREDIT-REC","LH-PURC"];
+        var existingLhMap = {};
+        sheetToObjects(ss.getSheetByName("Ledger_Heads")).forEach(function(el) {
+          if (el && el.id) existingLhMap[String(el.id)] = el;
+        });
+        var lhBalMap = {};
+        var lhMetaMap = {};
+        data.ledgerHeads.forEach(function(lh) {
+          if (!lh) return;
+          lhBalMap[String(lh.id)] = parseFloat(lh.openingBalance) || 0;
+          lhMetaMap[String(lh.id)] = lh;
+        });
+        function isDebitNormalGs(h) {
+          if (!h) return true;
+          var g = String(h.group || "").toLowerCase();
+          var t = String(h.accountType || "").toLowerCase();
+          if (t === "cash" || t === "bank" || t === "wallet") return true;
+          return g.indexOf("asset") !== -1 || g.indexOf("expense") !== -1 || g.indexOf("loss") !== -1;
+        }
+        (data.journalEntries || []).forEach(function(je) {
+          if (!je) return;
+          var amt = parseFloat(je.amount) || 0;
+          if (!amt) return;
+          var lId = String(je.ledgerId || "");
+          var aId = String(je.accountId || "");
+          if (je.type === "Expense" || je.type === "Contra") {
+            if (lhBalMap[lId] !== undefined) lhBalMap[lId] += isDebitNormalGs(lhMetaMap[lId]) ? amt : -amt;
+            if (lhBalMap[aId] !== undefined) lhBalMap[aId] += isDebitNormalGs(lhMetaMap[aId]) ? -amt : amt;
+          } else if (je.type === "Receipt") {
+            if (lhBalMap[aId] !== undefined) lhBalMap[aId] += isDebitNormalGs(lhMetaMap[aId]) ? amt : -amt;
+            if (lhBalMap[lId] !== undefined) lhBalMap[lId] += isDebitNormalGs(lhMetaMap[lId]) ? -amt : amt;
+          }
+        });
+        data.ledgerHeads.forEach(function(lh) {
+          if (!lh) return;
+          var prev = existingLhMap[String(lh.id)] || {};
+          if (!lh.parentLedgerId) lh.parentLedgerId = prev.parentLedgerId || "-";
+          if (lh.isDefault === undefined || lh.isDefault === "") {
+            lh.isDefault = prev.isDefault || (defaultLhIds.indexOf(String(lh.id)) !== -1 ? "TRUE" : "FALSE");
+          }
+          lh.closingBalance = Number((lhBalMap[String(lh.id)] || 0).toFixed(2));
+          if (!lh.createdAt) lh.createdAt = prev.createdAt || nowIstLh;
+          lh.updatedAt = nowIstLh;
+        });
+        writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
+      }
       if (data.journalEntries) writeObjects(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, data.journalEntries);
       if (data.staffDirectory) {
         data.staffDirectory.forEach(function(st) {

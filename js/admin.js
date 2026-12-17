@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.01 (Sheet Sync)",
+        footerVer: "संस्करण: v31.02 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.01 (Sheet Sync)",
+        footerVer: "Version: v31.02 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -659,7 +659,16 @@
       const lang = getCurrentLang();
       const data = {
         lang: lang,
-        members: (raw.members || []).map(m => ({ ...m, name: trData(m.name), village: trData(m.village), milkType: trData(m.milkType) })),
+        members: (raw.members || []).map(m => ({
+          ...m,
+          name: trData(m.name),
+          village: trData(m.village),
+          milkType: trData(m.milkType),
+          parentLedgerId: m.parentLedgerId || "LH-PURC",
+          closingBalance: computeMemberClosingBalance(m.id, raw),
+          createdAt: m.createdAt || getNowISTString(),
+          updatedAt: getNowISTString()
+        })),
         milkCollections: (raw.milkCollections || []).map(c => ({ ...c, shift: trData(c.shift), milkType: trData(c.milkType) })),
         productSales: (raw.productSales || []).map(s => ({ ...s, customer: trData(s.customer), productName: trData(s.productName), payment: trData(s.payment) })),
         salesItems: (raw.products || []).map(p => ({
@@ -678,7 +687,19 @@
         buyers: raw.buyers || [],
         onlineOrders: raw.onlineOrders || [],
         subscriptions: raw.subscriptions || [],
-        ledgerHeads: getLedgerHeads(),
+        ledgerHeads: (function() {
+          const liveBals = computeAccountBalances();
+          const nowIst = getNowISTString();
+          const defaults = ["LH-SALES","ACC-CASH","ACC-BANK1","ACC-WAL1","LH-FEED","LH-PETROL","LH-SALARY","LH-ELEC","LH-OTHERINC","LH-LOAN","LH-0229","LH-CREDIT-REC","LH-PURC"];
+          return getLedgerHeads().map(lh => ({
+            ...lh,
+            parentLedgerId: lh.parentLedgerId || "-",
+            isDefault: lh.isDefault || (defaults.includes(lh.id) ? "TRUE" : "FALSE"),
+            closingBalance: Number((liveBals[lh.id] !== undefined ? liveBals[lh.id] : (parseFloat(lh.openingBalance) || 0)).toFixed(2)),
+            createdAt: lh.createdAt || nowIst,
+            updatedAt: nowIst
+          }));
+        })(),
         journalEntries: getJournalEntries(),
         staffDirectory: raw.staffDirectory || [],
         staffAttendance: raw.staffAttendance || [],
@@ -1190,6 +1211,29 @@
     }
 
     // --- MEMBER HANDLER (ADD & EDIT) ---
+    function getNowISTString() {
+      const dt = new Date();
+      const parts = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(dt);
+      const get = (t) => (parts.find(p => p.type === t) || {}).value || "00";
+      const hh = get("hour") === "24" ? "00" : get("hour");
+      return `${get("year")}-${get("month")}-${get("day")} ${hh}:${get("minute")}`;
+    }
+
+    function computeMemberClosingBalance(memberId, appData) {
+      const mid = String(memberId || "");
+      const milkTotal = (appData.milkCollections || [])
+        .filter(c => String(c.memberId) === mid)
+        .reduce((s, c) => s + (parseFloat(c.total) || 0), 0);
+      const payTotal = (appData.memberPayments || [])
+        .filter(p => String(p.memberId) === mid)
+        .reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+      return Number((milkTotal - payTotal).toFixed(2));
+    }
+
     function handleAddMember(e) {
       e.preventDefault();
       const oldId = document.getElementById("editMemberOldId").value.trim();
@@ -1208,7 +1252,16 @@
         }
         const idx = data.members.findIndex(m => m.id === oldId);
         if (idx !== -1) {
-          data.members[idx] = { id: code, name, phone, village, milkType, bank };
+          const prevMem = data.members[idx] || {};
+          const nowIst = getNowISTString();
+          data.members[idx] = {
+            ...prevMem,
+            id: code, name, phone, village, milkType, bank,
+            parentLedgerId: prevMem.parentLedgerId || "LH-PURC",
+            closingBalance: computeMemberClosingBalance(code, data),
+            createdAt: prevMem.createdAt || nowIst,
+            updatedAt: nowIst
+          };
           if (code !== oldId) {
             (data.milkCollections || []).forEach(c => { if (c.memberId === oldId) c.memberId = code; });
             (data.memberPayments || []).forEach(p => { if (p.memberId === oldId) p.memberId = code; });
@@ -1222,7 +1275,14 @@
           showConfirmModal(getCurrentLang() === "en" ? "Member code already exists! Please enter a new code." : "यह सदस्य कोड पहले से मौजूद है! कृपया नया कोड डालें।", true);
           return;
         }
-        data.members.push({ id: code, name, phone, village, milkType, bank });
+        const nowIstNew = getNowISTString();
+        data.members.push({
+          id: code, name, phone, village, milkType, bank,
+          parentLedgerId: "LH-PURC",
+          closingBalance: 0,
+          createdAt: nowIstNew,
+          updatedAt: nowIstNew
+        });
         saveAppData(data);
         showToast(getCurrentLang()==="en" ? `Member ${name} registered!` : `सदस्य ${name} सफलतापूर्वक पंजीकृत!`, "👤");
         document.getElementById("addMemberForm").reset();
@@ -3607,10 +3667,30 @@
       const heads = getLedgerHeads();
       if (editId) {
         const idx = heads.findIndex(h => h.id === editId);
-        if (idx !== -1) heads[idx] = { ...heads[idx], name, group, openingBalance };
+        if (idx !== -1) {
+          const prevLh = heads[idx] || {};
+          const nowIstLh = getNowISTString();
+          heads[idx] = {
+            ...prevLh,
+            name, group, openingBalance,
+            parentLedgerId: prevLh.parentLedgerId || "-",
+            isDefault: prevLh.isDefault || "FALSE",
+            createdAt: prevLh.createdAt || nowIstLh,
+            updatedAt: nowIstLh
+          };
+        }
         cancelLedgerHeadEdit();
       } else {
-        heads.push({ id: "LH-" + Date.now().toString().slice(-4), name, group, accountType: "Ledger", openingBalance, accountNo: "" });
+        const nowIstLhNew = getNowISTString();
+        heads.push({
+          id: "LH-" + Date.now().toString().slice(-4),
+          name, group, accountType: "Ledger", openingBalance, accountNo: "",
+          parentLedgerId: "-",
+          isDefault: "FALSE",
+          closingBalance: openingBalance,
+          createdAt: nowIstLhNew,
+          updatedAt: nowIstLhNew
+        });
         document.getElementById("ledgerHeadForm").reset();
       }
       saveLedgerHeads(heads);
