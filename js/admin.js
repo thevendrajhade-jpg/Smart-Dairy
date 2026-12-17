@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v29.01 (Sheet Sync)",
+        footerVer: "संस्करण: v30.0 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v29.01 (Sheet Sync)",
+        footerVer: "Version: v30.0 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3083,6 +3083,10 @@
         }
       }
 
+      if (typeof renderRiderCashDepositsPanel === "function") {
+        renderRiderCashDepositsPanel(data);
+      }
+
       // Buyers & Khata Panel
       const buyerTbody = document.getElementById("onlineBuyersTbody");
       if (buyerTbody) {
@@ -5687,3 +5691,81 @@ renderSalesItemsTab = function() {
     }
   });
 };
+
+
+// ============================================================================
+// V30: RIDER COUNTER CASH DEPOSIT VERIFICATION (DOUBLE-ENTRY SAFE)
+// ============================================================================
+function renderRiderCashDepositsPanel(data) {
+  const tbody = document.getElementById("riderCashDepositsTbody");
+  if (!tbody) return;
+  const list = Array.isArray(data && data.riderCashDeposits) ? data.riderCashDeposits : [];
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:14px;">No rider cash deposit requests yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(d => {
+    const isVerified = String(d.status || "").toLowerCase() === "verified";
+    const amt = parseFloat(d.amount || 0) || 0;
+    return `
+      <tr>
+        <td><strong>${String(d.id || "")}</strong></td>
+        <td><small>${String(d.date || "")} ${String(d.time || "")}</small></td>
+        <td><strong>${String(d.riderName || "-")}</strong><br><small>${String(d.riderPhone || "")}</small></td>
+        <td><strong style="color:var(--secondary);">₹${amt.toFixed(2)}</strong></td>
+        <td><small>${String(d.note || "-")}</small></td>
+        <td><span class="status-pill ${isVerified ? "st-delivered" : "st-pending"}">${isVerified ? "✅ Verified" : "⏳ Pending"}</span></td>
+        <td>
+          ${isVerified
+            ? `<small style="color:#059669;">Credited (${String(d.journalRef || "Cash")})</small>`
+            : `<button type="button" class="btn btn-primary btn-sm" onclick="verifyCashDepositAdmin('${String(d.id || "")}')">✅ Verify &amp; Credit Cash</button>`}
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function verifyCashDepositAdmin(depositId) {
+  const cfg = (typeof getGoogleSheetConfig === "function") ? getGoogleSheetConfig() : null;
+  const url = cfg && cfg.url ? cfg.url : "";
+  if (!url) {
+    showToast("Google Sheet URL not configured!");
+    return;
+  }
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "verifyCashDeposit",
+        depositId,
+        verifiedBy: "Admin"
+      })
+    });
+    const json = await res.json();
+    if (json.status !== "success") {
+      showToast("Verify failed: " + (json.message || "Error"));
+      return;
+    }
+    const data = getAppData();
+    if (Array.isArray(data.riderCashDeposits)) {
+      const dep = data.riderCashDeposits.find(x => String(x.id) === String(depositId));
+      if (dep) {
+        dep.status = "Verified";
+        dep.verifiedBy = "Admin";
+        dep.verifiedAt = json.verifiedAt || new Date().toISOString().slice(0, 16).replace("T", " ");
+        if (json.journalEntry) dep.journalRef = json.journalEntry.id;
+      }
+    }
+    if (json.journalEntry) {
+      data.journalEntries = Array.isArray(data.journalEntries) ? data.journalEntries : [];
+      if (!data.journalEntries.some(j => String(j.id) === String(json.journalEntry.id))) {
+        data.journalEntries.unshift(json.journalEntry);
+      }
+    }
+    saveAppData(data);
+    renderOnlineOrdersTab();
+    showToast("Cash Verified & Credited to Admin Cash-in-Hand!", "✅");
+  } catch (err) {
+    showToast("Verify error: " + err.message);
+  }
+}

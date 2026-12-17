@@ -524,8 +524,31 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
     }
 
     function onCheckoutAddrChange() {
-      const v = document.getElementById("checkoutAddressSelect").value;
+      const sel = document.getElementById("checkoutAddressSelect");
+      const v = sel ? sel.value : "";
       if (v) document.getElementById("checkoutManualAddr").value = v;
+      const statusEl = document.getElementById("gpsStatusText");
+      const gpsBtn = document.getElementById("checkoutGpsBtn");
+      const buyer = getCurrentBuyer();
+      let matchedGps = "";
+      if (buyer && v) {
+        let addrs = [];
+        try { addrs = typeof buyer.addressesJson === "string" ? JSON.parse(buyer.addressesJson) : (buyer.addressesJson || []); } catch (err) {}
+        const found = addrs.find(a => a && String(a.full || "").trim() === String(v).trim());
+        if (found && found.gpsLink) matchedGps = String(found.gpsLink).trim();
+      }
+      if (matchedGps) {
+        capturedGpsLink = matchedGps;
+        if (statusEl) {
+          statusEl.innerHTML = `✅ Saved Map Pin Attached! <a href="${matchedGps}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;margin-left:6px;">📍 View Pin on Map</a>`;
+        }
+        if (gpsBtn) gpsBtn.innerText = "📍 Update Pin (Optional)";
+      } else {
+        if (gpsBtn) gpsBtn.innerText = "📍 Use Current GPS Location (Optional)";
+        if (statusEl && statusEl.innerText.includes("Saved Map Pin Attached")) {
+          statusEl.innerHTML = "";
+        }
+      }
     }
 
     function onPaymentMethodChange() {
@@ -1200,7 +1223,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       let addrs = [];
       try { addrs = typeof buyer.addressesJson === "string" ? JSON.parse(buyer.addressesJson) : (buyer.addressesJson || []); } catch (err) {}
       const editIdx = document.getElementById("editAddrIndex").value;
-      const item = { label: document.getElementById("addrLabel").value.trim(), full: document.getElementById("addrFull").value.trim() };
+      const gpsVal = (document.getElementById("addrGpsLink")?.value || "").trim();
+      const item = { label: document.getElementById("addrLabel").value.trim(), full: document.getElementById("addrFull").value.trim(), gpsLink: gpsVal };
       if (editIdx !== "" && addrs[parseInt(editIdx)]) {
         addrs[parseInt(editIdx)] = item;
         showToast("Address updated!");
@@ -1225,6 +1249,12 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       document.getElementById("editAddrIndex").value = String(idx);
       document.getElementById("addrLabel").value = a.label || "";
       document.getElementById("addrFull").value = a.full || "";
+      const gpsInp = document.getElementById("addrGpsLink");
+      const gpsStat = document.getElementById("addrGpsStatus");
+      const gpsBtn = document.getElementById("addrGpsBtn");
+      if (gpsInp) gpsInp.value = a.gpsLink || "";
+      if (gpsStat) gpsStat.innerHTML = a.gpsLink ? `✅ Pin saved <a href="${a.gpsLink}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;">View</a>` : "";
+      if (gpsBtn) gpsBtn.innerText = a.gpsLink ? "📍 Update GPS Pin (Optional)" : "📍 Save GPS Pin (Optional)";
       document.getElementById("saveAddrBtn").innerText = "💾 Update Address";
       document.getElementById("cancelAddrEditBtn").style.display = "inline-flex";
     }
@@ -1232,8 +1262,55 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
     function cancelAddressEdit() {
       document.getElementById("addressForm").reset();
       document.getElementById("editAddrIndex").value = "";
+      const gpsInp = document.getElementById("addrGpsLink");
+      const gpsStat = document.getElementById("addrGpsStatus");
+      const gpsBtn = document.getElementById("addrGpsBtn");
+      if (gpsInp) gpsInp.value = "";
+      if (gpsStat) gpsStat.innerHTML = "";
+      if (gpsBtn) gpsBtn.innerText = "📍 Save GPS Pin (Optional)";
       document.getElementById("saveAddrBtn").innerText = "+ Save Address";
       document.getElementById("cancelAddrEditBtn").style.display = "none";
+    }
+
+    async function captureSavedAddressGps() {
+      const gpsInp = document.getElementById("addrGpsLink");
+      const statusEl = document.getElementById("addrGpsStatus");
+      const fullInp = document.getElementById("addrFull");
+      if (!navigator.geolocation) {
+        showToast("GPS not supported on this device.");
+        return;
+      }
+      if (statusEl) statusEl.innerText = "⏳ Fetching GPS pin...";
+      const onOk = async pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const link = `https://maps.google.com/?q=${lat},${lng}`;
+        if (gpsInp) gpsInp.value = link;
+        if (statusEl) statusEl.innerHTML = `✅ Pin saved! <a href="${link}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:underline;">View Map</a>`;
+        if (fullInp && !fullInp.value.trim()) {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1`, { headers: { "Accept": "application/json" } });
+            if (res.ok) {
+              const geo = await res.json();
+              if (geo && geo.display_name) fullInp.value = String(geo.display_name).trim();
+            }
+          } catch (e) {}
+        }
+        showToast("GPS pin attached to address!");
+      };
+      const onErr = err => {
+        if (!statusEl) return;
+        if (err && err.code === 1) statusEl.innerText = "⚠️ Location permission denied.";
+        else statusEl.innerText = "⚠️ GPS unavailable right now (optional).";
+      };
+      navigator.geolocation.getCurrentPosition(
+        onOk,
+        err => {
+          if (err && err.code === 1) { onErr(err); return; }
+          navigator.geolocation.getCurrentPosition(onOk, onErr, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
+      );
     }
 
     function deleteAddress(idx) {

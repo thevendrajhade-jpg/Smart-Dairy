@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyLIAAjNFt9h8aI-SKTBS1qdd8ZJ4orQIZHBtUbgN8Xqe0hrmbE-aLLh69cwLm9U8OZ/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxbrW-tJ-zI1a5w0WavmyMrJ_yuX1RA7rq8T2jutmjaWBRjZYMEB2sp35GyolQ41ICR/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyLIAAjNFt9h8aI-
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V29.01 - Gmail OTP PIN Reset + Delivery PDF Email + Secret-Clean)
+// DAIRY MITRA ERP & BUYER PORTAL (V30.0 - Delivery Boy Portal + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -136,14 +136,15 @@ var SHEET_HEADERS = {
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
-  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryMailSent", "createdAt"],
+  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "createdAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"],
-  staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status"],
+  staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "pin", "riderStatus"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
-  supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"]
+  supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
+  riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -367,6 +368,9 @@ function doGet(e) {
     if (action === "verifyBuyerResetOtp") {
       return jsonResponse(verifyBuyerResetOtp(params));
     }
+    if (action === "getRiderData") {
+      return jsonResponse(getRiderData(params));
+    }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
       version: ver,
@@ -384,7 +388,8 @@ function doGet(e) {
       staffDirectory: sheetToObjects(ss.getSheetByName("Staff_Directory")),
       staffAttendance: sheetToObjects(ss.getSheetByName("Staff_Attendance")),
       staffPayroll: sheetToObjects(ss.getSheetByName("Staff_Payroll")),
-      supportTickets: sheetToObjects(ss.getSheetByName("Support_Tickets"))
+      supportTickets: sheetToObjects(ss.getSheetByName("Support_Tickets")),
+      riderCashDeposits: sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"))
     };
     return jsonResponse({ status: "success", version: ver, data: result });
   } catch (err) {
@@ -437,6 +442,7 @@ function doPost(e) {
       if (data.staffAttendance) writeObjects(ss, "Staff_Attendance", SHEET_HEADERS.staffAttendance, data.staffAttendance);
       if (data.staffPayroll) writeObjects(ss, "Staff_Payroll", SHEET_HEADERS.staffPayroll, data.staffPayroll);
       if (data.supportTickets) writeObjects(ss, "Support_Tickets", SHEET_HEADERS.supportTickets, data.supportTickets);
+      if (data.riderCashDeposits) writeObjects(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, data.riderCashDeposits);
       return jsonResponse({ status: "success", action: "syncAll", version: bumpSheetVersion() });
     }
 
@@ -555,6 +561,22 @@ function doPost(e) {
       return jsonResponse({ status: "success", action: "recordCashfreeKhataPayment", newKhataPaid: newPaid, journalEntry: jeObj, version: bumpSheetVersion() });
     }
 
+    if (action === "setRiderMode") {
+      return jsonResponse(setRiderMode(ss, payload));
+    }
+
+    if (action === "updateDeliveryStage") {
+      return jsonResponse(updateDeliveryStage(ss, payload));
+    }
+
+    if (action === "requestCashDeposit") {
+      return jsonResponse(requestCashDeposit(ss, payload));
+    }
+
+    if (action === "verifyCashDeposit") {
+      return jsonResponse(verifyCashDeposit(ss, payload));
+    }
+
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
     return jsonResponse({ status: "error", message: err.toString() });
@@ -610,16 +632,29 @@ function writeKeyValue(ss, sheetName, obj) {
 
 function writeObjects(ss, sheetName, headers, list) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  var mergedHeaders = headers.slice();
+  try {
+    var lastCol = sheet.getLastColumn();
+    if (lastCol > 0) {
+      var existingHdr = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+      existingHdr.forEach(function(eh) {
+        var hName = String(eh || "").trim();
+        if (hName && mergedHeaders.indexOf(hName) === -1) {
+          mergedHeaders.push(hName);
+        }
+      });
+    }
+  } catch (e) {}
   sheet.clearContents();
-  var rows = [headers];
+  var rows = [mergedHeaders];
   (list || []).forEach(function(item) {
-    rows.push(headers.map(function(h) {
+    rows.push(mergedHeaders.map(function(h) {
       var v = item[h];
       if (typeof v === "object" && v !== null) return JSON.stringify(v);
       return (v !== undefined && v !== null) ? v : "";
     }));
   });
-  sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
+  sheet.getRange(1, 1, rows.length, mergedHeaders.length).setValues(rows);
 }
 
 function upsertRow(ss, sheetName, headers, idField, item) {
@@ -997,6 +1032,308 @@ function sendOrderDeliveredEmail(ss, order) {
     Logger.log("sendOrderDeliveredEmail error: " + err.toString());
     return false;
   }
+}
+
+
+// ============================================================================
+// V30: DELIVERY BOY PORTAL (/delivery) + COD CASH DEPOSIT VERIFICATION
+// ============================================================================
+function normalizePhone10(p) {
+  var d = String(p || "").replace(/\\D/g, "");
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+function authenticateRider(ss, phone, pin) {
+  var cleanPhone = normalizePhone10(phone);
+  var cleanPin = String(pin || "").trim();
+  if (!/^\\d{10}$/.test(cleanPhone)) {
+    return { ok: false, message: "Please enter a valid 10-digit mobile number." };
+  }
+  if (!/^\\d{4}$/.test(cleanPin)) {
+    return { ok: false, message: "Please enter a valid 4-digit PIN." };
+  }
+  var staff = sheetToObjects(ss.getSheetByName("Staff_Directory"));
+  for (var i = 0; i < staff.length; i++) {
+    var s = staff[i];
+    if (normalizePhone10(s.phone) === cleanPhone) {
+      var savedPin = String(s.pin || "").trim();
+      if (!savedPin) {
+        return { ok: false, message: "Delivery PIN is not set for this account yet. Ask Admin to set a 4-digit PIN in HRM → Staff Directory." };
+      }
+      if (savedPin !== cleanPin) {
+        return { ok: false, message: "Incorrect 4-digit PIN." };
+      }
+      if (String(s.status || "Active").toLowerCase() === "inactive") {
+        return { ok: false, message: "This staff account is currently Inactive." };
+      }
+      return { ok: true, rider: s };
+    }
+  }
+  return { ok: false, message: "No staff account found with this mobile number." };
+}
+
+function isOrderAssignedToRider(order, rider) {
+  if (!order || !rider) return false;
+  var db = String(order.deliveryBoy || "").trim().toLowerCase();
+  if (!db) return false;
+  var rName = String(rider.name || "").trim().toLowerCase();
+  var rId = String(rider.id || "").trim().toLowerCase();
+  if (rName && (db === rName || db.indexOf(rName) !== -1)) return true;
+  if (rId && db.indexOf(rId) !== -1) return true;
+  return false;
+}
+
+function getRiderData(params) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var auth = authenticateRider(ss, params.phone, params.pin);
+    if (!auth.ok) {
+      return { status: "error", message: auth.message };
+    }
+    var rider = auth.rider;
+    var allOrders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+    var myOrders = allOrders.filter(function(o) {
+      return isOrderAssignedToRider(o, rider);
+    });
+    var allDeposits = sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"));
+    var rPhone = normalizePhone10(rider.phone);
+    var myDeposits = allDeposits.filter(function(d) {
+      return String(d.riderId || "") === String(rider.id || "") ||
+             normalizePhone10(d.riderPhone) === rPhone;
+    });
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    return {
+      status: "success",
+      version: getSheetVersion(),
+      rider: {
+        id: String(rider.id || ""),
+        name: String(rider.name || ""),
+        phone: String(rider.phone || ""),
+        role: String(rider.role || "Delivery Boy"),
+        routeName: String(rider.routeName || ""),
+        riderStatus: String(rider.riderStatus || "Active")
+      },
+      store: {
+        dairyName: String(settings.dairyName || "Dairy Mitra Fresh"),
+        contactPhone: String(settings.contactPhone || ""),
+        storeAddress: String(settings.storeAddress || "")
+      },
+      orders: myOrders,
+      deposits: myDeposits
+    };
+  } catch (err) {
+    return { status: "error", message: err.toString() };
+  }
+}
+
+function setRiderMode(ss, payload) {
+  var auth = authenticateRider(ss, payload.phone, payload.pin);
+  if (!auth.ok) return { status: "error", message: auth.message };
+  var mode = String(payload.riderStatus || "Active").trim();
+  if (mode !== "Silent") mode = "Active";
+  ensureSheetHeader(ss, "Staff_Directory", "riderStatus");
+  updateFieldById(ss, "Staff_Directory", "id", auth.rider.id, "riderStatus", mode);
+  return {
+    status: "success",
+    action: "setRiderMode",
+    riderStatus: mode,
+    version: bumpSheetVersion()
+  };
+}
+
+function updateDeliveryStage(ss, payload) {
+  var auth = authenticateRider(ss, payload.phone, payload.pin);
+  if (!auth.ok) return { status: "error", message: auth.message };
+  var orderId = String(payload.orderId || "").trim();
+  if (!orderId) return { status: "error", message: "Missing orderId." };
+
+  var allOrders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var order = null;
+  for (var i = 0; i < allOrders.length; i++) {
+    if (String(allOrders[i].id) === orderId) {
+      order = allOrders[i];
+      break;
+    }
+  }
+  if (!order) return { status: "error", message: "Order not found: " + orderId };
+  if (!isOrderAssignedToRider(order, auth.rider)) {
+    return { status: "error", message: "This order is not assigned to you." };
+  }
+
+  var stage = String(payload.deliveryStage || "").trim();
+  var allowedStages = [
+    "Near by Pickup",
+    "Pickup Done",
+    "On the Way",
+    "Near by Location",
+    "Not Received",
+    "Delivered"
+  ];
+  if (allowedStages.indexOf(stage) === -1) {
+    return { status: "error", message: "Invalid delivery stage: " + stage };
+  }
+
+  ensureSheetHeader(ss, "Online_Orders", "deliveryStage");
+  ensureSheetHeader(ss, "Online_Orders", "codCollected");
+  ensureSheetHeader(ss, "Online_Orders", "notReceivedReason");
+  ensureSheetHeader(ss, "Online_Orders", "deliveryNote");
+  ensureSheetHeader(ss, "Online_Orders", "deliveredAt");
+  ensureSheetHeader(ss, "Online_Orders", "deliveryMailSent");
+
+  updateFieldById(ss, "Online_Orders", "id", orderId, "deliveryStage", stage);
+  order.deliveryStage = stage;
+
+  var newOrderStatus = String(order.status || "Confirmed");
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var nowStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm");
+
+  if (stage === "On the Way" || stage === "Near by Location" || stage === "Pickup Done") {
+    newOrderStatus = "Out for Delivery";
+  } else if (stage === "Delivered") {
+    newOrderStatus = "Delivered";
+    updateFieldById(ss, "Online_Orders", "id", orderId, "deliveredAt", nowStr);
+    order.deliveredAt = nowStr;
+    if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
+      updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
+      order.codCollected = "true";
+    }
+    updateFieldById(ss, "Online_Orders", "id", orderId, "notReceivedReason", "");
+  } else if (stage === "Not Received") {
+    var reason = String(payload.notReceivedReason || "Buyer not home").trim();
+    updateFieldById(ss, "Online_Orders", "id", orderId, "notReceivedReason", reason);
+    order.notReceivedReason = reason;
+    newOrderStatus = "Out for Delivery";
+  }
+
+  if (payload.deliveryNote !== undefined && payload.deliveryNote !== null) {
+    var noteStr = String(payload.deliveryNote).trim();
+    updateFieldById(ss, "Online_Orders", "id", orderId, "deliveryNote", noteStr);
+    order.deliveryNote = noteStr;
+  }
+
+  updateFieldById(ss, "Online_Orders", "id", orderId, "status", newOrderStatus);
+  order.status = newOrderStatus;
+
+  var mailSentNow = false;
+  if (newOrderStatus === "Delivered" && String(order.deliveryMailSent || "").toLowerCase() !== "true") {
+    if (sendOrderDeliveredEmail(ss, order)) {
+      updateFieldById(ss, "Online_Orders", "id", orderId, "deliveryMailSent", "true");
+      order.deliveryMailSent = "true";
+      mailSentNow = true;
+    }
+  }
+
+  return {
+    status: "success",
+    action: "updateDeliveryStage",
+    orderId: orderId,
+    deliveryStage: stage,
+    orderStatus: newOrderStatus,
+    mailSent: mailSentNow,
+    version: bumpSheetVersion()
+  };
+}
+
+function requestCashDeposit(ss, payload) {
+  var auth = authenticateRider(ss, payload.phone, payload.pin);
+  if (!auth.ok) return { status: "error", message: auth.message };
+  var rider = auth.rider;
+  var amt = parseFloat(payload.amount || "0");
+  if (isNaN(amt) || amt <= 0) {
+    return { status: "error", message: "Deposit amount must be greater than Rs. 0." };
+  }
+  var orderIds = Array.isArray(payload.orderIds) ? payload.orderIds.map(String) : [];
+  if (orderIds.length === 0) {
+    return { status: "error", message: "No collected COD orders selected for deposit." };
+  }
+
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var now = new Date();
+  var depId = "DEP-" + now.getTime().toString().slice(-8);
+  var depObj = {
+    id: depId,
+    date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
+    time: Utilities.formatDate(now, tz, "HH:mm"),
+    riderId: String(rider.id || ""),
+    riderName: String(rider.name || ""),
+    riderPhone: String(rider.phone || ""),
+    amount: Number(amt.toFixed(2)),
+    orderIdsJson: JSON.stringify(orderIds),
+    status: "Pending",
+    verifiedBy: "",
+    verifiedAt: "",
+    journalRef: "",
+    note: String(payload.note || "Counter cash deposit submitted by rider").trim()
+  };
+
+  upsertRow(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, "id", depObj);
+  ensureSheetHeader(ss, "Online_Orders", "depositId");
+  orderIds.forEach(function(oid) {
+    updateFieldById(ss, "Online_Orders", "id", oid, "depositId", depId);
+  });
+
+  return {
+    status: "success",
+    action: "requestCashDeposit",
+    deposit: depObj,
+    version: bumpSheetVersion()
+  };
+}
+
+function verifyCashDeposit(ss, payload) {
+  var depId = String(payload.depositId || "").trim();
+  if (!depId) return { status: "error", message: "Missing depositId." };
+
+  var deposits = sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"));
+  var dep = null;
+  for (var i = 0; i < deposits.length; i++) {
+    if (String(deposits[i].id) === depId) {
+      dep = deposits[i];
+      break;
+    }
+  }
+  if (!dep) return { status: "error", message: "Deposit record not found: " + depId };
+  if (String(dep.status || "").toLowerCase() === "verified") {
+    return { status: "error", message: "Deposit already verified!" };
+  }
+
+  var amt = parseFloat(dep.amount || "0") || 0;
+  if (amt <= 0) return { status: "error", message: "Invalid deposit amount." };
+
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var now = new Date();
+  var verifiedAt = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm");
+  var verifiedBy = String(payload.verifiedBy || "Admin").trim();
+  var jeId = "JE-DEP-" + depId;
+  var jeObj = {
+    id: jeId,
+    autoRef: "RIDER-DEP-" + depId,
+    date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
+    voucherNo: depId,
+    type: "Receipt",
+    ledgerId: "LH-COD-DEP",
+    ledgerName: "Delivery COD Cash Deposit",
+    accountId: "ACC-CASH",
+    accountName: "Cash in Hand (Admin)",
+    amount: Number(amt.toFixed(2)),
+    party: String(dep.riderName || dep.riderId || "Delivery Boy"),
+    narration: "Verified COD cash deposit from " + String(dep.riderName || "") + " (" + depId + ")"
+  };
+
+  upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "status", "Verified");
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "verifiedBy", verifiedBy);
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "verifiedAt", verifiedAt);
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "journalRef", jeId);
+
+  return {
+    status: "success",
+    action: "verifyCashDeposit",
+    depositId: depId,
+    verifiedAt: verifiedAt,
+    journalEntry: jeObj,
+    version: bumpSheetVersion()
+  };
 }
 `;
 

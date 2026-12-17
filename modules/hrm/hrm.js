@@ -132,7 +132,7 @@ function renderHrmStaffPanel(data) {
         <td>${pfBadge || esicBadge ? `${pfBadge} ${esicBadge}` : '<small style="color:#94a3b8;">None</small>'}</td>
         <td><small>${escHrmHtml(s.routeName || "-")}</small></td>
         <td><small>${escHrmHtml(s.bankUpi || "-")}</small></td>
-        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span></td>
+        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${s.pin ? " • PIN: "+escHrmHtml(s.pin) : " • No PIN"}</small>` : ""}</td>
         <td style="white-space:nowrap;">
           <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;" onclick="editHrmStaff('${escHrmHtml(s.id)}')">✏️</button>
           <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 8px;" onclick="deleteHrmStaff('${escHrmHtml(s.id)}')">🗑️</button>
@@ -156,6 +156,9 @@ function handleSaveHrmStaff(e) {
   const bankUpi = (document.getElementById("hrmStaffBank")?.value || "").trim();
   const routeName = (document.getElementById("hrmStaffRoute")?.value || "").trim();
   const status = document.getElementById("hrmStaffStatus")?.value || "Active";
+  const pin = (document.getElementById("hrmStaffPin")?.value || "").replace(/\D/g, "").slice(0, 4);
+  const existingStaff = oldId ? getHrmData().staffDirectory.find(x => String(x.id) === oldId) : null;
+  const riderStatus = (existingStaff && existingStaff.riderStatus) ? existingStaff.riderStatus : "Active";
 
   const pfApplicable = document.getElementById("hrmPfApplicable")?.checked ? "true" : "false";
   const pfPct = parseFloat(document.getElementById("hrmPfPct")?.value || "12") || 0;
@@ -168,7 +171,7 @@ function handleSaveHrmStaff(e) {
   const data = getHrmData();
   const item = {
     id, name, phone, role, shift, salaryType, basicSalary, joiningDate, bankUpi,
-    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status
+    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, pin, riderStatus
   };
 
   if (oldId) {
@@ -214,6 +217,7 @@ function editHrmStaff(staffId) {
   document.getElementById("hrmStaffBank").value = s.bankUpi || "";
   document.getElementById("hrmStaffRoute").value = s.routeName || "";
   document.getElementById("hrmStaffStatus").value = s.status || "Active";
+  if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = s.pin || "";
 
   document.getElementById("hrmPfApplicable").checked = String(s.pfApplicable) === "true";
   document.getElementById("hrmPfPct").value = s.pfPct !== undefined && s.pfPct !== "" ? s.pfPct : 12;
@@ -972,6 +976,13 @@ function assignOrderDeliveryMeta(orderId, field, value) {
   }
   saveAppData(data);
   if (field === "deliveryBoy") renderOnlineOrdersTab();
+  if (field === "deliveryBoy" && value) {
+    const pickedBoy = data.staffDirectory.find(s => String(s.name) === String(value));
+    if (pickedBoy && pickedBoy.riderStatus === "Silent") {
+      showToast(`⚠️ Note: ${pickedBoy.name} is in Silent (Break) mode!`, "🌙");
+      return;
+    }
+  }
   showToast(`Order ${orderId} route/boy updated!`, "🚚");
 }
 
@@ -1157,7 +1168,7 @@ renderOnlineOrdersTab = function() {
         box.className = "route-assign-box";
         box.style.cssText = "margin-top:6px; display:flex; gap:4px; flex-wrap:wrap;";
         const boyOpts = '<option value="">-- Boy --</option>' +
-          boys.map(b => `<option value="${escHrmHtml(b.name)}" ${String(order.deliveryBoy||"")===b.name?"selected":""}>${escHrmHtml(b.name)}</option>`).join("");
+          boys.map(b => `<option value="${escHrmHtml(b.name)}" ${String(order.deliveryBoy||"")===b.name?"selected":""}>${b.riderStatus==="Silent"?"🌙 ":"🟢 "}${escHrmHtml(b.name)}${b.riderStatus==="Silent"?" (Silent)":""}</option>`).join("");
         box.innerHTML = `
           <select class="form-control" style="padding:2px 6px;font-size:0.75rem;width:auto;min-width:95px;" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','deliveryBoy',this.value)">${boyOpts}</select>
           <input type="text" class="form-control" style="padding:2px 6px;font-size:0.75rem;width:95px;" placeholder="Route..." value="${escHrmHtml(order.routeName || "")}" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','routeName',this.value)">

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Delivery Boy Portal — Dairy Mitra</title>
+  <link rel="stylesheet" href="../css/delivery.css">
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="riderLoginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">🛵</div>
+      <h1>Dairy Mitra Delivery</h1>
+      <p class="login-sub">Rider Portal • Phone &amp; 4-Digit PIN Login</p>
+      <form id="riderLoginForm" onsubmit="handleRiderLogin(event)">
+        <div class="form-group">
+          <label for="loginPhone">Registered Mobile Number</label>
+          <input type="tel" id="loginPhone" class="form-control" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPin">4-Digit Delivery PIN</label>
+          <input type="password" id="loginPin" class="form-control" placeholder="••••" maxlength="4" inputmode="numeric" required>
+        </div>
+        <div id="loginError" class="login-error" style="display:none;"></div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">🔐 Login to Route</button>
+      </form>
+      <div class="login-hint">Forgot PIN? Ask Admin to check or update your PIN in <strong>HRM → Staff Directory</strong>.</div>
+    </div>
+  </div>
+
+  <!-- MAIN PORTAL -->
+  <div id="riderAppScreen" class="app-shell" style="display:none;">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-icon">🛵</span>
+        <div>
+          <div id="storeNameEl" class="brand-title">Dairy Mitra Fresh</div>
+          <div id="riderMetaEl" class="brand-sub">Rider</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="riderModeBtn" class="mode-pill mode-active" onclick="toggleRiderMode()" title="Toggle Active / Silent Mode">
+          <span id="riderModeDot">🟢</span>
+          <span id="riderModeLabel">Active</span>
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="refreshRiderData(true)" title="Refresh Orders">🔄</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openRoutePrintModal()" title="Print Route Sheet">🖨️ Route</button>
+        <button type="button" class="btn btn-outline btn-sm btn-danger-outline" onclick="handleRiderLogout()" title="Logout">Logout</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- FILTER BAR -->
+      <section class="filter-card">
+        <div class="filter-header">
+          <div>
+            <h2>📍 Delivery Route Sheet &amp; COD Collection</h2>
+            <p class="muted">Filter by Route Name, Order Type (COD / UPI), Date, or Stage</p>
+          </div>
+          <div class="quick-toggles">
+            <div class="pill-group" role="group" aria-label="Order Type">
+              <button type="button" class="pill active" data-type="ALL" onclick="setOrderTypeFilter('ALL')">All</button>
+              <button type="button" class="pill" data-type="COD" onclick="setOrderTypeFilter('COD')">💵 CASH</button>
+              <button type="button" class="pill" data-type="UPI" onclick="setOrderTypeFilter('UPI')">📱 UPI</button>
+            </div>
+            <div class="pill-group" role="group" aria-label="Date Range">
+              <button type="button" class="pill" id="btnToday" onclick="setDatePreset('today')">Today</button>
+              <button type="button" class="pill active" id="btnAllDates" onclick="setDatePreset('all')">All Dates</button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-grid">
+          <div class="form-group">
+            <label for="filterRoute">Route Name</label>
+            <select id="filterRoute" class="form-control" onchange="renderRiderDashboard()">
+              <option value="ALL">All Routes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filterStage">Delivery Stage</label>
+            <select id="filterStage" class="form-control" onchange="renderRiderDashboard()">
+              <option value="ALL">All Active &amp; Delivered</option>
+              <option value="ACTIVE">Active / Pending Only</option>
+              <option value="Near by Pickup">Near by Pickup</option>
+              <option value="Pickup Done">Pickup Done</option>
+              <option value="On the Way">On the Way</option>
+              <option value="Near by Location">Near by Location</option>
+              <option value="Not Received">Not Received</option>
+              <option value="Delivered">Delivered</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filterFrom">From Date</label>
+            <input type="date" id="filterFrom" class="form-control" onchange="onCustomDateChange()">
+          </div>
+          <div class="form-group">
+            <label for="filterTo">To Date</label>
+            <input type="date" id="filterTo" class="form-control" onchange="onCustomDateChange()">
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 KPI CARDS -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-rose">
+          <div class="kpi-label">💵 CASH PAYABLE (DUE AT COUNTER)</div>
+          <div id="kpiCashPayable" class="kpi-value">₹0.00</div>
+          <div id="kpiCashSub" class="kpi-sub">Collected Due Now • In-Transit COD: ₹0</div>
+          <button type="button" id="depositCashBtn" class="btn btn-amber btn-block" style="margin-top:10px;" onclick="openCashDepositModal()">
+            💵 Cash Deposited at Counter
+          </button>
+        </div>
+
+        <div class="kpi-card kpi-amber">
+          <div class="kpi-label">🧾 COUNTER DEPOSIT &amp; VERIFICATION</div>
+          <div id="kpiPendingVerify" class="kpi-value-sm">Pending Verify: ₹0.00</div>
+          <div id="kpiVerifiedSub" class="kpi-sub">✅ Verified by Admin: ₹0.00 • Total COD: ₹0</div>
+          <div class="kpi-badge-row">
+            <span id="kpiCodCountBadge" class="mini-badge">COD Orders: 0</span>
+            <button type="button" class="link-btn" onclick="toggleDepositHistory()">View History</button>
+          </div>
+        </div>
+
+        <div class="kpi-card kpi-emerald">
+          <div class="kpi-label">📱 ONLINE / UPI PAID ORDERS</div>
+          <div id="kpiOnlineTotal" class="kpi-value">₹0.00</div>
+          <div id="kpiOnlineSub" class="kpi-sub">0 prepaid order(s) (₹0 cash payable)</div>
+        </div>
+
+        <div class="kpi-card kpi-blue">
+          <div class="kpi-label">🛵 TOTAL ASSIGNED DELIVERIES</div>
+          <div id="kpiTotalCount" class="kpi-value">0</div>
+          <div id="kpiCountBreakdown" class="kpi-sub">COD: 0 • Online: 0</div>
+        </div>
+      </section>
+
+      <!-- DEPOSIT HISTORY PANEL -->
+      <section id="depositHistoryCard" class="card" style="display:none; margin-bottom:16px;">
+        <div class="card-head">
+          <h3>🧾 Counter Cash Deposit History</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepositHistory()">Close</button>
+        </div>
+        <div id="depositHistoryBody" class="deposit-history-body"></div>
+      </section>
+
+      <!-- ORDERS LIST -->
+      <section>
+        <div class="section-title-row">
+          <h3>📦 Assigned Orders <span id="ordersShowingCount" class="count-pill">0</span></h3>
+        </div>
+        <div id="ordersContainer" class="orders-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- NOT RECEIVED REASON MODAL -->
+  <div id="notReceivedModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>⚠️ Mark Order Not Received</h3>
+        <button type="button" class="close-btn" onclick="closeNotReceivedModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="nrOrderId">
+        <div class="form-group">
+          <label for="nrReason">Select Reason</label>
+          <select id="nrReason" class="form-control">
+            <option value="Buyer not home">Buyer not home</option>
+            <option value="Phone off / unreachable">Phone off / unreachable</option>
+            <option value="Refused delivery">Refused delivery</option>
+            <option value="Wrong address">Wrong address</option>
+            <option value="Shop closed">Shop closed</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="nrNote">Optional Note</label>
+          <textarea id="nrNote" class="form-control" rows="2" placeholder="e.g. Called twice, will retry evening slot"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" onclick="closeNotReceivedModal()">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="submitNotReceived()">Save Not Received</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CASH DEPOSIT CONFIRM MODAL -->
+  <div id="cashDepositModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>💵 Cash Deposited at Counter</h3>
+        <button type="button" class="close-btn" onclick="closeCashDepositModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom:10px;">This request will go to Admin as <strong>Pending Verification</strong>. Once Admin verifies the cash, it is automatically added to Admin Cash-in-Hand.</p>
+        <div class="deposit-summary-box">
+          <div>Amount to Deposit: <strong id="depModalAmount">₹0.00</strong></div>
+          <div>Collected COD Orders: <strong id="depModalCount">0</strong></div>
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="depNote">Note (Optional)</label>
+          <input type="text" id="depNote" class="form-control" placeholder="e.g. Handed over at morning counter">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" onclick="closeCashDepositModal()">Cancel</button>
+        <button type="button" id="depSubmitBtn" class="btn btn-amber" onclick="submitCashDepositRequest()">Submit Deposit Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINT ROUTE SHEET MODAL -->
+  <div id="routePrintModal" class="modal-backdrop">
+    <div class="modal-box modal-xl">
+      <div class="modal-head no-print">
+        <h3>🖨️ Printable Route Sheet (With Buyer Signature)</h3>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨️ Print A4</button>
+          <button type="button" class="close-btn" onclick="closeRoutePrintModal()">✕</button>
+        </div>
+      </div>
+      <div id="routePrintArea" class="print-area"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="riderToast" class="toast"></div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/delivery.js"></script>
+</body>
+</html>

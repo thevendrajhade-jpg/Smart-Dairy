@@ -90,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v29.01 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v30.0 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -923,6 +923,30 @@
         </div>
 
         <div id="onlineOrdersPanel">
+          <div id="riderCashDepositsCard" class="card" style="margin-bottom:16px; border:1px solid #fcd34d;">
+            <div class="card-header" style="background:#fffbeb;">
+              <h3><span>💵</span> <span>Rider Counter Cash Deposits (Verify → Admin Cash)</span></h3>
+              <a href="delivery/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">🛵 Open Rider Portal (/delivery)</a>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Deposit ID</th>
+                      <th>Date / Time</th>
+                      <th>Delivery Boy</th>
+                      <th>Amount</th>
+                      <th>Note</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="riderCashDepositsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
           <div class="card">
             <div class="card-header">
               <h3><span>🛒</span> <span id="onlineOrdersHeading">Online Portal Orders (shop.html)</span></h3>
@@ -1374,6 +1398,10 @@
                   <div class="form-group">
                     <label for="hrmStaffRoute">Default Delivery / Collection Route</label>
                     <input type="text" id="hrmStaffRoute" class="form-control" placeholder="e.g. Morning Route A">
+                  </div>
+                  <div class="form-group">
+                    <label for="hrmStaffPin">Rider Login PIN (4-Digit)</label>
+                    <input type="text" id="hrmStaffPin" class="form-control" maxlength="4" inputmode="numeric" placeholder="e.g. 1234">
                   </div>
                   <div class="form-group">
                     <label for="hrmStaffStatus">Status</label>
