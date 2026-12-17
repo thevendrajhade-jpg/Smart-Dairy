@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzZa3HrgH-P4a5fELroApGWDXZ7hcnPNb8uhLkqlAmDgUn8RAAcG8Ys3aMUG2-xcrnC/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwLY2BEubpa6TbN21uTPeknqoke3yjIB6OjqJDJ1CwRdhHzD2dueaiG2QtRuS9Nu6H4/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,13 +116,13 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzZa3HrgH-P4a5fE
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.0 - Delivery Boy Portal + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.01 - Delivery Boy Portal + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
 // 1. Open Apps Script -> Project Settings (Gear icon) -> Script Properties -> Add:
-//      CF_APP_ID     = <Your Cashfree App ID>
-//      CF_SECRET_KEY = <Your Cashfree Secret Key>
+//      CF_APP_ID     = &lt;Your Cashfree App ID&gt;
+//      CF_SECRET_KEY = &lt;Your Cashfree Secret Key&gt;
 //      CF_MODE       = sandbox   (change to "production" when live)
 // 2. Paste this code, Save (Ctrl+S), run "authorizeCashfreePermissions" & "authorizeMailPermissions" once
 //    once to approve UrlFetchApp ("Connect to an external service").
@@ -157,6 +157,50 @@ function authorizeCashfreePermissions() {
 function authorizeMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
+}
+
+// Run this function once from the editor to add ALL missing column headers safely (no data deleted)
+function setupAllSheetHeaders() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheetMap = {
+    "सदस्य सूची (Members Directory)": SHEET_HEADERS.members,
+    "दूध संकलन (Milk Purchase)": SHEET_HEADERS.milkCollections,
+    "उत्पाद बिक्री (Product Sales)": SHEET_HEADERS.productSales,
+    "Sales_Items": SHEET_HEADERS.salesItems,
+    "Member_Payments": SHEET_HEADERS.memberPayments,
+    "Buyers": SHEET_HEADERS.buyers,
+    "Online_Orders": SHEET_HEADERS.onlineOrders,
+    "Subscriptions": SHEET_HEADERS.subscriptions,
+    "Ledger_Heads": SHEET_HEADERS.ledgerHeads,
+    "Journal_Entries": SHEET_HEADERS.journalEntries,
+    "Staff_Directory": SHEET_HEADERS.staffDirectory,
+    "Staff_Attendance": SHEET_HEADERS.staffAttendance,
+    "Staff_Payroll": SHEET_HEADERS.staffPayroll,
+    "Support_Tickets": SHEET_HEADERS.supportTickets,
+    "Rider_Cash_Deposits": SHEET_HEADERS.riderCashDeposits
+  };
+  Object.keys(sheetMap).forEach(function(sheetName) {
+    var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+    var hdrs = sheetMap[sheetName];
+    if (sheet.getLastColumn() < 1) {
+      sheet.getRange(1, 1, 1, hdrs.length).setValues([hdrs]);
+      Logger.log("Created headers for: " + sheetName);
+    } else {
+      hdrs.forEach(function(h) {
+        ensureSheetHeader(ss, sheetName, h);
+      });
+      Logger.log("Verified/added missing headers for: " + sheetName);
+    }
+  });
+  var sd = ss.getSheetByName("Staff_Directory");
+  if (sd && sd.getLastRow() > 1) {
+    var sdHdr = sd.getRange(1, 1, 1, sd.getLastColumn()).getValues()[0];
+    ["dpin", "pin", "phone"].forEach(function(c) {
+      var ci = sdHdr.indexOf(c);
+      if (ci !== -1) sd.getRange(2, ci + 1, sd.getLastRow() - 1, 1).setNumberFormat("@");
+    });
+  }
+  Logger.log("ALL SHEET HEADERS READY (V31.01)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -728,6 +772,11 @@ function upsertRow(ss, sheetName, headers, idField, item) {
 }
 
 function updateFieldById(ss, sheetName, idField, idVal, targetField, newVal) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!sheetName || !idField || !targetField) {
+    Logger.log("updateFieldById is a helper called from doPost(e). Run setupAllSheetHeaders() to sync headers.");
+    return;
+  }
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet) return;
   var rows = sheet.getDataRange().getValues();
@@ -772,6 +821,11 @@ function saveSupportPhotoToDrive(base64DataUrl, fileName) {
 // V29: GMAIL OTP PIN RESET + AUTO ORDER DELIVERED PDF RECEIPT EMAIL
 // ============================================================================
 function ensureSheetHeader(ss, sheetName, headerName) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!sheetName || !headerName) {
+    Logger.log("ensureSheetHeader is a helper called from doPost(e). Run setupAllSheetHeaders() to sync headers.");
+    return;
+  }
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet) return;
   var lastCol = sheet.getLastColumn();
@@ -1176,6 +1230,11 @@ function setRiderMode(ss, payload) {
 }
 
 function updateDeliveryStage(ss, payload) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!payload || typeof payload !== "object") {
+    Logger.log("updateDeliveryStage is called automatically from /delivery portal via doPost(e).");
+    return { status: "error", message: "Helper function: call via doPost(e) with payload." };
+  }
   var auth = authenticateRider(ss, payload.phone, payload.pin);
   if (!auth.ok) return { status: "error", message: auth.message };
   var orderId = String(payload.orderId || "").trim();

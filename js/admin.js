@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.0 (Sheet Sync)",
+        footerVer: "संस्करण: v31.01 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.0 (Sheet Sync)",
+        footerVer: "Version: v31.01 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -683,7 +683,8 @@
         staffDirectory: raw.staffDirectory || [],
         staffAttendance: raw.staffAttendance || [],
         staffPayroll: raw.staffPayroll || [],
-        supportTickets: raw.supportTickets || []
+        supportTickets: raw.supportTickets || [],
+        riderCashDeposits: raw.riderCashDeposits || []
       };
       updateSyncBadge("syncing");
       try {

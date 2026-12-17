@@ -202,12 +202,13 @@ function handleSaveHrmStaff(e) {
   }
 
   saveAppData(data);
-  if (pin && pin.length === 4 && typeof getGsConfig === "function") {
+  if (pin && pin.length === 4 && typeof getSyncConfig === "function") {
     try {
-      const cfg = getGsConfig();
+      const cfg = getSyncConfig();
       if (cfg && cfg.url) {
         fetch(cfg.url, {
           method: "POST",
+          mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action: "setStaffPin", staffId: id, dpin: pin })
         }).catch(() => {});
