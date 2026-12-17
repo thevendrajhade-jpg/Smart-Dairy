@@ -1151,3 +1151,36 @@
   object-fit: cover;
   display: block;
 }
+
+/* V30.01: Permanent green ✓ assign tick badge in Online Orders */
+.assign-tick-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  transition: all 0.2s ease;
+}
+.assign-tick-badge.is-assigned {
+  background: #dcfce7;
+  color: #16a34a;
+  border: 1px solid #86efac;
+}
+.assign-tick-badge.is-silent {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+.assign-tick-badge.is-saving {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+.assign-tick-badge.is-empty {
+  display: none;
+}

@@ -40,10 +40,11 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" id="riderModeBtn" class="mode-pill mode-active" onclick="toggleRiderMode()" title="Toggle Active / Silent Mode">
-          <span id="riderModeDot">🟢</span>
-          <span id="riderModeLabel">Active</span>
-        </button>
+        <div class="rider-mode-bar" role="group" aria-label="Rider Mode">
+          <span class="rider-mode-prefix">Rider:</span>
+          <button type="button" id="riderModeActiveBtn" class="rider-seg-btn is-active" onclick="setRiderModeDirect('Active')" title="Set Rider Active (Live)">🛵 Active</button>
+          <button type="button" id="riderModeSilentBtn" class="rider-seg-btn" onclick="setRiderModeDirect('Silent')" title="Set Rider Silent (Break)">🔕 Silent</button>
+        </div>
         <button type="button" class="btn btn-outline btn-sm" onclick="refreshRiderData(true)" title="Refresh Orders">🔄</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="openRoutePrintModal()" title="Print Route Sheet">🖨️ Route</button>
         <button type="button" class="btn btn-outline btn-sm btn-danger-outline" onclick="handleRiderLogout()" title="Logout">Logout</button>

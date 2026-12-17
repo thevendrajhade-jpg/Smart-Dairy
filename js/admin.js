@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v30.0 (Sheet Sync)",
+        footerVer: "संस्करण: v30.01 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v30.0 (Sheet Sync)",
+        footerVer: "Version: v30.01 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -2998,6 +2998,46 @@
       return "st-pending";
     }
 
+        function formatOrderDateTimeIST(dateVal, timeVal) {
+      let dStr = "";
+      let tStr = "";
+      if (dateVal) {
+        const rawD = String(dateVal).trim();
+        if (/^\d{4}-\d{2}-\d{2}T/.test(rawD)) {
+          const dt = new Date(rawD);
+          if (!isNaN(dt.getTime())) {
+            const parts = new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric"
+            }).formatToParts(dt);
+            const dd = (parts.find(p => p.type === "day") || {}).value || "";
+            const mm = (parts.find(p => p.type === "month") || {}).value || "";
+            const yy = (parts.find(p => p.type === "year") || {}).value || "";
+            dStr = dd && mm && yy ? `${dd}-${mm}-${yy}` : rawD;
+          }
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(rawD)) {
+          const p = rawD.split("-");
+          dStr = `${p[2]}-${p[1]}-${p[0]}`;
+        } else {
+          dStr = rawD;
+        }
+      }
+      if (timeVal) {
+        const rawT = String(timeVal).trim();
+        if (/^\d{4}-\d{2}-\d{2}T/.test(rawT)) {
+          const tt = new Date(rawT);
+          if (!isNaN(tt.getTime())) {
+            tStr = new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true
+            }).format(tt).toUpperCase();
+          }
+        } else {
+          tStr = rawT;
+        }
+      }
+      if (dStr && tStr) return `${dStr} • ${tStr}`;
+      return dStr || tStr || "-";
+    }
+
     function renderOnlineOrdersTab() {
       const data = getAppData();
       const orders = Array.isArray(data.onlineOrders) ? data.onlineOrders : [];
@@ -3032,7 +3072,7 @@
             const waText = encodeURIComponent(`Hello ${o.buyerName}, your Dairy Mitra Order ${o.id} (₹${o.total}) status is now: ${o.status}.`);
             const tr = document.createElement("tr");
             tr.innerHTML = `
-              <td><strong>${o.id}</strong><br><small style="color:#64748b;">${o.date || ""} ${o.time || ""}</small></td>
+              <td><strong>${o.id}</strong><br><small style="color:#64748b;">${formatOrderDateTimeIST(o.date, o.time)}</small></td>
               <td><strong>${o.buyerName || "-"}</strong><br><small>${o.buyerPhone || "-"}</small></td>
               <td><small>${itemsSummary}</small></td>
               <td><small>${o.slot || "-"}</small><br><span class="badge badge-blue">${o.paymentMode || "COD"}</span>${o.utrNote ? `<br><small>UTR: ${o.utrNote}</small>` : ""}</td>

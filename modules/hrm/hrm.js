@@ -132,7 +132,7 @@ function renderHrmStaffPanel(data) {
         <td>${pfBadge || esicBadge ? `${pfBadge} ${esicBadge}` : '<small style="color:#94a3b8;">None</small>'}</td>
         <td><small>${escHrmHtml(s.routeName || "-")}</small></td>
         <td><small>${escHrmHtml(s.bankUpi || "-")}</small></td>
-        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${s.pin ? " • PIN: "+escHrmHtml(s.pin) : " • No PIN"}</small>` : ""}</td>
+        <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${(s.dpin || s.pin) ? " • PIN: "+escHrmHtml(s.dpin || s.pin) : " • No PIN"}</small>` : ""}</td>
         <td style="white-space:nowrap;">
           <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;" onclick="editHrmStaff('${escHrmHtml(s.id)}')">✏️</button>
           <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 8px;" onclick="deleteHrmStaff('${escHrmHtml(s.id)}')">🗑️</button>
@@ -171,7 +171,7 @@ function handleSaveHrmStaff(e) {
   const data = getHrmData();
   const item = {
     id, name, phone, role, shift, salaryType, basicSalary, joiningDate, bankUpi,
-    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, pin, riderStatus
+    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, dpin: pin, pin, riderStatus
   };
 
   if (oldId) {
@@ -217,7 +217,7 @@ function editHrmStaff(staffId) {
   document.getElementById("hrmStaffBank").value = s.bankUpi || "";
   document.getElementById("hrmStaffRoute").value = s.routeName || "";
   document.getElementById("hrmStaffStatus").value = s.status || "Active";
-  if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = s.pin || "";
+  if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = s.dpin || s.pin || "";
 
   document.getElementById("hrmPfApplicable").checked = String(s.pfApplicable) === "true";
   document.getElementById("hrmPfPct").value = s.pfPct !== undefined && s.pfPct !== "" ? s.pfPct : 12;
@@ -969,13 +969,36 @@ function assignOrderDeliveryMeta(orderId, field, value) {
   const data = getHrmData();
   const idx = (data.onlineOrders || []).findIndex(o => String(o.id) === String(orderId));
   if (idx === -1) return;
+  const tickEl = document.getElementById("assignTick_" + orderId);
+  if (tickEl) {
+    tickEl.textContent = "⏳";
+    tickEl.className = "assign-tick-badge is-saving";
+    tickEl.title = "Saving assignment...";
+  }
   data.onlineOrders[idx][field] = value;
   if (field === "deliveryBoy" && !data.onlineOrders[idx].routeName) {
     const staff = data.staffDirectory.find(s => `${s.name} (${s.id})` === value || s.name === value);
     if (staff && staff.routeName) data.onlineOrders[idx].routeName = staff.routeName;
   }
   saveAppData(data);
-  if (field === "deliveryBoy") renderOnlineOrdersTab();
+  if (field === "deliveryBoy") {
+    renderOnlineOrdersTab();
+  } else {
+    setTimeout(() => {
+      const t2 = document.getElementById("assignTick_" + orderId);
+      const ordNow = (getHrmData().onlineOrders || []).find(o => String(o.id) === String(orderId));
+      if (t2) {
+        if (ordNow && ordNow.deliveryBoy) {
+          t2.textContent = "✓";
+          t2.className = "assign-tick-badge is-assigned";
+          t2.title = "Assigned & Saved";
+        } else {
+          t2.textContent = "";
+          t2.className = "assign-tick-badge is-empty";
+        }
+      }
+    }, 250);
+  }
   if (field === "deliveryBoy" && value) {
     const pickedBoy = data.staffDirectory.find(s => String(s.name) === String(value));
     if (pickedBoy && pickedBoy.riderStatus === "Silent") {
@@ -1169,9 +1192,17 @@ renderOnlineOrdersTab = function() {
         box.style.cssText = "margin-top:6px; display:flex; gap:4px; flex-wrap:wrap;";
         const boyOpts = '<option value="">-- Boy --</option>' +
           boys.map(b => `<option value="${escHrmHtml(b.name)}" ${String(order.deliveryBoy||"")===b.name?"selected":""}>${b.riderStatus==="Silent"?"🌙 ":"🟢 "}${escHrmHtml(b.name)}${b.riderStatus==="Silent"?" (Silent)":""}</option>`).join("");
+        const hasBoy = Boolean(String(order.deliveryBoy || "").trim());
+        const assignedObj = hasBoy ? boys.find(b => String(b.name) === String(order.deliveryBoy)) : null;
+        const isSilentAssigned = Boolean(assignedObj && assignedObj.riderStatus === "Silent");
+        const tickCls = hasBoy ? (isSilentAssigned ? "assign-tick-badge is-silent" : "assign-tick-badge is-assigned") : "assign-tick-badge is-empty";
+        const tickTitle = hasBoy ? (isSilentAssigned ? "Assigned (Rider in Silent mode)" : "Assigned & Saved") : "Not assigned yet";
+        const tickText = hasBoy ? "✓" : "";
+        box.style.cssText = "margin-top:6px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;";
         box.innerHTML = `
           <select class="form-control" style="padding:2px 6px;font-size:0.75rem;width:auto;min-width:95px;" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','deliveryBoy',this.value)">${boyOpts}</select>
           <input type="text" class="form-control" style="padding:2px 6px;font-size:0.75rem;width:95px;" placeholder="Route..." value="${escHrmHtml(order.routeName || "")}" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','routeName',this.value)">
+          <span id="assignTick_${escHrmHtml(oid)}" class="${tickCls}" title="${escHrmHtml(tickTitle)}">${tickText}</span>
         `;
         tr.cells[4].appendChild(box);
       }

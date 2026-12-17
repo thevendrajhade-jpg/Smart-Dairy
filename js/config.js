@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxbrW-tJ-zI1a5w0WavmyMrJ_yuX1RA7rq8T2jutmjaWBRjZYMEB2sp35GyolQ41ICR/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxxlK2OwfyEdkSF5H3Hu_p0fEws1Ei60IdvnuKI_VyYI6V2PANEIwUWYI_qiriVGyxA/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxbrW-tJ-zI1a5w0
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V30.0 - Delivery Boy Portal + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V30.01.0 - Delivery Boy Portal + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -140,7 +140,7 @@ var SHEET_HEADERS = {
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration"],
-  staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "pin", "riderStatus"],
+  staffDirectory: ["id", "name", "phone", "role", "shift", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
@@ -438,7 +438,14 @@ function doPost(e) {
       if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
       if (data.ledgerHeads) writeObjects(ss, "Ledger_Heads", SHEET_HEADERS.ledgerHeads, data.ledgerHeads);
       if (data.journalEntries) writeObjects(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, data.journalEntries);
-      if (data.staffDirectory) writeObjects(ss, "Staff_Directory", SHEET_HEADERS.staffDirectory, data.staffDirectory);
+      if (data.staffDirectory) {
+        data.staffDirectory.forEach(function(st) {
+          if (st && (st.dpin === undefined || st.dpin === "") && st.pin !== undefined && st.pin !== "") {
+            st.dpin = String(st.pin);
+          }
+        });
+        writeObjects(ss, "Staff_Directory", SHEET_HEADERS.staffDirectory, data.staffDirectory);
+      }
       if (data.staffAttendance) writeObjects(ss, "Staff_Attendance", SHEET_HEADERS.staffAttendance, data.staffAttendance);
       if (data.staffPayroll) writeObjects(ss, "Staff_Payroll", SHEET_HEADERS.staffPayroll, data.staffPayroll);
       if (data.supportTickets) writeObjects(ss, "Support_Tickets", SHEET_HEADERS.supportTickets, data.supportTickets);
@@ -1056,9 +1063,10 @@ function authenticateRider(ss, phone, pin) {
   for (var i = 0; i < staff.length; i++) {
     var s = staff[i];
     if (normalizePhone10(s.phone) === cleanPhone) {
-      var savedPin = String(s.pin || "").trim();
+      var savedPin = String(s.dpin !== undefined && s.dpin !== "" ? s.dpin : (s.pin || "")).trim();
+      if (/^\\d{1,3}$/.test(savedPin)) savedPin = ("0000" + savedPin).slice(-4);
       if (!savedPin) {
-        return { ok: false, message: "Delivery PIN is not set for this account yet. Ask Admin to set a 4-digit PIN in HRM → Staff Directory." };
+        return { ok: false, message: "Delivery PIN is not set for this account yet. Ask Admin to set a 4-digit PIN (dpin) in HRM → Staff Directory." };
       }
       if (savedPin !== cleanPin) {
         return { ok: false, message: "Incorrect 4-digit PIN." };

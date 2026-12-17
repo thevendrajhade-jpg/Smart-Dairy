@@ -177,25 +177,32 @@ async function refreshRiderData(toastIt) {
 function updateHeaderUi() {
   const storeEl = document.getElementById("storeNameEl");
   const metaEl = document.getElementById("riderMetaEl");
-  const modeBtn = document.getElementById("riderModeBtn");
-  const modeDot = document.getElementById("riderModeDot");
-  const modeLbl = document.getElementById("riderModeLabel");
+  const activeBtn = document.getElementById("riderModeActiveBtn");
+  const silentBtn = document.getElementById("riderModeSilentBtn");
   if (storeEl) storeEl.textContent = riderStore.dairyName || "Dairy Mitra Fresh";
   if (metaEl && riderProfile) {
     metaEl.textContent = `${riderProfile.name || "Rider"} (${riderProfile.phone || ""})`;
   }
   const isSilent = String((riderProfile && riderProfile.riderStatus) || "Active") === "Silent";
-  if (modeBtn) {
-    modeBtn.className = "mode-pill " + (isSilent ? "mode-silent" : "mode-active");
+  if (activeBtn) {
+    activeBtn.classList.toggle("is-active", !isSilent);
+    activeBtn.setAttribute("aria-pressed", String(!isSilent));
   }
-  if (modeDot) modeDot.textContent = isSilent ? "🌙" : "🟢";
-  if (modeLbl) modeLbl.textContent = isSilent ? "Silent" : "Active";
+  if (silentBtn) {
+    silentBtn.classList.toggle("is-active", isSilent);
+    silentBtn.setAttribute("aria-pressed", String(isSilent));
+  }
 }
 
-async function toggleRiderMode() {
+async function setRiderModeDirect(targetMode) {
   if (!riderSession || !riderProfile) return;
+  const next = targetMode === "Silent" ? "Silent" : "Active";
   const current = String(riderProfile.riderStatus || "Active");
-  const next = current === "Active" ? "Silent" : "Active";
+  if (current === next) return;
+  const activeBtn = document.getElementById("riderModeActiveBtn");
+  const silentBtn = document.getElementById("riderModeSilentBtn");
+  if (activeBtn) activeBtn.disabled = true;
+  if (silentBtn) silentBtn.disabled = true;
   try {
     await postRiderAction({
       action: "setRiderMode",
@@ -205,10 +212,19 @@ async function toggleRiderMode() {
     });
     riderProfile.riderStatus = next;
     updateHeaderUi();
-    showRiderToast(next === "Active" ? "🟢 Active Mode ON" : "🌙 Silent Mode ON (Break)");
+    showRiderToast(next === "Active" ? "🛵 Active Mode ON" : "🔕 Silent Mode ON (Break)");
   } catch (err) {
     showRiderToast("Mode update failed: " + err.message);
+  } finally {
+    if (activeBtn) activeBtn.disabled = false;
+    if (silentBtn) silentBtn.disabled = false;
   }
+}
+
+async function toggleRiderMode() {
+  if (!riderSession || !riderProfile) return;
+  const current = String(riderProfile.riderStatus || "Active");
+  return setRiderModeDirect(current === "Active" ? "Silent" : "Active");
 }
 
 function populateRouteFilter() {
