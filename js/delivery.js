@@ -26,8 +26,8 @@ function safeDelStore(k) {
 
 function getApiUrl() {
   try {
-    if (typeof getGoogleSheetConfig === "function") {
-      const cfg = getGoogleSheetConfig();
+    if (typeof getSyncConfig === "function") {
+      const cfg = getSyncConfig();
       if (cfg && cfg.url) return cfg.url;
     }
   } catch (e) {}

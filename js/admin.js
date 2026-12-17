@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.02 (Sheet Sync)",
+        footerVer: "संस्करण: v31.03 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.02 (Sheet Sync)",
+        footerVer: "Version: v31.03 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -670,7 +670,16 @@
           updatedAt: getNowISTString()
         })),
         milkCollections: (raw.milkCollections || []).map(c => ({ ...c, shift: trData(c.shift), milkType: trData(c.milkType) })),
-        productSales: (raw.productSales || []).map(s => ({ ...s, customer: trData(s.customer), productName: trData(s.productName), payment: trData(s.payment) })),
+        productSales: (raw.productSales || []).map(s => ({
+          ...s,
+          customer: trData(s.customer),
+          productName: trData(s.productName),
+          payment: trData(s.payment),
+          parentLedgerId: s.parentLedgerId || "LH-SALES",
+          mode: s.mode || "In-house",
+          closingBalance: computeProductSaleDue(s),
+          updatedAt: getNowISTString()
+        })),
         salesItems: (raw.products || []).map(p => ({
           id: p.id || "",
           Catagory: p.category || "General",
@@ -685,7 +694,12 @@
         memberPayments: raw.memberPayments || [],
         storeSettings: getStoreSettings(),
         buyers: raw.buyers || [],
-        onlineOrders: raw.onlineOrders || [],
+        onlineOrders: (raw.onlineOrders || []).map(o => ({
+          ...o,
+          parentLedgerId: o.parentLedgerId || "LH-SALES",
+          closingBalance: computeOnlineOrderDue(o),
+          updatedAt: getNowISTString()
+        })),
         subscriptions: raw.subscriptions || [],
         ledgerHeads: (function() {
           const liveBals = computeAccountBalances();
@@ -3338,6 +3352,24 @@
       }
     }
 
+    function computeProductSaleDue(sale) {
+      const pm = String((sale && sale.payment) || "").toLowerCase();
+      const isCredit = pm.includes("credit") || pm.includes("khata") || pm.includes("उधार");
+      return isCredit ? Number((parseFloat(sale.total) || 0).toFixed(2)) : 0;
+    }
+
+    function computeOnlineOrderDue(ord) {
+      const st = String((ord && ord.status) || "");
+      if (st === "Cancelled") return 0;
+      const pm = String((ord && ord.paymentMode) || "").toLowerCase();
+      const isCod = pm.includes("cod") || pm.includes("cash");
+      const isKhata = pm.includes("khata") || pm.includes("credit");
+      const codPaid = String((ord && ord.codCollected) || "").toLowerCase() === "true";
+      if (isCod && st === "Delivered" && codPaid) return 0;
+      if (isCod || isKhata) return Number((parseFloat(ord.total) || 0).toFixed(2));
+      return 0;
+    }
+
     function computeAccountBalances() {
       const heads = getLedgerHeads();
       const entries = getJournalEntries();
@@ -3351,16 +3383,24 @@
       entries.forEach(e => {
         const amt = parseFloat(e.amount) || 0;
         if (amt === 0) return;
+        const aRef = String(e.autoRef || "");
+        const skipLhSalesAuto = (e.ledgerId === "LH-SALES" && (aRef.startsWith("INHOUSE-") || aRef.startsWith("ONLINE-")));
         if (e.type === "Expense" || e.type === "Contra") {
-          // Expense/Contra: ledgerId (or To A/c) = DR, accountId (From A/c) = CR
-          postLedgerLeg(balances, headMap, e.ledgerId, "DR", amt);
+          if (!skipLhSalesAuto) postLedgerLeg(balances, headMap, e.ledgerId, "DR", amt);
           postLedgerLeg(balances, headMap, e.accountId, "CR", amt);
         } else if (e.type === "Receipt") {
-          // Receipt: accountId (Cash/Bank) = DR, ledgerId (Income or Expense reversal) = CR
           postLedgerLeg(balances, headMap, e.accountId, "DR", amt);
-          postLedgerLeg(balances, headMap, e.ledgerId, "CR", amt);
+          if (!skipLhSalesAuto) postLedgerLeg(balances, headMap, e.ledgerId, "CR", amt);
         }
       });
+      if (balances["LH-SALES"] !== undefined && typeof getAppData === "function") {
+        const appData = getAppData() || {};
+        const inhouseSum = (appData.productSales || []).reduce((s, ps) => s + (parseFloat(ps && ps.total) || 0), 0);
+        const deliveredOnlineSum = (appData.onlineOrders || [])
+          .filter(o => o && String(o.status || "") === "Delivered")
+          .reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
+        balances["LH-SALES"] += (inhouseSum + deliveredOnlineSum);
+      }
       return balances;
     }
 
@@ -5936,7 +5976,7 @@ function renderRiderCashDepositsPanel(data) {
 }
 
 async function verifyCashDepositAdmin(depositId) {
-  const cfg = (typeof getGoogleSheetConfig === "function") ? getGoogleSheetConfig() : null;
+  const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
   const url = cfg && cfg.url ? cfg.url : "";
   if (!url) {
     showToast("Google Sheet URL not configured!");
