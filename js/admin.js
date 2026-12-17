@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.05 (Sheet Sync)",
+        footerVer: "संस्करण: v31.06 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.05 (Sheet Sync)",
+        footerVer: "Version: v31.06 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3323,7 +3323,9 @@
       { id: "LH-ELEC", name: "Electricity & Chiller", group: "Expenses", accountType: "Ledger", openingBalance: 0, accountNo: "" },
       { id: "LH-SALES", name: "Dairy Counter & Online Sales", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" },
       { id: "LH-OTHERINC", name: "Other Dairy Income", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" },
-      { id: "LH-LOAN", name: "Dairy Working Capital Loan", group: "Liabilities", accountType: "Ledger", openingBalance: 0, accountNo: "" }
+      { id: "LH-LOAN", name: "Dairy Working Capital Loan", group: "Liabilities", accountType: "Ledger", openingBalance: 0, accountNo: "" },
+      { id: "LH-SNDBT", name: "Sundry Debtors", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "", parentLedgerId: "-" },
+      { id: "LH-COD-RECV", name: "COD Collection Receivables", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "EMP", parentLedgerId: "LH-SNDBT" }
     ];
 
     function getLedgerHeads() {
@@ -3334,7 +3336,12 @@
       }
       try {
         const arr = JSON.parse(s);
-        return Array.isArray(arr) && arr.length > 0 ? arr : JSON.parse(JSON.stringify(DEFAULT_LEDGER_HEADS));
+        if (Array.isArray(arr) && arr.length > 0) {
+          if (!arr.some(h => h && h.id === "LH-SNDBT")) arr.push({ id: "LH-SNDBT", name: "Sundry Debtors", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "", parentLedgerId: "-" });
+          if (!arr.some(h => h && h.id === "LH-COD-RECV")) arr.push({ id: "LH-COD-RECV", name: "COD Collection Receivables", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "EMP", parentLedgerId: "LH-SNDBT" });
+          return arr;
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_LEDGER_HEADS));
       } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_LEDGER_HEADS)); }
     }
     function saveLedgerHeads(list) {
@@ -3416,7 +3423,7 @@
         const amt = parseFloat(e.amount) || 0;
         if (amt === 0) return;
         const aRef = String(e.autoRef || "");
-        const skipLhSalesAuto = (e.ledgerId === "LH-SALES" && (aRef.startsWith("INHOUSE-") || aRef.startsWith("ONLINE-")));
+        const skipLhSalesAuto = (e.ledgerId === "LH-SALES" && (aRef.startsWith("INHOUSE-") || aRef.startsWith("ONLINE-") || aRef.startsWith("COD-DELIV-")));
         if (e.type === "Expense" || e.type === "Contra") {
           if (!skipLhSalesAuto) postLedgerLeg(balances, headMap, e.ledgerId, "DR", amt);
           postLedgerLeg(balances, headMap, e.accountId, "CR", amt);
@@ -6046,8 +6053,432 @@ async function verifyCashDepositAdmin(depositId) {
     }
     saveAppData(data);
     renderOnlineOrdersTab();
-    showToast("Cash Verified & Credited to Admin Cash-in-Hand!", "✅");
+    if (typeof renderAccountsTab === "function") renderAccountsTab();
+    if (typeof showAdminOkPopup === "function") showAdminOkPopup("Cash Verified & Credited to Admin Cash-in-Hand (ACC-CASH Dr / LH-COD-RECV Cr)!");
+    else showToast("Cash Verified & Credited to Admin Cash-in-Hand!", "✅");
   } catch (err) {
     showToast("Verify error: " + err.message);
+  }
+}
+
+
+// ============================================================================
+// V31.06: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// ============================================================================
+setAccountsSubTab = function(tab) {
+  activeAccSubTab = tab;
+  const keys = ["vouchers", "wallets", "ledgers", "credit-buyers", "cod-collection"];
+  document.querySelectorAll("#tab-accounts .sub-tab-btn").forEach((b, i) => {
+    b.classList.toggle("active", keys[i] === tab);
+  });
+  const mapIds = {
+    "vouchers": "accVouchersPanel",
+    "wallets": "accWalletsPanel",
+    "ledgers": "accLedgersPanel",
+    "credit-buyers": "accCreditBuyersPanel",
+    "cod-collection": "accCodCollectionPanel"
+  };
+  Object.keys(mapIds).forEach(k => {
+    const el = document.getElementById(mapIds[k]);
+    if (el) el.style.display = (k === tab) ? "block" : "none";
+  });
+  renderAccountsTab();
+};
+
+const _v3106OrigRenderAccountsTab = renderAccountsTab;
+renderAccountsTab = function() {
+  _v3106OrigRenderAccountsTab();
+  if (typeof renderCodCollectionPanel === "function") renderCodCollectionPanel();
+};
+
+function getRiderCodSubLedgerLabel(staffId, staffName, staffList) {
+  const list = Array.isArray(staffList) ? staffList : [];
+  const rid = String(staffId || "").trim();
+  const rnm = String(staffName || "").trim().toLowerCase();
+  const found = list.find(s => (rid && String(s.id || "").trim() === rid) || (rnm && String(s.name || "").trim().toLowerCase() === rnm));
+  if (found) {
+    return String(found.codLedgerId || (String(found.id || "").trim() + "-COD-RECV")).trim();
+  }
+  return rid ? (rid + "-COD-RECV") : (String(staffName || "RIDER").trim() + "-COD-RECV");
+}
+
+function renderCodCollectionPanel() {
+  const kpiBox = document.getElementById("codCollectionKpiGrid");
+  const riderTbody = document.getElementById("codRiderSummaryTbody");
+  const depTbody = document.getElementById("codDepositsAdminTbody");
+  if (!kpiBox || !riderTbody || !depTbody) return;
+
+  const data = getAppData() || {};
+  const orders = Array.isArray(data.onlineOrders) ? data.onlineOrders : [];
+  const deposits = Array.isArray(data.riderCashDeposits) ? data.riderCashDeposits : [];
+  const staffList = Array.isArray(data.staffDirectory) ? data.staffDirectory : [];
+  const balances = computeAccountBalances();
+  const netRecvBal = parseFloat(balances["LH-COD-RECV"] || 0) || 0;
+
+  let totalCollected = 0;
+  let totalPendingVerify = 0;
+  let totalVerified = 0;
+  const riderMap = {};
+
+  function ensureRider(key, name, subLedger) {
+    if (!riderMap[key]) {
+      riderMap[key] = { subLedger, name: name || "Delivery Boy", orders: 0, collected: 0, pendingVerify: 0, verified: 0 };
+    }
+    return riderMap[key];
+  }
+
+  orders.forEach(o => {
+    if (!o) return;
+    const isCod = String(o.paymentMode || "").toUpperCase().includes("COD") || String(o.paymentMethod || "").toUpperCase().includes("COD");
+    const isCollected = String(o.status || "") === "Delivered" && (o.codCollected === true || String(o.codCollected || "").toLowerCase() === "true");
+    if (!isCod || !isCollected) return;
+    const amt = parseFloat(o.total || 0) || 0;
+    const subLedger = getRiderCodSubLedgerLabel(o.deliveryBoyId, o.deliveryBoy, staffList);
+    const r = ensureRider(subLedger, o.deliveryBoy || "Delivery Boy", subLedger);
+    r.orders += 1;
+    r.collected += amt;
+    totalCollected += amt;
+  });
+
+  deposits.forEach(d => {
+    if (!d) return;
+    const amt = parseFloat(d.amount || 0) || 0;
+    const subLedger = getRiderCodSubLedgerLabel(d.riderId, d.riderName, staffList);
+    const r = ensureRider(subLedger, d.riderName || "Delivery Boy", subLedger);
+    if (String(d.status || "").toLowerCase() === "verified") {
+      r.verified += amt;
+      totalVerified += amt;
+    } else {
+      r.pendingVerify += amt;
+      totalPendingVerify += amt;
+    }
+  });
+
+  kpiBox.innerHTML = `
+    <div class="kpi-card" style="--card-accent:#0284c7;">
+      <div class="kpi-label">Total COD Collected</div>
+      <div class="kpi-val">₹${totalCollected.toFixed(2)}</div>
+      <div class="kpi-sub">Delivered &amp; Cash Collected</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#f59e0b;">
+      <div class="kpi-label">Pending Verification</div>
+      <div class="kpi-val">₹${totalPendingVerify.toFixed(2)}</div>
+      <div class="kpi-sub">Awaiting Admin Verify</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#10b981;">
+      <div class="kpi-label">Verified Cash-in-Hand</div>
+      <div class="kpi-val">₹${totalVerified.toFixed(2)}</div>
+      <div class="kpi-sub">Posted to ACC-CASH</div>
+    </div>
+    <div class="kpi-card" style="--card-accent:#ef4444;">
+      <div class="kpi-label">Net LH-COD-RECV</div>
+      <div class="kpi-val">₹${netRecvBal.toFixed(2)}</div>
+      <div class="kpi-sub">Sundry Debtors Receivable</div>
+    </div>
+  `;
+
+  const riderRows = Object.values(riderMap);
+  if (riderRows.length === 0) {
+    riderTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:16px;">No COD collections recorded yet.</td></tr>';
+  } else {
+    riderTbody.innerHTML = riderRows.map(r => {
+      const due = Math.max(0, r.collected - r.verified);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.subLedger)}</strong></td>
+          <td>${escapeHtml(r.name)}</td>
+          <td>${r.orders}</td>
+          <td>₹${r.collected.toFixed(2)}</td>
+          <td style="color:#b45309;font-weight:700;">₹${r.pendingVerify.toFixed(2)}</td>
+          <td style="color:#15803d;font-weight:700;">₹${r.verified.toFixed(2)}</td>
+          <td style="color:${due > 0 ? '#dc2626' : '#15803d'};font-weight:700;">₹${due.toFixed(2)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  if (deposits.length === 0) {
+    depTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:16px;">No rider cash deposit requests yet.</td></tr>';
+  } else {
+    depTbody.innerHTML = deposits.map(d => {
+      let oids = [];
+      try { oids = typeof d.orderIdsJson === "string" ? JSON.parse(d.orderIdsJson) : (d.orderIdsJson || []); } catch (e) {}
+      if (!Array.isArray(oids)) oids = [];
+      const isVer = String(d.status || "").toLowerCase() === "verified";
+      const subLedger = getRiderCodSubLedgerLabel(d.riderId, d.riderName, staffList);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(d.id || "")}</strong></td>
+          <td>${escapeHtml(formatJournalDateIST(d.date || ""))}<br><small style="color:#64748b;">${escapeHtml(d.time || "")}</small></td>
+          <td><strong>${escapeHtml(d.riderName || "")}</strong><br><small style="color:#0369a1;font-weight:600;">${escapeHtml(subLedger)}</small></td>
+          <td><small>${oids.length ? escapeHtml(oids.join(", ")) : "-"}</small></td>
+          <td><strong>₹${(parseFloat(d.amount || 0) || 0).toFixed(2)}</strong></td>
+          <td><small>${escapeHtml(d.note || "-")}</small></td>
+          <td><span class="badge ${isVer ? 'badge-green' : 'badge-amber'}">${isVer ? 'Verified' : 'Pending'}</span></td>
+          <td>${isVer
+            ? `<small style="color:#15803d;">✅ ${escapeHtml(d.journalRef || "Posted")}</small>`
+            : `<button type="button" class="btn btn-success btn-sm" onclick="verifyCashDepositAdmin('${escapeHtml(d.id || "")}')">✅ Verify &amp; Receive Cash</button>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+}
+
+// --- 7th Report Module: Ledger Head & Date-Wise Report (CSV + PDF) ---
+let repLedgerFilterId = "all";
+let repLedgerSubFilter = "";
+let repLedgerFromDate = "";
+let repLedgerToDate = "";
+
+setReportModule = function(mod) {
+  activeReportModule = mod || "all";
+  const keys = ["milk", "inhouse", "online", "accounts", "all", "credit-os", "ledger-date"];
+  document.querySelectorAll("#reportModuleTabs .sub-tab-btn").forEach((b, i) => {
+    b.classList.toggle("active", keys[i] === activeReportModule);
+  });
+  const modSel = document.getElementById("reportModuleSelect");
+  if (modSel && modSel.value !== activeReportModule) modSel.value = activeReportModule;
+  generatePeriodicReports();
+};
+
+const _v3106OrigGenReports = generatePeriodicReports;
+generatePeriodicReports = function() {
+  if (activeReportModule === "ledger-date") {
+    const mainKpi = document.getElementById("repMainKpiGrid");
+    const mainTbl = document.getElementById("repMainTablesGrid");
+    if (mainKpi) mainKpi.style.display = "none";
+    if (mainTbl) mainTbl.style.display = "none";
+    renderLedgerDateReportSection();
+    return;
+  }
+  _v3106OrigGenReports();
+};
+
+function getFilteredLedgerDateRows() {
+  const heads = getLedgerHeads();
+  const headMap = {};
+  heads.forEach(h => { headMap[h.id] = h; });
+  const entries = getJournalEntries().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+  const periodDays = document.getElementById("reportPeriodSelect")?.value || "30";
+  let fromD = repLedgerFromDate;
+  let toD = repLedgerToDate;
+  if (!fromD) {
+    const dt = new Date();
+    if (periodDays === "today") { /* today */ }
+    else if (periodDays === "yesterday") { dt.setDate(dt.getDate() - 1); }
+    else if (periodDays === "all") { dt.setTime(0); }
+    else { dt.setDate(dt.getDate() - (parseInt(periodDays, 10) || 30)); }
+    fromD = dt.toISOString().slice(0, 10);
+  }
+  const subQ = String(repLedgerSubFilter || "").trim().toLowerCase();
+  const ledFilter = repLedgerFilterId || "all";
+
+  const rows = [];
+  let running = 0;
+  entries.forEach(e => {
+    const dStr = String(e.date || "").slice(0, 10);
+    if (fromD && dStr && dStr < fromD) return;
+    if (toD && dStr && dStr > toD) return;
+    if (ledFilter !== "all" && String(e.ledgerId) !== ledFilter && String(e.accountId) !== ledFilter) return;
+    if (subQ) {
+      const hay = [e.staffId, e.party, e.narration, e.voucherNo, e.autoRef].join(" ").toLowerCase();
+      if (!hay.includes(subQ)) return;
+    }
+    const amt = parseFloat(e.amount || 0) || 0;
+    let dr = 0;
+    let cr = 0;
+    if (ledFilter === "all") {
+      if (e.type === "Expense" || e.type === "Contra") { dr = amt; cr = amt; }
+      else { dr = amt; cr = amt; }
+    } else if (e.type === "Expense" || e.type === "Contra") {
+      if (String(e.ledgerId) === ledFilter) dr = amt;
+      if (String(e.accountId) === ledFilter) cr = amt;
+    } else {
+      if (String(e.accountId) === ledFilter) dr = amt;
+      if (String(e.ledgerId) === ledFilter) cr = amt;
+    }
+    running += (dr - cr);
+    rows.push({
+      date: dStr,
+      voucher: e.voucherNo || e.autoRef || e.id || "-",
+      type: e.type || "-",
+      ledger: (headMap[e.ledgerId]?.name || e.ledgerName || e.ledgerId || "-"),
+      ledgerId: e.ledgerId || "",
+      subLedger: e.staffId || "-",
+      account: (headMap[e.accountId]?.name || e.accountName || e.accountId || "-"),
+      partyNarration: [e.party, e.narration].filter(Boolean).join(" • ") || "-",
+      dr,
+      cr,
+      running
+    });
+  });
+  return { rows, heads, fromD, toD };
+}
+
+function renderLedgerDateReportSection() {
+  const extraPanel = document.getElementById("repExtraModulePanel");
+  if (!extraPanel) return;
+  const { rows, heads, fromD, toD } = getFilteredLedgerDateRows();
+  const totalDr = rows.reduce((s, r) => s + r.dr, 0);
+  const totalCr = rows.reduce((s, r) => s + r.cr, 0);
+  const closing = totalDr - totalCr;
+
+  extraPanel.style.display = "block";
+  extraPanel.innerHTML = `
+    <div class="card">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h3><span>📚</span> <span>Module 7: Ledger Head &amp; Date-Wise Report</span></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="downloadLedgerDateCsv()">📥 Download CSV</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="downloadLedgerDatePdf()">📄 Download PDF</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;">
+          <div class="form-group" style="margin:0;min-width:140px;">
+            <label>From Date</label>
+            <input type="date" class="form-control" value="${escapeHtml(fromD)}" onchange="repLedgerFromDate=this.value;renderLedgerDateReportSection();">
+          </div>
+          <div class="form-group" style="margin:0;min-width:140px;">
+            <label>To Date</label>
+            <input type="date" class="form-control" value="${escapeHtml(toD)}" onchange="repLedgerToDate=this.value;renderLedgerDateReportSection();">
+          </div>
+          <div class="form-group" style="margin:0;min-width:210px;">
+            <label>Ledger Head</label>
+            <select class="form-control" onchange="repLedgerFilterId=this.value;renderLedgerDateReportSection();">
+              <option value="all" ${repLedgerFilterId === "all" ? "selected" : ""}>All Ledger Heads</option>
+              ${heads.map(h => `<option value="${escapeHtml(h.id)}" ${repLedgerFilterId === h.id ? "selected" : ""}>${escapeHtml(h.id)} • ${escapeHtml(h.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;min-width:190px;">
+            <label>Sub-Ledger / Staff ID</label>
+            <input type="text" class="form-control" placeholder="e.g. EMP-103-COD-RECV" value="${escapeHtml(repLedgerSubFilter)}" oninput="repLedgerSubFilter=this.value;renderLedgerDateReportSection();">
+          </div>
+        </div>
+        <div class="kpi-grid" style="margin-bottom:14px;">
+          <div class="kpi-card" style="--card-accent:#2563eb;">
+            <div class="kpi-label">Total Debit (Dr)</div>
+            <div class="kpi-val">₹${totalDr.toFixed(2)}</div>
+          </div>
+          <div class="kpi-card" style="--card-accent:#16a34a;">
+            <div class="kpi-label">Total Credit (Cr)</div>
+            <div class="kpi-val">₹${totalCr.toFixed(2)}</div>
+          </div>
+          <div class="kpi-card" style="--card-accent:#7c3aed;">
+            <div class="kpi-label">Net / Closing</div>
+            <div class="kpi-val">₹${closing.toFixed(2)}</div>
+          </div>
+          <div class="kpi-card" style="--card-accent:#f59e0b;">
+            <div class="kpi-label">Entry Count</div>
+            <div class="kpi-val">${rows.length}</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Voucher / Ref</th>
+                <th>Type</th>
+                <th>Ledger Head</th>
+                <th>Sub-Ledger</th>
+                <th>Account</th>
+                <th>Party / Narration</th>
+                <th>Debit (₹)</th>
+                <th>Credit (₹)</th>
+                <th>Running (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length === 0
+                ? '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:18px;">No journal entries match the selected filters.</td></tr>'
+                : rows.map(r => `
+                  <tr>
+                    <td>${escapeHtml(formatJournalDateIST(r.date))}</td>
+                    <td><strong>${escapeHtml(r.voucher)}</strong></td>
+                    <td>${escapeHtml(r.type)}</td>
+                    <td>${escapeHtml(r.ledger)}</td>
+                    <td><small>${escapeHtml(r.subLedger)}</small></td>
+                    <td>${escapeHtml(r.account)}</td>
+                    <td><small>${escapeHtml(r.partyNarration)}</small></td>
+                    <td>₹${r.dr.toFixed(2)}</td>
+                    <td>₹${r.cr.toFixed(2)}</td>
+                    <td><strong>₹${r.running.toFixed(2)}</strong></td>
+                  </tr>
+                `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function downloadLedgerDateCsv() {
+  const { rows } = getFilteredLedgerDateRows();
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const headers = ["Date", "Voucher/Ref", "Type", "Ledger Head", "Sub-Ledger", "Account", "Party/Narration", "Debit", "Credit", "Running Balance"];
+  const lines = [headers.map(esc).join(",")];
+  rows.forEach(r => {
+    lines.push([r.date, r.voucher, r.type, r.ledger, r.subLedger, r.account, r.partyNarration, r.dr.toFixed(2), r.cr.toFixed(2), r.running.toFixed(2)].map(esc).join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Ledger_Head_Report_${repLedgerFilterId || "all"}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+function downloadLedgerDatePdf() {
+  const { rows, fromD, toD } = getFilteredLedgerDateRows();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1240;
+  const rowH = 30;
+  canvas.height = Math.max(420, 220 + rows.length * rowH);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 24px Arial";
+  ctx.fillText(`Ledger Head & Date-Wise Report (${repLedgerFilterId || "ALL"})`, 40, 50);
+  ctx.font = "15px Arial";
+  ctx.fillStyle = "#475569";
+  ctx.fillText(`From: ${fromD || "Start"}  |  To: ${toD || "Today"}  |  Sub-Ledger: ${repLedgerSubFilter || "All"}  |  Entries: ${rows.length}`, 40, 80);
+
+  let y = 120;
+  ctx.fillStyle = "#0f766e";
+  ctx.fillRect(40, y - 22, 1160, 30);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 13px Arial";
+  ctx.fillText("Date", 50, y);
+  ctx.fillText("Voucher", 145, y);
+  ctx.fillText("Type", 275, y);
+  ctx.fillText("Ledger Head", 355, y);
+  ctx.fillText("Sub-Ledger", 550, y);
+  ctx.fillText("Party / Note", 710, y);
+  ctx.fillText("Dr (₹)", 970, y);
+  ctx.fillText("Cr (₹)", 1080, y);
+  y += 28;
+
+  ctx.font = "12px Arial";
+  rows.forEach((r, idx) => {
+    if (idx % 2 === 0) { ctx.fillStyle = "#f8fafc"; ctx.fillRect(40, y - 19, 1160, 28); }
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(String(r.date || "").slice(0, 10), 50, y);
+    ctx.fillText(String(r.voucher || "").slice(0, 14), 145, y);
+    ctx.fillText(String(r.type || "").slice(0, 10), 275, y);
+    ctx.fillText(String(r.ledger || "").slice(0, 24), 355, y);
+    ctx.fillText(String(r.subLedger || "").slice(0, 18), 550, y);
+    ctx.fillText(String(r.partyNarration || "").slice(0, 32), 710, y);
+    ctx.fillText(r.dr.toFixed(2), 970, y);
+    ctx.fillText(r.cr.toFixed(2), 1080, y);
+    y += rowH;
+  });
+
+  if (typeof buildPdfFromCanvas === "function") {
+    buildPdfFromCanvas(canvas, `Ledger_Head_Report_${repLedgerFilterId || "all"}_${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 }

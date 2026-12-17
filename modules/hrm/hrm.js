@@ -125,7 +125,7 @@ function renderHrmStaffPanel(data) {
     const statusCls = (s.status || "Active") === "Active" ? "badge-green" : "badge-red";
     return `
       <tr>
-        <td><strong>${escHrmHtml(s.id)}</strong></td>
+        <td><strong>${escHrmHtml(s.id)}</strong>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:#0369a1;font-weight:600;">COD: ${escHrmHtml(s.codLedgerId || (s.id + "-COD-RECV"))}</small>` : ""}</td>
         <td><strong>${escHrmHtml(s.name)}</strong><br><small style="color:#64748b;">${escHrmHtml(s.phone || "-")}</small></td>
         <td><span class="badge badge-blue">${escHrmHtml(s.role || "-")}</span><br><small style="color:#64748b;">${escHrmHtml(s.shift || "Full Day")}</small></td>
         <td><strong>₹${parseFloat(s.basicSalary || 0).toFixed(0)}</strong><br><small style="color:#64748b;">${escHrmHtml(s.salaryType || "Monthly Fixed")}</small></td>
@@ -165,6 +165,7 @@ function handleSaveHrmStaff(e) {
   const existingStaff = oldId ? getHrmData().staffDirectory.find(x => String(x.id) === oldId) : null;
   const riderStatus = (existingStaff && existingStaff.riderStatus) ? existingStaff.riderStatus : "Active";
   const parentLedgerId = (existingStaff && existingStaff.parentLedgerId) ? existingStaff.parentLedgerId : "LH-SALARY";
+  const codLedgerId = String(role || "").toLowerCase().includes("delivery") ? ((existingStaff && existingStaff.codLedgerId) ? existingStaff.codLedgerId : (id + "-COD-RECV")) : "";
 
   const pfApplicable = document.getElementById("hrmPfApplicable")?.checked ? "true" : "false";
   const pfPct = parseFloat(document.getElementById("hrmPfPct")?.value || "12") || 0;
@@ -176,7 +177,7 @@ function handleSaveHrmStaff(e) {
   if (!id || !name) return;
   const data = getHrmData();
   const item = {
-    id, name, phone, role, shift, parentLedgerId, salaryType, basicSalary, joiningDate, bankUpi,
+    id, name, phone, role, shift, parentLedgerId, codLedgerId, salaryType, basicSalary, joiningDate, bankUpi,
     pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, dpin: pin, pin, riderStatus
   };
 

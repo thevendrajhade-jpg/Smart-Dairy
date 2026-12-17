@@ -211,6 +211,26 @@ function renderBuyerImg(url) {
   return `<img src="${safeNorm}" ${onErr} class="sup-thumb" alt="Photo" onclick="openBuyerPhotoZoom('${safeNorm}','${safeFb}')">`;
 }
 
+let buyerSupportFilter = "all";
+const buyerSupportExpandedIds = new Set();
+let buyerSupportAutoExpandedOnce = false;
+
+function setBuyerSupportFilter(mode) {
+  buyerSupportFilter = mode || "all";
+  renderBuyerSupportTickets();
+}
+
+function toggleBuyerTicketAccordion(ticketId) {
+  const id = String(ticketId || "");
+  if (!id) return;
+  if (buyerSupportExpandedIds.has(id)) {
+    buyerSupportExpandedIds.delete(id);
+  } else {
+    buyerSupportExpandedIds.add(id);
+  }
+  renderBuyerSupportTickets();
+}
+
 function renderBuyerSupportTickets() {
   sweepBuyerExpiredTickets();
   const box = document.getElementById("mySupportTicketsContainer");
@@ -238,81 +258,121 @@ function renderBuyerSupportTickets() {
     return;
   }
 
-  box.innerHTML = mine.map(t => {
-    let pill = `<span class="sup-pill sup-pill-open">🟡 Open</span>`;
-    let timerHtml = "";
-    if (t.status === "Replied") {
-      pill = `<span class="sup-pill sup-pill-replied">🟢 Admin Replied</span>`;
-      const rem = (new Date(t.adminRepliedAt).getTime() + BUYER_SUPPORT_CLOSE_MS) - Date.now();
-      const hrs = Math.max(0, Math.floor(rem / 3600000));
-      const mins = Math.max(0, Math.ceil((rem % 3600000) / 60000));
-      timerHtml = `<div class="sup-countdown">⏱️ Auto-closes in ${hrs}h ${mins}m if no reply</div>`;
-    } else if (t.status === "Closed") {
-      pill = `<span class="sup-pill sup-pill-closed">⚫ Closed</span>`;
-    }
+  const openList = mine.filter(t => t.status !== "Closed");
+  const closedList = mine.filter(t => t.status === "Closed");
 
-    let msgs = [];
-    try { msgs = typeof t.messagesJson === "string" ? JSON.parse(t.messagesJson) : (t.messagesJson || []); } catch (e) {}
-    if (!Array.isArray(msgs)) msgs = [];
+  // Default: expand ONLY the latest 1 Open/Replied ticket once; Closed always collapsed
+  if (!buyerSupportAutoExpandedOnce) {
+    buyerSupportAutoExpandedOnce = true;
+    if (openList.length > 0) buyerSupportExpandedIds.add(String(openList[0].id));
+  }
 
-    const chatHtml = `
-      <div class="sup-chat-list">
-        <div class="sup-chat-msg sup-chat-buyer">
-          <div style="font-size:11px;color:#64748b;font-weight:600;">You • ${escBuyerSup((t.createdAt || "").slice(0, 16).replace("T", " "))}</div>
-          <div>${escBuyerSup(t.description || "")}</div>
-          ${t.attachmentJpg ? renderBuyerImg(t.attachmentJpg) : ""}
-        </div>
-        ${msgs.map(m => {
-          const isAdm = String(m.sender).toLowerCase() === "admin";
-          return `
-            <div class="sup-chat-msg ${isAdm ? 'sup-chat-admin' : 'sup-chat-buyer'}">
-              <div style="font-size:11px;color:#64748b;font-weight:600;">${isAdm ? '🛡️ Dairy Support' : 'You'} • ${escBuyerSup((m.time || "").slice(0, 16).replace("T", " "))}</div>
-              <div>${escBuyerSup(m.text || "")}</div>
-              ${m.photo ? renderBuyerImg(m.photo) : ""}
+  const filtered = buyerSupportFilter === "open"
+    ? openList
+    : (buyerSupportFilter === "closed" ? closedList : mine);
+
+  const filterTabsHtml = `
+    <div class="sup-filter-tabs">
+      <button type="button" class="sup-filter-pill ${buyerSupportFilter === "all" ? "active" : ""}" onclick="setBuyerSupportFilter('all')">All (${mine.length})</button>
+      <button type="button" class="sup-filter-pill ${buyerSupportFilter === "open" ? "active" : ""}" onclick="setBuyerSupportFilter('open')">Open (${openList.length})</button>
+      <button type="button" class="sup-filter-pill ${buyerSupportFilter === "closed" ? "active" : ""}" onclick="setBuyerSupportFilter('closed')">Closed (${closedList.length})</button>
+    </div>
+  `;
+
+  const cardsHtml = filtered.length === 0
+    ? '<p style="color:var(--muted);padding:12px 4px;">No tickets in this filter.</p>'
+    : filtered.map(t => {
+        const isOpen = buyerSupportExpandedIds.has(String(t.id));
+        const isClosed = t.status === "Closed";
+        let pill = `<span class="sup-pill sup-pill-open">🟡 Open</span>`;
+        let timerHtml = "";
+        if (t.status === "Replied") {
+          pill = `<span class="sup-pill sup-pill-replied">🟢 Admin Replied</span>`;
+          const rem = (new Date(t.adminRepliedAt).getTime() + BUYER_SUPPORT_CLOSE_MS) - Date.now();
+          const hrs = Math.max(0, Math.floor(rem / 3600000));
+          const mins = Math.max(0, Math.ceil((rem % 3600000) / 60000));
+          timerHtml = `<div class="sup-countdown">⏱️ Auto-closes in ${hrs}h ${mins}m if no reply</div>`;
+        } else if (isClosed) {
+          pill = `<span class="sup-pill sup-pill-closed">⚫ Closed</span>`;
+        }
+
+        const ratingVal = parseInt(t.rating || 0, 10);
+        const ratingMini = (isClosed && ratingVal > 0)
+          ? `<span class="sup-rating-mini">⭐ ${ratingVal}/5</span>`
+          : "";
+
+        let msgs = [];
+        try { msgs = typeof t.messagesJson === "string" ? JSON.parse(t.messagesJson) : (t.messagesJson || []); } catch (e) {}
+        if (!Array.isArray(msgs)) msgs = [];
+
+        const chatHtml = `
+          <div class="sup-chat-list">
+            <div class="sup-chat-msg sup-chat-buyer">
+              <div style="font-size:11px;color:#64748b;font-weight:600;">You • ${escBuyerSup((t.createdAt || "").slice(0, 16).replace("T", " "))}</div>
+              <div>${escBuyerSup(t.description || "")}</div>
+              ${t.attachmentJpg ? renderBuyerImg(t.attachmentJpg) : ""}
+            </div>
+            ${msgs.map(m => {
+              const isAdm = String(m.sender).toLowerCase() === "admin";
+              return `
+                <div class="sup-chat-msg ${isAdm ? 'sup-chat-admin' : 'sup-chat-buyer'}">
+                  <div style="font-size:11px;color:#64748b;font-weight:600;">${isAdm ? '🛡️ Dairy Support' : 'You'} • ${escBuyerSup((m.time || "").slice(0, 16).replace("T", " "))}</div>
+                  <div>${escBuyerSup(m.text || "")}</div>
+                  ${m.photo ? renderBuyerImg(m.photo) : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+
+        let footerHtml = "";
+        if (!isClosed) {
+          footerHtml = `
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+              <input type="text" id="buyerReplyInp-${escBuyerSup(t.id)}" class="form-control" style="flex:1; min-width:180px;" placeholder="Write a follow-up reply...">
+              <button type="button" class="btn btn-primary btn-sm" onclick="sendBuyerTicketReply('${escBuyerSup(t.id)}')">Send Reply</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="resolveBuyerTicket('${escBuyerSup(t.id)}')">✅ Issue Resolved</button>
             </div>
           `;
-        }).join("")}
-      </div>
-    `;
+        } else {
+          const ratingBlock = ratingVal > 0
+            ? `<span style="font-size:13px; font-weight:700; color:#854d0e;">⭐ You rated ${ratingVal}/5</span>`
+            : `<div class="sup-star-row"><span style="font-size:12px;color:#475569;">Rate support:</span> ${[1,2,3,4,5].map(st => `<button type="button" class="sup-star-btn" onclick="rateBuyerTicket('${escBuyerSup(t.id)}', ${st})">${st}⭐</button>`).join("")}</div>`;
+          footerHtml = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px;">
+              ${ratingBlock}
+              <button type="button" class="btn btn-outline btn-sm" onclick="reopenBuyerTicket('${escBuyerSup(t.id)}')">🔄 Reopen Ticket</button>
+            </div>
+          `;
+        }
 
-    let footerHtml = "";
-    if (t.status !== "Closed") {
-      footerHtml = `
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
-          <input type="text" id="buyerReplyInp-${escBuyerSup(t.id)}" class="form-control" style="flex:1; min-width:180px;" placeholder="Write a follow-up reply...">
-          <button type="button" class="btn btn-primary btn-sm" onclick="sendBuyerTicketReply('${escBuyerSup(t.id)}')">Send Reply</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="resolveBuyerTicket('${escBuyerSup(t.id)}')">✅ Issue Resolved</button>
-        </div>
-      `;
-    } else {
-      const ratingVal = parseInt(t.rating || 0, 10);
-      const ratingBlock = ratingVal > 0
-        ? `<span style="font-size:13px; font-weight:700; color:#854d0e;">⭐ You rated ${ratingVal}/5</span>`
-        : `<div class="sup-star-row"><span style="font-size:12px;color:#475569;">Rate support:</span> ${[1,2,3,4,5].map(st => `<button type="button" class="sup-star-btn" onclick="rateBuyerTicket('${escBuyerSup(t.id)}', ${st})">${st}⭐</button>`).join("")}</div>`;
-      footerHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px;">
-          ${ratingBlock}
-          <button type="button" class="btn btn-outline btn-sm" onclick="reopenBuyerTicket('${escBuyerSup(t.id)}')">🔄 Reopen Ticket</button>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="sup-ticket-card">
-        <div class="sup-ticket-head">
-          <div>
-            <strong>${escBuyerSup(t.id)}</strong> • <strong>${escBuyerSup(t.subject)}</strong>
-            ${t.orderId ? `<span style="font-size:12px;background:#f1f5f9;padding:2px 7px;border-radius:6px;margin-left:4px;">${escBuyerSup(t.orderId)}</span>` : ""}
-            ${parseFloat(t.creditIssued) > 0 ? `<span style="font-size:12px;background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;margin-left:4px;">💰 ₹${parseFloat(t.creditIssued).toFixed(0)} Credited</span>` : ""}
-            ${timerHtml}
+        return `
+          <div class="sup-ticket-card sup-acc-card ${isOpen ? 'sup-acc-open' : 'sup-acc-collapsed'}">
+            <div class="sup-ticket-head sup-acc-head" role="button" tabindex="0" onclick="toggleBuyerTicketAccordion('${escBuyerSup(t.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleBuyerTicketAccordion('${escBuyerSup(t.id)}');}">
+              <div class="sup-acc-title">
+                <span class="sup-acc-arrow">${isOpen ? "▾" : "▸"}</span>
+                <strong>${escBuyerSup(t.id)}</strong>
+                <span class="sup-acc-sep">•</span>
+                <span class="sup-acc-sub">${escBuyerSup(t.subject)}</span>
+                ${t.orderId ? `<span class="sup-acc-oid">${escBuyerSup(t.orderId)}</span>` : ""}
+                ${parseFloat(t.creditIssued) > 0 ? `<span class="sup-acc-cred">💰 ₹${parseFloat(t.creditIssued).toFixed(0)}</span>` : ""}
+              </div>
+              <div class="sup-acc-meta">
+                ${ratingMini}
+                ${pill}
+                <span class="sup-acc-hint">${isOpen ? "Hide Chat" : "View Chat"}</span>
+              </div>
+            </div>
+            <div class="sup-acc-body" style="display:${isOpen ? 'block' : 'none'};">
+              ${timerHtml}
+              ${chatHtml}
+              ${footerHtml}
+            </div>
           </div>
-          ${pill}
-        </div>
-        ${chatHtml}
-        ${footerHtml}
-      </div>
-    `;
-  }).join("");
+        `;
+      }).join("");
+
+  box.innerHTML = filterTabsHtml + cardsHtml;
   Object.keys(draftReplies).forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = draftReplies[id];

@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxWFK0HSGqYnhO_I3UCU8TwWBRt09jFa_jZ7OAr_hgv_Fpe7Pm8wD7_ZnvrbPLbX3jB/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzc62yZtsXLD2Y-vvUxKkQyaLju6rch45sX670VrUvOQcjXcaAbx2pZN7wJYbuX0QDh/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxWFK0HSGqYnhO_I
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.05 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.06 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -140,7 +140,7 @@ var SHEET_HEADERS = {
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault", "closingBalance", "createdAt", "updatedAt"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration", "staffId"],
-  staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus"],
+  staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus", "codLedgerId"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.05)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.06)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -602,7 +602,7 @@ function doPost(e) {
       if (data.subscriptions) writeObjects(ss, "Subscriptions", SHEET_HEADERS.subscriptions, data.subscriptions);
       if (data.ledgerHeads) {
         var nowIstLh = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd HH:mm");
-        var defaultLhIds = ["LH-SALES","ACC-CASH","ACC-BANK1","ACC-WAL1","LH-FEED","LH-PETROL","LH-SALARY","LH-ELEC","LH-OTHERINC","LH-LOAN","LH-0229","LH-CREDIT-REC","LH-PURC"];
+        var defaultLhIds = ["LH-SALES","ACC-CASH","ACC-BANK1","ACC-WAL1","LH-FEED","LH-PETROL","LH-SALARY","LH-ELEC","LH-OTHERINC","LH-LOAN","LH-0229","LH-CREDIT-REC","LH-PURC","LH-SNDBT","LH-COD-RECV"];
         var existingLhMap = {};
         sheetToObjects(ss.getSheetByName("Ledger_Heads")).forEach(function(el) {
           if (el && el.id) existingLhMap[String(el.id)] = el;
@@ -628,7 +628,7 @@ function doPost(e) {
           var lId = String(je.ledgerId || "");
           var aId = String(je.accountId || "");
           var aRef = String(je.autoRef || "");
-          var skipLhSalesAuto = (lId === "LH-SALES" && (aRef.indexOf("INHOUSE-") === 0 || aRef.indexOf("ONLINE-") === 0));
+          var skipLhSalesAuto = (lId === "LH-SALES" && (aRef.indexOf("INHOUSE-") === 0 || aRef.indexOf("ONLINE-") === 0 || aRef.indexOf("COD-DELIV-") === 0));
           if (je.type === "Expense" || je.type === "Contra") {
             if (lhBalMap[lId] !== undefined && !skipLhSalesAuto) lhBalMap[lId] += isDebitNormalGs(lhMetaMap[lId]) ? amt : -amt;
             if (lhBalMap[aId] !== undefined) lhBalMap[aId] += isDebitNormalGs(lhMetaMap[aId]) ? -amt : amt;
@@ -676,6 +676,9 @@ function doPost(e) {
             if (dp.length === 4) { st.dpin = dp; st.pin = dp; }
           }
           if (!st.parentLedgerId) st.parentLedgerId = "LH-SALARY";
+          if (!st.codLedgerId && String(st.role || "").toLowerCase().indexOf("delivery") !== -1 && st.id) {
+            st.codLedgerId = String(st.id).trim() + "-COD-RECV";
+          }
         });
         writeObjects(ss, "Staff_Directory", SHEET_HEADERS.staffDirectory, data.staffDirectory);
       }
@@ -1539,6 +1542,32 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
+      // V31.06: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
+      try {
+        var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
+        var codSubLedger = getRiderCodLedgerId_(riderStaff) || (String(order.deliveryBoy || "RIDER").trim() + "-COD-RECV");
+        var riderLabel = String((riderStaff && riderStaff.name) || order.deliveryBoy || "Delivery Boy").trim();
+        var codAmt = Number((parseFloat(order.total || "0") || 0).toFixed(2));
+        if (codAmt > 0) {
+          var jeCodObj = {
+            id: "JE-COD-" + orderId,
+            autoRef: "COD-DELIV-" + orderId,
+            date: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd"),
+            voucherNo: orderId,
+            type: "Receipt",
+            ledgerId: "LH-SALES",
+            ledgerName: "Dairy Counter & Online Sales",
+            accountId: "LH-COD-RECV",
+            accountName: "COD Collection Receivables",
+            amount: codAmt,
+            party: riderLabel + " (" + codSubLedger + ")",
+            narration: "COD collected on delivery • " + orderId + " • Sub-ledger: " + codSubLedger,
+            staffId: codSubLedger
+          };
+          upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeCodObj);
+        }
+      } catch (jeErr) {}
     }
     updateFieldById(ss, "Online_Orders", "id", orderId, "notReceivedReason", "");
     order.notReceivedReason = "";
@@ -1582,6 +1611,28 @@ function updateDeliveryStage(ss, payload) {
     mailSent: mailSentNow,
     version: bumpSheetVersion()
   };
+}
+
+
+function getRiderCodLedgerId_(staff) {
+  if (!staff) return "";
+  var explicit = String(staff.codLedgerId || "").trim();
+  if (explicit) return explicit;
+  var sid = String(staff.id || "").trim();
+  return sid ? (sid + "-COD-RECV") : "";
+}
+
+function findStaffByIdOrName_(ss, riderId, riderName) {
+  var list = sheetToObjects(ss.getSheetByName("Staff_Directory"));
+  var rid = String(riderId || "").trim();
+  var rnm = String(riderName || "").trim().toLowerCase();
+  for (var i = 0; i < list.length; i++) {
+    if (rid && String(list[i].id || "").trim() === rid) return list[i];
+  }
+  for (var j = 0; j < list.length; j++) {
+    if (rnm && String(list[j].name || "").trim().toLowerCase() === rnm) return list[j];
+  }
+  return null;
 }
 
 function requestCashDeposit(ss, payload) {
@@ -1654,20 +1705,29 @@ function verifyCashDeposit(ss, payload) {
   var now = new Date();
   var verifiedAt = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm");
   var verifiedBy = String(payload.verifiedBy || "Admin").trim();
+  var depStaff = findStaffByIdOrName_(ss, dep.riderId, dep.riderName);
+  var depCodSubLedger = getRiderCodLedgerId_(depStaff) || (String(dep.riderId || dep.riderName || "RIDER").trim() + "-COD-RECV");
+  var depOrderIds = [];
+  try {
+    var parsedOids = typeof dep.orderIdsJson === "string" ? JSON.parse(dep.orderIdsJson) : dep.orderIdsJson;
+    if (Array.isArray(parsedOids)) depOrderIds = parsedOids.map(String);
+  } catch (eOid) {}
+  var depRiderLabel = String(dep.riderName || (depStaff && depStaff.name) || dep.riderId || "Delivery Boy").trim();
   var jeId = "JE-DEP-" + depId;
   var jeObj = {
     id: jeId,
     autoRef: "RIDER-DEP-" + depId,
     date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
     voucherNo: depId,
-    type: "Receipt",
-    ledgerId: "LH-COD-DEP",
-    ledgerName: "Delivery COD Cash Deposit",
-    accountId: "ACC-CASH",
-    accountName: "Cash in Hand (Admin)",
+    type: "Contra",
+    ledgerId: "ACC-CASH",
+    ledgerName: "Cash in Hand",
+    accountId: "LH-COD-RECV",
+    accountName: "COD Collection Receivables",
     amount: Number(amt.toFixed(2)),
-    party: String(dep.riderName || dep.riderId || "Delivery Boy"),
-    narration: "Verified COD cash deposit from " + String(dep.riderName || "") + " (" + depId + ")"
+    party: depRiderLabel + " (" + depCodSubLedger + ")",
+    narration: "Verified COD cash deposit " + depId + (depOrderIds.length ? " • Orders: " + depOrderIds.join(", ") : ""),
+    staffId: depCodSubLedger
   };
 
   upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);

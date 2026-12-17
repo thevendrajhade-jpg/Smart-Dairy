@@ -90,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.05 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.06 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -651,6 +651,7 @@
           <button type="button" class="sub-tab-btn" onclick="setReportModule('accounts')">📒 4. Accounts &amp; Ledger</button>
           <button type="button" class="sub-tab-btn active" onclick="setReportModule('all')">📊 5. Combined P&amp;L</button>
           <button type="button" class="sub-tab-btn" onclick="setReportModule('credit-os')">💳 6. Credit Buyer O/S (PDF)</button>
+          <button type="button" class="sub-tab-btn" onclick="setReportModule('ledger-date')">📚 7. Ledger Head &amp; Date-Wise</button>
         </div>
         <div class="card no-print">
           <div class="card-header">
@@ -663,6 +664,7 @@
                 <option value="online">🛒 3. Online &amp; Subscriptions</option>
                 <option value="accounts">📒 4. Accounts &amp; Ledger</option>
                 <option value="credit-os">💳 6. Credit Buyer O/S (Closing PDF)</option>
+                <option value="ledger-date">📚 7. Ledger Head &amp; Date-Wise</option>
               </select>
               <select id="reportPeriodSelect" class="form-control" style="width: 190px;" onchange="onReportPeriodChange()">
                 <option value="today">Today</option>
@@ -1058,6 +1060,7 @@
           <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('wallets')">🏦 Cash / Bank / Wallet Master</button>
           <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('ledgers')">📚 Ledger Heads (Assets/Liabilities)</button>
           <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('credit-buyers')">💳 Credit Buyers (Khata Received)</button>
+          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('cod-collection')">💵 COD Collection</button>
         </div>
 
         <!-- Vouchers Sub-tab -->
@@ -1301,6 +1304,57 @@
                     </tr>
                   </thead>
                   <tbody id="creditBuyersSummaryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- V31.06 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <div id="accCodCollectionPanel" style="display:none;">
+          <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-header">
+              <h3><span>🛵</span> <span>Rider-Wise COD Collection Receivables (Parent: LH-SNDBT → LH-COD-RECV)</span></h3>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>COD Sub-Ledger</th>
+                      <th>Rider Name</th>
+                      <th>Orders</th>
+                      <th>Collected COD (Dr)</th>
+                      <th>Pending Verify</th>
+                      <th>Verified Cash (Cr)</th>
+                      <th>Balance Due</th>
+                    </tr>
+                  </thead>
+                  <tbody id="codRiderSummaryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><span>🧾</span> <span>Deposit Requests &amp; Order Breakdown (Verify → ACC-CASH Dr / LH-COD-RECV Cr)</span></h3>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Deposit ID</th>
+                      <th>Date / Time</th>
+                      <th>Rider &amp; Sub-Ledger</th>
+                      <th>Order IDs</th>
+                      <th>Amount (₹)</th>
+                      <th>Note</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="codDepositsAdminTbody"></tbody>
                 </table>
               </div>
             </div>
