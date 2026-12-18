@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.08 (Sheet Sync)",
+        footerVer: "संस्करण: v31.09 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.08 (Sheet Sync)",
+        footerVer: "Version: v31.09 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3344,7 +3344,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.08: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.09: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -4470,7 +4470,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.08: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.09: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -5073,7 +5073,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.08 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.09 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6127,7 +6127,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.08: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.09: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6361,9 +6361,73 @@ function getFilteredLedgerDateRows() {
   }
   const subQ = String(repLedgerSubFilter || "").trim().toLowerCase();
   const ledFilter = repLedgerFilterId || "all";
+  const selectedHead = ledFilter !== "all" ? (headMap[ledFilter] || null) : null;
+
+  // Cash / Bank / Wallet statements use Passbook convention: Money IN (Receipt / Deposit) = Cr, Money OUT (Expense / Withdrawal) = Dr
+  const accTypeLow = String((selectedHead && selectedHead.accountType) || "").toLowerCase();
+  const isPassbookAccount = !!selectedHead && (accTypeLow === "cash" || accTypeLow === "bank" || accTypeLow === "wallet");
+  const isDebitNormal = selectedHead ? isDebitNormalGroup(selectedHead) : true;
+
+  function calcDrCrForEntry(e) {
+    const amt = parseFloat(e.amount || 0) || 0;
+    let dr = 0;
+    let cr = 0;
+    if (ledFilter === "all") {
+      // Passbook style for All-Ledger overview: Receipt = Cr, Expense = Dr, Contra = Cr/Dr
+      if (e.type === "Expense") { dr = amt; }
+      else if (e.type === "Receipt") { cr = amt; }
+      else { dr = amt; cr = amt; }
+      return { dr, cr };
+    }
+    if (isPassbookAccount) {
+      // Passbook / Bank Statement view for ACC-CASH, ACC-BANK1, ACC-WAL1:
+      // Money IN -> Cr (Receipt into account, or Contra where ledgerId === account e.g. COD cash deposited into ACC-CASH)
+      // Money OUT -> Dr (Expense paid from account, or Contra where accountId === account)
+      if (e.type === "Expense" || e.type === "Contra") {
+        if (String(e.ledgerId) === ledFilter) cr = amt;   // Cash/Bank received (Contra IN)
+        if (String(e.accountId) === ledFilter) dr = amt;  // Cash/Bank paid out (Expense / Contra OUT)
+      } else {
+        // Receipt: accountId receives money -> Cr
+        if (String(e.accountId) === ledFilter) cr = amt;
+        if (String(e.ledgerId) === ledFilter) dr = amt;
+      }
+      return { dr, cr };
+    }
+    // Standard accounting ledger view (Sundry Debtors, Expenses, Income, Liabilities)
+    if (e.type === "Expense" || e.type === "Contra") {
+      if (String(e.ledgerId) === ledFilter) dr = amt;
+      if (String(e.accountId) === ledFilter) cr = amt;
+    } else {
+      if (String(e.accountId) === ledFilter) dr = amt;
+      if (String(e.ledgerId) === ledFilter) cr = amt;
+    }
+    return { dr, cr };
+  }
+
+  function applyRunningDelta(bal, dr, cr) {
+    if (isPassbookAccount) return bal + cr - dr;
+    return isDebitNormal ? (bal + dr - cr) : (bal + cr - dr);
+  }
+
+  let openingAmount = selectedHead ? (parseFloat(selectedHead.openingBalance || 0) || 0) : 0;
+  // Carry forward entries strictly prior to fromD into openingAmount
+  if (selectedHead && fromD) {
+    entries.forEach(e => {
+      const dStr = String(e.date || "").slice(0, 10);
+      if (!dStr || dStr >= fromD) return;
+      if (String(e.ledgerId) !== ledFilter && String(e.accountId) !== ledFilter) return;
+      if (subQ) {
+        const hay = [e.staffId, e.party, e.narration, e.voucherNo, e.autoRef].join(" ").toLowerCase();
+        if (!hay.includes(subQ)) return;
+      }
+      const { dr, cr } = calcDrCrForEntry(e);
+      openingAmount = applyRunningDelta(openingAmount, dr, cr);
+    });
+  }
+  openingAmount = Number(openingAmount.toFixed(2));
 
   const rows = [];
-  let running = 0;
+  let running = openingAmount;
   entries.forEach(e => {
     const dStr = String(e.date || "").slice(0, 10);
     if (fromD && dStr && dStr < fromD) return;
@@ -6373,20 +6437,8 @@ function getFilteredLedgerDateRows() {
       const hay = [e.staffId, e.party, e.narration, e.voucherNo, e.autoRef].join(" ").toLowerCase();
       if (!hay.includes(subQ)) return;
     }
-    const amt = parseFloat(e.amount || 0) || 0;
-    let dr = 0;
-    let cr = 0;
-    if (ledFilter === "all") {
-      if (e.type === "Expense" || e.type === "Contra") { dr = amt; cr = amt; }
-      else { dr = amt; cr = amt; }
-    } else if (e.type === "Expense" || e.type === "Contra") {
-      if (String(e.ledgerId) === ledFilter) dr = amt;
-      if (String(e.accountId) === ledFilter) cr = amt;
-    } else {
-      if (String(e.accountId) === ledFilter) dr = amt;
-      if (String(e.ledgerId) === ledFilter) cr = amt;
-    }
-    running += (dr - cr);
+    const { dr, cr } = calcDrCrForEntry(e);
+    running = Number(applyRunningDelta(running, dr, cr).toFixed(2));
     rows.push({
       date: dStr,
       voucher: e.voucherNo || e.autoRef || e.id || "-",
@@ -6401,16 +6453,17 @@ function getFilteredLedgerDateRows() {
       running
     });
   });
-  return { rows, heads, fromD, toD };
+
+  const totalDr = Number(rows.reduce((s, r) => s + r.dr, 0).toFixed(2));
+  const totalCr = Number(rows.reduce((s, r) => s + r.cr, 0).toFixed(2));
+  const closingAmount = Number(running.toFixed(2));
+  return { rows, heads, fromD, toD, openingAmount, totalDr, totalCr, closingAmount, isPassbookAccount, selectedHead };
 }
 
 function renderLedgerDateReportSection() {
   const extraPanel = document.getElementById("repExtraModulePanel");
   if (!extraPanel) return;
-  const { rows, heads, fromD, toD } = getFilteredLedgerDateRows();
-  const totalDr = rows.reduce((s, r) => s + r.dr, 0);
-  const totalCr = rows.reduce((s, r) => s + r.cr, 0);
-  const closing = totalDr - totalCr;
+  const { rows, heads, fromD, toD, openingAmount, totalDr, totalCr, closingAmount } = getFilteredLedgerDateRows();
 
   extraPanel.style.display = "block";
   extraPanel.innerHTML = `
@@ -6445,7 +6498,11 @@ function renderLedgerDateReportSection() {
           </div>
         </div>
         <div class="kpi-grid" style="margin-bottom:14px;">
-          <div class="kpi-card" style="--card-accent:#2563eb;">
+          <div class="kpi-card" style="--card-accent:#0284c7;">
+            <div class="kpi-label">Opening Amount</div>
+            <div class="kpi-val">₹${openingAmount.toFixed(2)}</div>
+          </div>
+          <div class="kpi-card" style="--card-accent:#dc2626;">
             <div class="kpi-label">Total Debit (Dr)</div>
             <div class="kpi-val">₹${totalDr.toFixed(2)}</div>
           </div>
@@ -6454,12 +6511,8 @@ function renderLedgerDateReportSection() {
             <div class="kpi-val">₹${totalCr.toFixed(2)}</div>
           </div>
           <div class="kpi-card" style="--card-accent:#7c3aed;">
-            <div class="kpi-label">Net / Closing</div>
-            <div class="kpi-val">₹${closing.toFixed(2)}</div>
-          </div>
-          <div class="kpi-card" style="--card-accent:#f59e0b;">
-            <div class="kpi-label">Entry Count</div>
-            <div class="kpi-val">${rows.length}</div>
+            <div class="kpi-label">Closing Amount</div>
+            <div class="kpi-val">₹${closingAmount.toFixed(2)}</div>
           </div>
         </div>
         <div class="table-wrap">
@@ -6473,9 +6526,9 @@ function renderLedgerDateReportSection() {
                 <th>Sub-Ledger</th>
                 <th>Account</th>
                 <th>Party / Narration</th>
-                <th>Debit (₹)</th>
-                <th>Credit (₹)</th>
-                <th>Running (₹)</th>
+                <th>Dr (₹)</th>
+                <th>Cr (₹)</th>
+                <th>Balance (₹)</th>
               </tr>
             </thead>
             <tbody>
@@ -6490,12 +6543,20 @@ function renderLedgerDateReportSection() {
                     <td><small>${escapeHtml(r.subLedger)}</small></td>
                     <td>${escapeHtml(r.account)}</td>
                     <td><small>${escapeHtml(r.partyNarration)}</small></td>
-                    <td>₹${r.dr.toFixed(2)}</td>
-                    <td>₹${r.cr.toFixed(2)}</td>
+                    <td style="color:${r.dr > 0 ? '#dc2626' : '#64748b'};">₹${r.dr.toFixed(2)}</td>
+                    <td style="color:${r.cr > 0 ? '#15803d' : '#64748b'};">₹${r.cr.toFixed(2)}</td>
                     <td><strong>₹${r.running.toFixed(2)}</strong></td>
                   </tr>
                 `).join("")}
             </tbody>
+            <tfoot>
+              <tr style="background:#f1f5f9;font-weight:800;">
+                <td colspan="7" style="text-align:right;">Total</td>
+                <td style="color:#dc2626;">₹${totalDr.toFixed(2)}</td>
+                <td style="color:#15803d;">₹${totalCr.toFixed(2)}</td>
+                <td>Closing: ₹${closingAmount.toFixed(2)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
@@ -6504,13 +6565,18 @@ function renderLedgerDateReportSection() {
 }
 
 function downloadLedgerDateCsv() {
-  const { rows } = getFilteredLedgerDateRows();
+  const { rows, openingAmount, totalDr, totalCr, closingAmount } = getFilteredLedgerDateRows();
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const headers = ["Date", "Voucher/Ref", "Type", "Ledger Head", "Sub-Ledger", "Account", "Party/Narration", "Debit", "Credit", "Running Balance"];
-  const lines = [headers.map(esc).join(",")];
+  const headers = ["Date", "Voucher/Ref", "Type", "Ledger Head", "Sub-Ledger", "Account", "Party/Narration", "Dr (INR)", "Cr (INR)", "Balance (INR)"];
+  const lines = [
+    ["Opening Amount", "", "", "", "", "", "", "", "", openingAmount.toFixed(2)].map(esc).join(","),
+    headers.map(esc).join(",")
+  ];
   rows.forEach(r => {
     lines.push([r.date, r.voucher, r.type, r.ledger, r.subLedger, r.account, r.partyNarration, r.dr.toFixed(2), r.cr.toFixed(2), r.running.toFixed(2)].map(esc).join(","));
   });
+  lines.push(["", "", "", "", "", "", "Total", totalDr.toFixed(2), totalCr.toFixed(2), ""].map(esc).join(","));
+  lines.push(["Closing Amount", "", "", "", "", "", "", "", "", closingAmount.toFixed(2)].map(esc).join(","));
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -6520,20 +6586,29 @@ function downloadLedgerDateCsv() {
 }
 
 function downloadLedgerDatePdf() {
-  const { rows, fromD, toD } = getFilteredLedgerDateRows();
+  const { rows, fromD, toD, openingAmount, totalDr, totalCr, closingAmount } = getFilteredLedgerDateRows();
   const canvas = document.createElement("canvas");
   canvas.width = 1240;
   const rowH = 30;
-  canvas.height = Math.max(420, 220 + rows.length * rowH);
+  canvas.height = Math.max(460, 290 + rows.length * rowH);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Header Title
   ctx.fillStyle = "#0f172a";
   ctx.font = "bold 24px Arial";
-  ctx.fillText(`Ledger Head & Date-Wise Report (${repLedgerFilterId || "ALL"})`, 40, 50);
+  ctx.fillText(`Ledger Head & Date-Wise Report (${repLedgerFilterId || "ALL"})`, 40, 48);
   ctx.font = "15px Arial";
   ctx.fillStyle = "#475569";
   ctx.fillText(`From: ${fromD || "Start"}  |  To: ${toD || "Today"}  |  Sub-Ledger: ${repLedgerSubFilter || "All"}  |  Entries: ${rows.length}`, 40, 80);
+
+  // Top-right Opening Amount
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 18px Arial";
+  const openText = `Opening Amount: ₹${openingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const openW = ctx.measureText(openText).width;
+  ctx.fillText(openText, Math.max(760, 1200 - openW), 80);
 
   let y = 120;
   ctx.fillStyle = "#0f766e";
@@ -6560,10 +6635,30 @@ function downloadLedgerDatePdf() {
     ctx.fillText(String(r.ledger || "").slice(0, 24), 355, y);
     ctx.fillText(String(r.subLedger || "").slice(0, 18), 550, y);
     ctx.fillText(String(r.partyNarration || "").slice(0, 32), 710, y);
+    ctx.fillStyle = r.dr > 0 ? "#dc2626" : "#475569";
     ctx.fillText(r.dr.toFixed(2), 970, y);
+    ctx.fillStyle = r.cr > 0 ? "#15803d" : "#475569";
     ctx.fillText(r.cr.toFixed(2), 1080, y);
     y += rowH;
   });
+
+  // Total Row
+  y += 6;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(40, y - 20, 1160, 32);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 15px Arial";
+  ctx.fillText("Total", 710, y);
+  ctx.fillStyle = "#dc2626";
+  ctx.fillText(totalDr.toFixed(2), 970, y);
+  ctx.fillStyle = "#15803d";
+  ctx.fillText(totalCr.toFixed(2), 1080, y);
+
+  // Closing Amount (Bottom-Left)
+  y += 42;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 18px Arial";
+  ctx.fillText(`Closing Amount : ₹${closingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 40, y);
 
   if (typeof buildPdfFromCanvas === "function") {
     buildPdfFromCanvas(canvas, `Ledger_Head_Report_${repLedgerFilterId || "all"}_${new Date().toISOString().slice(0, 10)}.pdf`);
@@ -6658,7 +6753,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.08: Universal OK, Successfully Popup (Admin Portal)
+// V31.09: Universal OK, Successfully Popup (Admin Portal)
 let _adminOkTimer = null;
 function showAdminOkPopup(message) {
   const modal = document.getElementById("adminOkModal");
