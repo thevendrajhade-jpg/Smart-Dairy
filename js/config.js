@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbx6veaqar1vmtpOkyepibhYrbTsleJ233AIJbw7Ln0m1X4Kzk1T8W1MWtnUB7TBbvEg/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycby-KMoOOtpG9in5ro8ItaWNmkErk4IA7pqjEmBPxKNsxbGrcyVpy-_GXpgq2A8HHf0g/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbx6veaqar1vmtpOk
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.07 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.08 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.07)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.08)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -823,14 +823,15 @@ function doPost(e) {
         autoRef: "KHATA-CF-" + (payload.cfOrderId || new Date().getTime()),
         date: payload.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd"),
         voucherNo: payload.cfOrderId || ("CF-" + new Date().getTime().toString().slice(-6)),
-        type: "Receipt",
-        ledgerId: "LH-CREDIT-REC",
-        ledgerName: "Credit Buyer Recovery",
-        accountId: "ACC-BANK",
-        accountName: "Bank / UPI (Cashfree)",
+        type: "Contra",
+        ledgerId: "ACC-BANK1",
+        ledgerName: "SBI Dairy Current A/c (Cashfree)",
+        accountId: "LH-CREDIT-REC",
+        accountName: "Credit Buyer Recovery",
         amount: Number(amt.toFixed(2)),
-        party: String(payload.buyerName || payload.buyerId),
-        narration: "Cashfree Khata Due Payment • " + (payload.cfPaymentId ? ("CF:" + payload.cfPaymentId) : (payload.cfOrderId || ""))
+        party: String(payload.buyerName || payload.buyerId) + (payload.buyerId ? (" (" + payload.buyerId + ")") : ""),
+        narration: "Cashfree Khata Due Payment • " + (payload.cfPaymentId ? ("CF:" + payload.cfPaymentId) : (payload.cfOrderId || "")),
+        staffId: String(payload.buyerId || "").trim()
       };
       upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
       return jsonResponse({ status: "success", action: "recordCashfreeKhataPayment", newKhataPaid: newPaid, journalEntry: jeObj, version: bumpSheetVersion() });
@@ -1546,7 +1547,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.07: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.08: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);

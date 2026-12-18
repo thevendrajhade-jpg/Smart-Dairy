@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.07 (Sheet Sync)",
+        footerVer: "संस्करण: v31.08 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.07 (Sheet Sync)",
+        footerVer: "Version: v31.08 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -2675,7 +2675,7 @@
         const onlineRev = (data.onlineOrders || []).filter(o => inRange(o.date) && o.status === "Delivered").reduce((a, b) => a + (parseFloat(b.total)||0), 0);
         const entries = getJournalEntries().filter(e => inRange(e.date));
         const jExp = entries.filter(e => e.type === "Expense").reduce((a, b) => a + (parseFloat(b.amount)||0), 0);
-        const jRec = entries.filter(e => e.type === "Receipt").reduce((a, b) => a + (parseFloat(b.amount)||0), 0);
+        const jRec = entries.filter(isTrueIncomeReceiptEntry).reduce((a, b) => a + (parseFloat(b.amount)||0), 0);
         const net = (inhouseRev + onlineRev + jRec) - (milkCost + jExp);
         csvRows.push(["Period", "InHouse_Sales_INR", "Online_Delivered_INR", "Journal_Receipts_INR", "Milk_Purchase_INR", "Journal_Expenses_INR", "Combined_Net_Profit_INR"].join(","));
         csvRows.push([esc(bounds.label), inhouseRev.toFixed(2), onlineRev.toFixed(2), jRec.toFixed(2), milkCost.toFixed(2), jExp.toFixed(2), net.toFixed(2)].join(","));
@@ -3325,7 +3325,8 @@
       { id: "LH-OTHERINC", name: "Other Dairy Income", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" },
       { id: "LH-LOAN", name: "Dairy Working Capital Loan", group: "Liabilities", accountType: "Ledger", openingBalance: 0, accountNo: "" },
       { id: "LH-SNDBT", name: "Sundry Debtors", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "", parentLedgerId: "-" },
-      { id: "LH-COD-RECV", name: "COD Collection Receivables", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "EMP", parentLedgerId: "LH-SNDBT" }
+      { id: "LH-COD-RECV", name: "COD Collection Receivables", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "EMP", parentLedgerId: "LH-SNDBT" },
+      { id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" }
     ];
 
     function getLedgerHeads() {
@@ -3339,6 +3340,15 @@
         if (Array.isArray(arr) && arr.length > 0) {
           if (!arr.some(h => h && h.id === "LH-SNDBT")) arr.push({ id: "LH-SNDBT", name: "Sundry Debtors", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "", parentLedgerId: "-" });
           if (!arr.some(h => h && h.id === "LH-COD-RECV")) arr.push({ id: "LH-COD-RECV", name: "COD Collection Receivables", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "EMP", parentLedgerId: "LH-SNDBT" });
+          const credHead = arr.find(h => h && h.id === "LH-CREDIT-REC");
+          if (!credHead) {
+            arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
+          } else {
+            // V31.08: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            credHead.group = "Assets";
+            credHead.accountType = "Current Assets";
+            if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
+          }
           return arr;
         }
         return JSON.parse(JSON.stringify(DEFAULT_LEDGER_HEADS));
@@ -3370,6 +3380,14 @@
       document.getElementById("accWalletsPanel").style.display = tab === "wallets" ? "block" : "none";
       document.getElementById("accLedgersPanel").style.display = tab === "ledgers" ? "block" : "none";
       renderAccountsTab();
+    }
+
+    function isTrueIncomeReceiptEntry(e) {
+      if (!e || e.type !== "Receipt") return false;
+      const aRef = String(e.autoRef || "");
+      if (e.ledgerId === "LH-SALES" && (aRef.startsWith("INHOUSE-") || aRef.startsWith("ONLINE-") || aRef.startsWith("COD-DELIV-"))) return false;
+      if (e.ledgerId === "LH-CREDIT-REC" || e.accountId === "LH-CREDIT-REC" || e.accountId === "LH-COD-RECV") return false;
+      return true;
     }
 
     function isDebitNormalGroup(headObj) {
@@ -3841,7 +3859,7 @@
       const onlineRev = deliveredOnline.reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
       const entries = getJournalEntries().filter(e => (e.date || "") >= cutoffISO);
       const journalExp = entries.filter(e => e.type === "Expense").reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-      const journalRec = entries.filter(e => e.type === "Receipt").reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+      const journalRec = entries.filter(isTrueIncomeReceiptEntry).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
       if (activeReportModule === "online") {
         extraPanel.style.display = "block";
@@ -4100,7 +4118,7 @@
       const onlineRev = deliveredOnline.reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
       const entries = getJournalEntries().filter(e => inRange(e.date));
       const journalExp = entries.filter(e => e.type === "Expense").reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-      const journalRec = entries.filter(e => e.type === "Receipt").reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+      const journalRec = entries.filter(isTrueIncomeReceiptEntry).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
       let totalMilk = 0, cowMilk = 0, buffMilk = 0, purchaseCost = 0;
       const memberPurchases = {};
@@ -4452,11 +4470,32 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper
+    // 4. Auto-Accounts Sync Helper (V31.08: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    function resolveCreditPartySubLedger(partyName) {
+      const raw = String(partyName || "").trim();
+      const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
+      if (idMatch) return idMatch[1].toUpperCase();
+      const low = raw.toLowerCase();
+      const data = (typeof getAppData === "function" ? getAppData() : {}) || {};
+      const buyer = (data.buyers || []).find(b => b && (
+        String(b.id || "").toLowerCase() === low ||
+        String(b.name || "").trim().toLowerCase() === low ||
+        (b.phone && raw.includes(String(b.phone).trim()))
+      ));
+      if (buyer && buyer.id) return String(buyer.id);
+      const member = (data.members || []).find(m => m && (
+        String(m.id || "").toLowerCase() === low ||
+        String(m.name || "").trim().toLowerCase() === low ||
+        (m.phone && raw.includes(String(m.phone).trim()))
+      ));
+      if (member && member.id) return String(member.id);
+      return raw || "CREDIT-BUYER";
+    }
+
     function recordAutoSaleJournal(refId, dateStr, paymentMode, amount, partyName, desc) {
       if (!amount || amount <= 0) return;
       const pm = String(paymentMode || "").toLowerCase();
-      if (pm.includes("credit") || pm.includes("khata") || pm.includes("उधार")) return;
+      const isCredit = pm.includes("credit") || pm.includes("khata") || pm.includes("उधार") || pm.includes("baki");
       const heads = getLedgerHeads();
       if (!heads.some(h => h.id === "LH-SALES")) {
         heads.unshift({ id: "LH-SALES", name: "Dairy Counter & Online Sales", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" });
@@ -4464,6 +4503,29 @@
       }
       const entries = getJournalEntries();
       if (entries.some(e => e.autoRef === refId)) return;
+
+      if (isCredit) {
+        // Step 1 Double-Entry: Dr LH-CREDIT-REC (Sundry Debtors Receivable) / Cr LH-SALES (Income booked once)
+        const subLedger = resolveCreditPartySubLedger(partyName);
+        entries.unshift({
+          id: "JE-" + Date.now() + Math.floor(Math.random() * 100),
+          autoRef: refId,
+          date: dateStr || new Date().toISOString().slice(0, 10),
+          voucherNo: "CRD-" + String(refId).slice(-4),
+          type: "Receipt",
+          ledgerId: "LH-SALES",
+          ledgerName: "Dairy Counter & Online Sales",
+          accountId: "LH-CREDIT-REC",
+          accountName: "Credit Buyer Recovery",
+          amount: parseFloat(amount.toFixed(2)),
+          party: partyName || subLedger,
+          narration: (desc || "Credit / Baki Sale") + " • Sub-Ledger: " + subLedger,
+          staffId: subLedger
+        });
+        safeSetStorage("dairy_erp_journal_entries", JSON.stringify(entries));
+        return;
+      }
+
       const accId = pm.includes("upi") ? (heads.find(h => h.accountType === "Wallet" || h.accountType === "Bank")?.id || "ACC-WAL1") : (heads.find(h => h.accountType === "Cash")?.id || "ACC-CASH");
       const accObj = heads.find(h => h.id === accId) || { name: accId };
       entries.unshift({
@@ -5011,12 +5073,8 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Ensure Credit Buyer Recovery ledger head exists & create Receipt entry in Journal_Entries
+  // Step 2 Double-Entry (V31.08 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
-  if (!heads.some(h => h.id === "LH-CREDIT-REC")) {
-    heads.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Income", accountType: "Ledger", openingBalance: 0, accountNo: "" });
-    safeSetStorage("dairy_erp_ledger_heads", JSON.stringify(heads));
-  }
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
   entries.unshift({
@@ -5024,21 +5082,26 @@ function handleSaveCreditBuyerReceipt(e) {
     autoRef: "CBREC-" + buyerId + "-" + Date.now(),
     date,
     voucherNo: "CR-" + (entries.length + 101),
-    type: "Receipt",
-    ledgerId: "LH-CREDIT-REC",
-    ledgerName: "Credit Buyer Recovery",
-    accountId: accId,
-    accountName: accObj.name,
+    type: "Contra",
+    ledgerId: accId,
+    ledgerName: accObj.name,
+    accountId: "LH-CREDIT-REC",
+    accountName: "Credit Buyer Recovery",
     amount: parseFloat(amt.toFixed(2)),
     party: `${buyer.name} (${buyer.id})`,
-    narration: note || "Credit Sales Amount Received"
+    narration: (note || "Credit / Baki Payment Received") + ` • Sub-Ledger: ${buyer.id}`,
+    staffId: String(buyer.id)
   });
   saveJournalEntries(entries);
 
   document.getElementById("cbAmount").value = "";
   document.getElementById("cbNote").value = "";
   renderAccountsTab();
-  showToast(`Received ₹${amt.toFixed(2)} from ${buyer.name} & synced to Journal!`, "💰");
+  if (typeof showAdminOkPopup === "function") {
+    showAdminOkPopup(`₹${amt.toFixed(2)} received from ${buyer.name} (${buyer.id}) → ${accObj.name} Dr / LH-CREDIT-REC Cr!`);
+  } else {
+    showToast(`Received ₹${amt.toFixed(2)} from ${buyer.name} & synced to Journal!`, "💰");
+  }
 }
 
 const _v17RenderAccountsTab = renderAccountsTab;
@@ -6064,7 +6127,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.07: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.08: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6595,7 +6658,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.07: Universal OK, Successfully Popup (Admin Portal)
+// V31.08: Universal OK, Successfully Popup (Admin Portal)
 let _adminOkTimer = null;
 function showAdminOkPopup(message) {
   const modal = document.getElementById("adminOkModal");
