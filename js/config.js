@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxG47MeHi2umFwsLn7_nH6TI3WxkZbyvjIoArjIduUaWZSw4SzHwlDdQB0k_offiCXT/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbwl1PO5_ZT4ujAw8FwDJ4VQ1BmMV_HrmO_xhzMIGL95MBs16XPty6sfAQWKwZ4q-Drx/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxG47MeHi2umFwsL
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.12 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.13 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.12)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.13)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1547,7 +1547,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.12: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.13: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -1973,7 +1973,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.12: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.13: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2014,6 +2014,58 @@ function cleanupLegacyCodDuplicates() {
   if (totalDeleted > 0) bumpSheetVersion();
   Logger.log("cleanupLegacyCodDuplicates removed " + totalDeleted + " legacy duplicate COD rows.");
   return { status: "success", deletedCount: totalDeleted };
+}
+
+// V31.13: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+function backfillMissingVerifiedDepositJes() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var deposits = sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"));
+  var existingJes = sheetToObjects(ss.getSheetByName("Journal_Entries"));
+  var jeMap = {};
+  existingJes.forEach(function(j) { if (j && j.id) jeMap[String(j.id)] = true; });
+  var restored = 0;
+
+  deposits.forEach(function(d) {
+    if (!d || String(d.status || "").toLowerCase() !== "verified") return;
+    var depId = String(d.id || "").trim();
+    var amt = Number((parseFloat(d.amount || "0") || 0).toFixed(2));
+    if (!depId || amt <= 0) return;
+    var jeId = String(d.journalRef || ("JE-DEP-" + depId)).trim();
+    if (jeMap[jeId]) return;
+
+    var depStaff = findStaffByIdOrName_(ss, d.riderId, d.riderName);
+    var codSubLedger = String(d.codLedgerId || getRiderCodLedgerId_(depStaff) || (String(d.riderId || d.riderName || "RIDER").trim() + "-COD-RECV")).trim();
+    var riderLabel = String(d.riderName || (depStaff && depStaff.name) || d.riderId || "Delivery Boy").trim();
+    var orderIds = [];
+    try {
+      var parsed = typeof d.orderIdsJson === "string" ? JSON.parse(d.orderIdsJson) : d.orderIdsJson;
+      if (Array.isArray(parsed)) orderIds = parsed.map(String);
+    } catch (e) {}
+
+    var jeObj = {
+      id: jeId,
+      autoRef: "RIDER-DEP-" + depId,
+      date: String(d.date || Utilities.formatDate(new Date(), tz, "yyyy-MM-dd")).slice(0, 10),
+      voucherNo: depId,
+      type: "Contra",
+      ledgerId: "ACC-CASH",
+      ledgerName: "Cash in Hand",
+      accountId: "LH-COD-RECV",
+      accountName: "COD Collection Receivables",
+      amount: amt,
+      party: riderLabel + " (" + codSubLedger + ")",
+      narration: "Verified COD cash deposit " + depId + (orderIds.length ? " • Orders: " + orderIds.join(", ") : ""),
+      staffId: codSubLedger
+    };
+    upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+    jeMap[jeId] = true;
+    restored++;
+  });
+
+  if (restored > 0) bumpSheetVersion();
+  Logger.log("backfillMissingVerifiedDepositJes restored " + restored + " verified COD deposit Contra JEs.");
+  return { status: "success", restoredCount: restored };
 }
 `;
 

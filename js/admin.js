@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.12 (Sheet Sync)",
+        footerVer: "संस्करण: v31.13 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.12 (Sheet Sync)",
+        footerVer: "Version: v31.13 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3344,7 +3344,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.12: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.13: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3382,7 +3382,7 @@
       renderAccountsTab();
     }
 
-    // V31.12: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.13: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4509,7 +4509,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.12: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.13: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4544,7 +4544,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.12 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.13 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5171,7 +5171,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.12 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.13 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6207,12 +6207,17 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    if (json.journalEntry) {
-      data.journalEntries = Array.isArray(data.journalEntries) ? data.journalEntries : [];
-      if (!data.journalEntries.some(j => String(j.id) === String(json.journalEntry.id))) {
-        data.journalEntries.unshift(json.journalEntry);
+    // V31.13 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
+    const mergeJe = (je) => {
+      if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
+        localJes.unshift(je);
       }
-    }
+    };
+    if (Array.isArray(json.codJournalEntries)) json.codJournalEntries.forEach(mergeJe);
+    if (json.journalEntry) mergeJe(json.journalEntry);
+    safeSetStorage("dairy_erp_journal_entries", JSON.stringify(localJes));
+    data.journalEntries = localJes;
     saveAppData(data);
     renderOnlineOrdersTab();
     if (typeof renderAccountsTab === "function") renderAccountsTab();
@@ -6225,7 +6230,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.12: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.13: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6832,14 +6837,17 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    data.journalEntries = Array.isArray(data.journalEntries) ? data.journalEntries : [];
+    // V31.13 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
-      if (je && je.id && !data.journalEntries.some(j => String(j.id) === String(je.id))) {
-        data.journalEntries.unshift(je);
+      if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
+        localJes.unshift(je);
       }
     };
     if (Array.isArray(json.codJournalEntries)) json.codJournalEntries.forEach(addJe);
     if (json.journalEntry) addJe(json.journalEntry);
+    safeSetStorage("dairy_erp_journal_entries", JSON.stringify(localJes));
+    data.journalEntries = localJes;
 
     saveAppData(data);
     if (typeof renderOnlineOrdersTab === "function") renderOnlineOrdersTab();
@@ -6851,7 +6859,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.12: Universal OK, Successfully Popup (Admin Portal)
+// V31.13: Universal OK, Successfully Popup (Admin Portal)
 let _adminOkTimer = null;
 function showAdminOkPopup(message) {
   const modal = document.getElementById("adminOkModal");
