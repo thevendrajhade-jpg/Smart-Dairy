@@ -336,9 +336,11 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 90;
+  z-index: 1000;
 }
 .modal-backdrop.open { display: flex; }
+#deliveryConfirmModal { z-index: 1200; }
+#deliveryOkModal { z-index: 1300; }
 .modal-box {
   width: 100%;
   max-width: 440px;
@@ -421,7 +423,7 @@ body {
   opacity: 0;
   pointer-events: none;
   transition: all 0.25s ease;
-  z-index: 120;
+  z-index: 1400;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 

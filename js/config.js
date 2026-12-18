@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxNTh1doZo3ktdVxA3z-aHAjplU986_v5fcKjmX4vSwpr8TjUGbVqrs8bsYIMndckRk/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz2YfZmt9sBindyr1kJhvfrBWXImAlPErz2eD5s50UR_pZGNc-sXILKlWdulECijSwH/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -832,7 +832,8 @@ function doPost(e) {
         party: String(payload.buyerName || payload.buyerId),
         narration: "Cashfree Khata Due Payment • " + (payload.cfPaymentId ? ("CF:" + payload.cfPaymentId) : (payload.cfOrderId || ""))
       };
-      upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+      var backfilledCodJes = ensureMissingCodDelivJes_(ss, depOrderIds, depCodSubLedger, depRiderLabel, tz);
+  upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
       return jsonResponse({ status: "success", action: "recordCashfreeKhataPayment", newKhataPaid: newPaid, journalEntry: jeObj, version: bumpSheetVersion() });
     }
 
@@ -861,6 +862,10 @@ function doPost(e) {
 
     if (action === "verifyCashDeposit") {
       return jsonResponse(verifyCashDeposit(ss, payload));
+    }
+
+    if (action === "receiveRiderCashDirectly") {
+      return jsonResponse(receiveRiderCashDirectly(ss, payload));
     }
 
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
@@ -1742,9 +1747,121 @@ function verifyCashDeposit(ss, payload) {
     depositId: depId,
     verifiedAt: verifiedAt,
     journalEntry: jeObj,
+    codJournalEntries: backfilledCodJes,
     version: bumpSheetVersion()
   };
 }
+function ensureMissingCodDelivJes_(ss, orderIds, codSubLedger, riderLabel, tz) {
+  var created = [];
+  if (!Array.isArray(orderIds) || orderIds.length === 0) return created;
+  var orders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var existingJes = sheetToObjects(ss.getSheetByName("Journal_Entries"));
+  var jeMap = {};
+  existingJes.forEach(function(j) { if (j && j.id) jeMap[String(j.id)] = true; });
+  var ordMap = {};
+  orders.forEach(function(o) { if (o && o.id) ordMap[String(o.id)] = o; });
+  var todayStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+
+  orderIds.forEach(function(oidRaw) {
+    var oid = String(oidRaw || "").trim();
+    if (!oid) return;
+    var jeId = "JE-COD-" + oid;
+    if (jeMap[jeId]) return;
+    var o = ordMap[oid];
+    if (!o) return;
+    var amt = Number((parseFloat(o.total || "0") || 0).toFixed(2));
+    if (amt <= 0) return;
+    var jeCodObj = {
+      id: jeId,
+      autoRef: "COD-DELIV-" + oid,
+      date: todayStr,
+      voucherNo: oid,
+      type: "Receipt",
+      ledgerId: "LH-SALES",
+      ledgerName: "Dairy Counter & Online Sales",
+      accountId: "LH-COD-RECV",
+      accountName: "COD Collection Receivables",
+      amount: amt,
+      party: riderLabel + " (" + codSubLedger + ")",
+      narration: "COD collected on delivery • " + oid + " • Sub-ledger: " + codSubLedger,
+      staffId: codSubLedger
+    };
+    upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeCodObj);
+    jeMap[jeId] = true;
+    created.push(jeCodObj);
+  });
+  return created;
+}
+
+function receiveRiderCashDirectly(ss, payload) {
+  var amt = parseFloat(payload.amount || "0") || 0;
+  if (amt <= 0) return { status: "error", message: "Receive amount must be greater than Rs. 0." };
+  var orderIds = Array.isArray(payload.orderIds) ? payload.orderIds.map(String) : [];
+  var depStaff = findStaffByIdOrName_(ss, payload.riderId, payload.riderName);
+  var codSubLedger = String(payload.subLedger || getRiderCodLedgerId_(depStaff) || (String(payload.riderId || payload.riderName || "RIDER").trim() + "-COD-RECV")).trim();
+  var riderLabel = String(payload.riderName || (depStaff && depStaff.name) || payload.riderId || "Delivery Boy").trim();
+  var riderId = String(payload.riderId || (depStaff && depStaff.id) || "").trim();
+  var riderPhone = String((depStaff && depStaff.phone) || "").trim();
+  var verifiedBy = String(payload.verifiedBy || "Admin").trim();
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var now = new Date();
+  var dateStr = Utilities.formatDate(now, tz, "yyyy-MM-dd");
+  var timeStr = Utilities.formatDate(now, tz, "HH:mm");
+  var verifiedAt = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm");
+  var depId = "DEP-" + now.getTime().toString().slice(-8);
+  var jeId = "JE-DEP-" + depId;
+
+  var backfilledCodJes = ensureMissingCodDelivJes_(ss, orderIds, codSubLedger, riderLabel, tz);
+
+  var jeObj = {
+    id: jeId,
+    autoRef: "RIDER-DEP-" + depId,
+    date: dateStr,
+    voucherNo: depId,
+    type: "Contra",
+    ledgerId: "ACC-CASH",
+    ledgerName: "Cash in Hand",
+    accountId: "LH-COD-RECV",
+    accountName: "COD Collection Receivables",
+    amount: Number(amt.toFixed(2)),
+    party: riderLabel + " (" + codSubLedger + ")",
+    narration: "Direct COD cash received at counter " + depId + (orderIds.length ? " • Orders: " + orderIds.join(", ") : ""),
+    staffId: codSubLedger
+  };
+  upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+
+  var depObj = {
+    id: depId,
+    date: dateStr,
+    time: timeStr,
+    riderId: riderId,
+    riderName: riderLabel,
+    riderPhone: riderPhone,
+    amount: Number(amt.toFixed(2)),
+    orderIdsJson: JSON.stringify(orderIds),
+    status: "Verified",
+    verifiedBy: verifiedBy,
+    verifiedAt: verifiedAt,
+    journalRef: jeId,
+    note: String(payload.note || "Direct counter cash received by Admin").trim()
+  };
+  upsertRow(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, "id", depObj);
+
+  ensureSheetHeader(ss, "Online_Orders", "depositId");
+  orderIds.forEach(function(oid) {
+    updateFieldById(ss, "Online_Orders", "id", oid, "depositId", depId);
+  });
+
+  return {
+    status: "success",
+    action: "receiveRiderCashDirectly",
+    deposit: depObj,
+    journalEntry: jeObj,
+    codJournalEntries: backfilledCodJes,
+    version: bumpSheetVersion()
+  };
+}
+
 `;
 
     function getSyncConfig() {

@@ -6133,7 +6133,7 @@ function renderCodCollectionPanel() {
 
   function ensureRider(key, name, subLedger) {
     if (!riderMap[key]) {
-      riderMap[key] = { subLedger, name: name || "Delivery Boy", orders: 0, collected: 0, pendingVerify: 0, verified: 0 };
+      riderMap[key] = { subLedger, riderId: "", name: name || "Delivery Boy", orders: 0, orderIds: [], collected: 0, pendingVerify: 0, verified: 0 };
     }
     return riderMap[key];
   }
@@ -6146,7 +6146,9 @@ function renderCodCollectionPanel() {
     const amt = parseFloat(o.total || 0) || 0;
     const subLedger = getRiderCodSubLedgerLabel(o.deliveryBoyId, o.deliveryBoy, staffList);
     const r = ensureRider(subLedger, o.deliveryBoy || "Delivery Boy", subLedger);
+    if (!r.riderId && o.deliveryBoyId) r.riderId = String(o.deliveryBoyId);
     r.orders += 1;
+    if (o.id && !o.depositId) r.orderIds.push(String(o.id));
     r.collected += amt;
     totalCollected += amt;
   });
@@ -6190,7 +6192,7 @@ function renderCodCollectionPanel() {
 
   const riderRows = Object.values(riderMap);
   if (riderRows.length === 0) {
-    riderTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:16px;">No COD collections recorded yet.</td></tr>';
+    riderTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:16px;">No COD collections recorded yet.</td></tr>';
   } else {
     riderTbody.innerHTML = riderRows.map(r => {
       const due = Math.max(0, r.collected - r.verified);
@@ -6203,6 +6205,11 @@ function renderCodCollectionPanel() {
           <td style="color:#b45309;font-weight:700;">₹${r.pendingVerify.toFixed(2)}</td>
           <td style="color:#15803d;font-weight:700;">₹${r.verified.toFixed(2)}</td>
           <td style="color:${due > 0 ? '#dc2626' : '#15803d'};font-weight:700;">₹${due.toFixed(2)}</td>
+          <td>${(due > 0 && r.pendingVerify <= 0)
+            ? `<button type="button" class="btn btn-success btn-sm" onclick="receiveRiderCodDirectlyAdmin('${escapeHtml(r.subLedger)}')">💵 Receive Cash</button>`
+            : (r.pendingVerify > 0
+              ? `<small style="color:#b45309;font-weight:600;">Verify Below ↓</small>`
+              : `<small style="color:#15803d;font-weight:600;">✓ Settled</small>`)}</td>
         </tr>
       `;
     }).join("");
@@ -6494,5 +6501,91 @@ function downloadLedgerDatePdf() {
 
   if (typeof buildPdfFromCanvas === "function") {
     buildPdfFromCanvas(canvas, `Ledger_Head_Report_${repLedgerFilterId || "all"}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  }
+}
+
+async function receiveRiderCodDirectlyAdmin(subLedger) {
+  const data = getAppData() || {};
+  const orders = Array.isArray(data.onlineOrders) ? data.onlineOrders : [];
+  const deposits = Array.isArray(data.riderCashDeposits) ? data.riderCashDeposits : [];
+  const staffList = Array.isArray(data.staffDirectory) ? data.staffDirectory : [];
+
+  const matchedOrders = orders.filter(o => {
+    if (!o) return false;
+    const isCod = String(o.paymentMode || "").toUpperCase().includes("COD") || String(o.paymentMethod || "").toUpperCase().includes("COD");
+    const isCollected = String(o.status || "") === "Delivered" && (o.codCollected === true || String(o.codCollected || "").toLowerCase() === "true");
+    if (!isCod || !isCollected) return false;
+    const sl = getRiderCodSubLedgerLabel(o.deliveryBoyId, o.deliveryBoy, staffList);
+    return sl === subLedger;
+  });
+
+  const undeposited = matchedOrders.filter(o => !o.depositId);
+  const targetOrders = undeposited.length > 0 ? undeposited : matchedOrders;
+  const totalCollected = matchedOrders.reduce((s, o) => s + (parseFloat(o.total || 0) || 0), 0);
+  const totalVerified = deposits
+    .filter(d => d && String(d.status || "").toLowerCase() === "verified" && getRiderCodSubLedgerLabel(d.riderId, d.riderName, staffList) === subLedger)
+    .reduce((s, d) => s + (parseFloat(d.amount || 0) || 0), 0);
+  const dueAmt = Number(Math.max(0, totalCollected - totalVerified).toFixed(2));
+  if (dueAmt <= 0) {
+    showToast("No pending COD balance due for " + subLedger);
+    return;
+  }
+
+  const riderName = (targetOrders[0] && targetOrders[0].deliveryBoy) || subLedger;
+  const riderId = (targetOrders[0] && targetOrders[0].deliveryBoyId) || "";
+  const orderIds = targetOrders.map(o => String(o.id)).filter(Boolean);
+  const msg = `Confirm received ₹${dueAmt.toFixed(2)} COD Cash from ${riderName} (${subLedger})?\n\nOrders: ${orderIds.join(", ") || "-"}\nThis will add ₹${dueAmt.toFixed(2)} to Admin Cash-in-Hand (ACC-CASH Dr / LH-COD-RECV Cr).`;
+  const ok = (typeof showConfirmModal === "function") ? await showConfirmModal(msg, false) : true;
+  if (!ok) return;
+
+  const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
+  const url = cfg && cfg.url ? cfg.url : "";
+  if (!url) {
+    showToast("Google Sheet URL not configured!");
+    return;
+  }
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "receiveRiderCashDirectly",
+        subLedger,
+        riderId,
+        riderName,
+        amount: dueAmt,
+        orderIds,
+        verifiedBy: "Admin",
+        note: "Direct counter cash received by Admin"
+      })
+    });
+    const json = await res.json();
+    if (json.status !== "success") {
+      showToast("Receive failed: " + (json.message || "Error"));
+      return;
+    }
+    if (json.deposit) {
+      data.riderCashDeposits = Array.isArray(data.riderCashDeposits) ? data.riderCashDeposits : [];
+      data.riderCashDeposits.unshift(json.deposit);
+      orderIds.forEach(oid => {
+        const o = (data.onlineOrders || []).find(x => String(x.id) === oid);
+        if (o) o.depositId = json.deposit.id;
+      });
+    }
+    data.journalEntries = Array.isArray(data.journalEntries) ? data.journalEntries : [];
+    const addJe = (je) => {
+      if (je && je.id && !data.journalEntries.some(j => String(j.id) === String(je.id))) {
+        data.journalEntries.unshift(je);
+      }
+    };
+    if (Array.isArray(json.codJournalEntries)) json.codJournalEntries.forEach(addJe);
+    if (json.journalEntry) addJe(json.journalEntry);
+
+    saveAppData(data);
+    if (typeof renderOnlineOrdersTab === "function") renderOnlineOrdersTab();
+    if (typeof renderAccountsTab === "function") renderAccountsTab();
+    if (typeof showAdminOkPopup === "function") showAdminOkPopup(`₹${dueAmt.toFixed(2)} received from ${riderName} & added to Admin Cash-in-Hand!`);
+    else showToast(`₹${dueAmt.toFixed(2)} received & added to Admin Cash-in-Hand!`, "✅");
+  } catch (err) {
+    showToast("Receive error: " + err.message);
   }
 }
