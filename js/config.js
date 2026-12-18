@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz2YfZmt9sBindyr1kJhvfrBWXImAlPErz2eD5s50UR_pZGNc-sXILKlWdulECijSwH/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbx6veaqar1vmtpOkyepibhYrbTsleJ233AIJbw7Ln0m1X4Kzk1T8W1MWtnUB7TBbvEg/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz2YfZmt9sBindyr
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.06 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.07 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -144,7 +144,7 @@ var SHEET_HEADERS = {
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
-  riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note"]
+  riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note", "parentLedgerId", "codLedgerId", "closingBalance"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.06)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.07)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -832,8 +832,7 @@ function doPost(e) {
         party: String(payload.buyerName || payload.buyerId),
         narration: "Cashfree Khata Due Payment • " + (payload.cfPaymentId ? ("CF:" + payload.cfPaymentId) : (payload.cfOrderId || ""))
       };
-      var backfilledCodJes = ensureMissingCodDelivJes_(ss, depOrderIds, depCodSubLedger, depRiderLabel, tz);
-  upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+      upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
       return jsonResponse({ status: "success", action: "recordCashfreeKhataPayment", newKhataPaid: newPaid, journalEntry: jeObj, version: bumpSheetVersion() });
     }
 
@@ -1547,7 +1546,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.06: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.07: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -1640,6 +1639,46 @@ function findStaffByIdOrName_(ss, riderId, riderName) {
   return null;
 }
 
+function computeRiderClosingDue_(ss, riderId, riderName, riderPhone) {
+  var rid = String(riderId || "").trim();
+  var rnm = String(riderName || "").trim().toLowerCase();
+  var rph = String(riderPhone || "").replace(/\\D/g, "").slice(-10);
+
+  function matchesRider(oId, oName, oPhone) {
+    var oid = String(oId || "").trim();
+    var onm = String(oName || "").trim().toLowerCase();
+    var oph = String(oPhone || "").replace(/\\D/g, "").slice(-10);
+    if (rid && oid && oid === rid) return true;
+    if (rph && oph && oph === rph) return true;
+    if (rnm && onm && onm === rnm) return true;
+    return false;
+  }
+
+  var orders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var totalCollected = 0;
+  orders.forEach(function(o) {
+    if (!o) return;
+    var pMode = String(o.paymentMode || o.paymentMethod || "").toUpperCase();
+    var isCod = pMode.indexOf("COD") >= 0;
+    var isDeliv = String(o.status || "") === "Delivered";
+    var isCol = (o.codCollected === true || String(o.codCollected || "").toLowerCase() === "true");
+    if (!isCod || !isDeliv || !isCol) return;
+    if (!matchesRider(o.deliveryBoyId, o.deliveryBoy, o.deliveryBoyPhone)) return;
+    totalCollected += (parseFloat(o.total || "0") || 0);
+  });
+
+  var deposits = sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"));
+  var totalVerified = 0;
+  deposits.forEach(function(d) {
+    if (!d) return;
+    if (String(d.status || "").toLowerCase() !== "verified") return;
+    if (!matchesRider(d.riderId, d.riderName, d.riderPhone)) return;
+    totalVerified += (parseFloat(d.amount || "0") || 0);
+  });
+
+  return Number(Math.max(0, totalCollected - totalVerified).toFixed(2));
+}
+
 function requestCashDeposit(ss, payload) {
   var auth = authenticateRider(ss, payload.phone, payload.pin);
   if (!auth.ok) return { status: "error", message: auth.message };
@@ -1656,20 +1695,30 @@ function requestCashDeposit(ss, payload) {
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
   var now = new Date();
   var depId = "DEP-" + now.getTime().toString().slice(-8);
+  var rId = String(rider.id || "").trim();
+  var rName = String(rider.name || "").trim();
+  var rPhone = String(rider.phone || "").trim();
+  var codLedgerId = getRiderCodLedgerId_(rider) || ((rId || rName || "RIDER") + "-COD-RECV");
+  var closingDue = computeRiderClosingDue_(ss, rId, rName, rPhone);
+  if (closingDue <= 0) closingDue = Number(amt.toFixed(2));
+
   var depObj = {
     id: depId,
     date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
     time: Utilities.formatDate(now, tz, "HH:mm"),
-    riderId: String(rider.id || ""),
-    riderName: String(rider.name || ""),
-    riderPhone: String(rider.phone || ""),
+    riderId: rId,
+    riderName: rName,
+    riderPhone: rPhone,
     amount: Number(amt.toFixed(2)),
     orderIdsJson: JSON.stringify(orderIds),
     status: "Pending",
     verifiedBy: "",
     verifiedAt: "",
     journalRef: "",
-    note: String(payload.note || "Counter cash deposit submitted by rider").trim()
+    note: String(payload.note || "Counter cash deposit submitted by rider").trim(),
+    parentLedgerId: "LH-COD-RECV",
+    codLedgerId: codLedgerId,
+    closingBalance: closingDue
   };
 
   upsertRow(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, "id", depObj);
@@ -1711,7 +1760,7 @@ function verifyCashDeposit(ss, payload) {
   var verifiedAt = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm");
   var verifiedBy = String(payload.verifiedBy || "Admin").trim();
   var depStaff = findStaffByIdOrName_(ss, dep.riderId, dep.riderName);
-  var depCodSubLedger = getRiderCodLedgerId_(depStaff) || (String(dep.riderId || dep.riderName || "RIDER").trim() + "-COD-RECV");
+  var depCodSubLedger = getRiderCodLedgerId_(depStaff) || String(dep.codLedgerId || "").trim() || (String(dep.riderId || dep.riderName || "RIDER").trim() + "-COD-RECV");
   var depOrderIds = [];
   try {
     var parsedOids = typeof dep.orderIdsJson === "string" ? JSON.parse(dep.orderIdsJson) : dep.orderIdsJson;
@@ -1735,22 +1784,35 @@ function verifyCashDeposit(ss, payload) {
     staffId: depCodSubLedger
   };
 
+  var backfilledCodJes = ensureMissingCodDelivJes_(ss, depOrderIds, depCodSubLedger, depRiderLabel, tz);
   upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "parentLedgerId");
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "codLedgerId");
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "closingBalance");
   updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "status", "Verified");
   updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "verifiedBy", verifiedBy);
   updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "verifiedAt", verifiedAt);
   updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "journalRef", jeId);
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "parentLedgerId", "LH-COD-RECV");
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "codLedgerId", depCodSubLedger);
+
+  var closingBal = computeRiderClosingDue_(ss, dep.riderId, depRiderLabel, dep.riderPhone);
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "closingBalance", closingBal);
 
   return {
     status: "success",
     action: "verifyCashDeposit",
     depositId: depId,
     verifiedAt: verifiedAt,
+    parentLedgerId: "LH-COD-RECV",
+    codLedgerId: depCodSubLedger,
+    closingBalance: closingBal,
     journalEntry: jeObj,
     codJournalEntries: backfilledCodJes,
     version: bumpSheetVersion()
   };
 }
+
 function ensureMissingCodDelivJes_(ss, orderIds, codSubLedger, riderLabel, tz) {
   var created = [];
   if (!Array.isArray(orderIds) || orderIds.length === 0) return created;
@@ -1801,14 +1863,46 @@ function receiveRiderCashDirectly(ss, payload) {
   var codSubLedger = String(payload.subLedger || getRiderCodLedgerId_(depStaff) || (String(payload.riderId || payload.riderName || "RIDER").trim() + "-COD-RECV")).trim();
   var riderLabel = String(payload.riderName || (depStaff && depStaff.name) || payload.riderId || "Delivery Boy").trim();
   var riderId = String(payload.riderId || (depStaff && depStaff.id) || "").trim();
-  var riderPhone = String((depStaff && depStaff.phone) || "").trim();
+  var riderPhone = String((depStaff && depStaff.phone) || payload.riderPhone || "").trim();
   var verifiedBy = String(payload.verifiedBy || "Admin").trim();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
   var now = new Date();
   var dateStr = Utilities.formatDate(now, tz, "yyyy-MM-dd");
   var timeStr = Utilities.formatDate(now, tz, "HH:mm");
   var verifiedAt = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm");
-  var depId = "DEP-" + now.getTime().toString().slice(-8);
+
+  // Deduplicate: check if a Pending deposit already exists for this rider with overlapping orders or matching amount
+  var existingDeps = sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"));
+  var matchedPending = null;
+  var orderIdSet = {};
+  orderIds.forEach(function(oid) { orderIdSet[String(oid)] = true; });
+  for (var i = 0; i < existingDeps.length; i++) {
+    var ex = existingDeps[i];
+    if (!ex || String(ex.status || "").toLowerCase() !== "pending") continue;
+    var exRid = String(ex.riderId || "").trim();
+    var exName = String(ex.riderName || "").trim().toLowerCase();
+    var exPhone = String(ex.riderPhone || "").replace(/\\D/g, "").slice(-10);
+    var curPhone = riderPhone.replace(/\\D/g, "").slice(-10);
+    var sameRider = (riderId && exRid && exRid === riderId) ||
+                    (curPhone && exPhone && exPhone === curPhone) ||
+                    (riderLabel && exName && exName === riderLabel.toLowerCase());
+    if (!sameRider) continue;
+
+    var exOids = [];
+    try {
+      var pOids = typeof ex.orderIdsJson === "string" ? JSON.parse(ex.orderIdsJson) : ex.orderIdsJson;
+      if (Array.isArray(pOids)) exOids = pOids.map(String);
+    } catch (eEx) {}
+    var hasOverlap = exOids.some(function(oid) { return !!orderIdSet[oid]; });
+    var sameAmt = Math.abs((parseFloat(ex.amount || "0") || 0) - amt) < 0.01;
+    if (hasOverlap || sameAmt) {
+      matchedPending = ex;
+      if (exOids.length && orderIds.length === 0) orderIds = exOids;
+      break;
+    }
+  }
+
+  var depId = matchedPending ? String(matchedPending.id) : ("DEP-" + now.getTime().toString().slice(-8));
   var jeId = "JE-DEP-" + depId;
 
   var backfilledCodJes = ensureMissingCodDelivJes_(ss, orderIds, codSubLedger, riderLabel, tz);
@@ -1825,27 +1919,40 @@ function receiveRiderCashDirectly(ss, payload) {
     accountName: "COD Collection Receivables",
     amount: Number(amt.toFixed(2)),
     party: riderLabel + " (" + codSubLedger + ")",
-    narration: "Direct COD cash received at counter " + depId + (orderIds.length ? " • Orders: " + orderIds.join(", ") : ""),
+    narration: (matchedPending ? "Verified pending COD deposit " : "Direct COD cash received at counter ") + depId + (orderIds.length ? " • Orders: " + orderIds.join(", ") : ""),
     staffId: codSubLedger
   };
   upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeObj);
 
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "parentLedgerId");
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "codLedgerId");
+  ensureSheetHeader(ss, "Rider_Cash_Deposits", "closingBalance");
+
   var depObj = {
     id: depId,
-    date: dateStr,
-    time: timeStr,
-    riderId: riderId,
+    date: matchedPending ? String(matchedPending.date || dateStr) : dateStr,
+    time: matchedPending ? String(matchedPending.time || timeStr) : timeStr,
+    riderId: riderId || (matchedPending ? String(matchedPending.riderId || "") : ""),
     riderName: riderLabel,
-    riderPhone: riderPhone,
+    riderPhone: riderPhone || (matchedPending ? String(matchedPending.riderPhone || "") : ""),
     amount: Number(amt.toFixed(2)),
     orderIdsJson: JSON.stringify(orderIds),
     status: "Verified",
     verifiedBy: verifiedBy,
     verifiedAt: verifiedAt,
     journalRef: jeId,
-    note: String(payload.note || "Direct counter cash received by Admin").trim()
+    note: matchedPending
+      ? String(matchedPending.note || "Counter cash verified directly by Admin").trim()
+      : String(payload.note || "Direct counter cash received by Admin").trim(),
+    parentLedgerId: "LH-COD-RECV",
+    codLedgerId: codSubLedger,
+    closingBalance: 0
   };
   upsertRow(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, "id", depObj);
+
+  var closingBal = computeRiderClosingDue_(ss, depObj.riderId, depObj.riderName, depObj.riderPhone);
+  depObj.closingBalance = closingBal;
+  updateFieldById(ss, "Rider_Cash_Deposits", "id", depId, "closingBalance", closingBal);
 
   ensureSheetHeader(ss, "Online_Orders", "depositId");
   orderIds.forEach(function(oid) {
@@ -1855,13 +1962,13 @@ function receiveRiderCashDirectly(ss, payload) {
   return {
     status: "success",
     action: "receiveRiderCashDirectly",
+    deduplicatedPending: !!matchedPending,
     deposit: depObj,
     journalEntry: jeObj,
     codJournalEntries: backfilledCodJes,
     version: bumpSheetVersion()
   };
 }
-
 `;
 
     function getSyncConfig() {

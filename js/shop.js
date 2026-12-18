@@ -1168,7 +1168,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       syncSubToLocalErp(sub);
       postToSheet({ action: "upsertSubscription", subscription: sub });
       renderSubscriptionsView();
-      showToast("Subscription updated for today!");
+      showBuyerOkPopup("Subscription updated for today!");
     }
 
     function renderAccountView() {
@@ -1222,7 +1222,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       } catch (err) {}
       setCurrentBuyer(buyer);
       postToSheet({ action: "upsertBuyer", buyer });
-      showToast("Profile updated!");
+      showBuyerOkPopup("Profile updated successfully!");
     }
 
     function handleAddAddress(e) {
@@ -1236,10 +1236,10 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const item = { label: document.getElementById("addrLabel").value.trim(), full: document.getElementById("addrFull").value.trim(), gpsLink: gpsVal };
       if (editIdx !== "" && addrs[parseInt(editIdx)]) {
         addrs[parseInt(editIdx)] = item;
-        showToast("Address updated!");
+        showBuyerOkPopup("Address updated successfully!");
       } else {
         addrs.push(item);
-        showToast("Address saved!");
+        showBuyerOkPopup("Address saved successfully!");
       }
       buyer.addressesJson = JSON.stringify(addrs);
       setCurrentBuyer(buyer);
@@ -1905,3 +1905,23 @@ renderCatalog = function() {
     }
   });
 };
+
+// V31.07: Universal OK, Successfully Popup (Buyer Portal)
+let _buyerOkTimer = null;
+function showBuyerOkPopup(message) {
+  const modal = document.getElementById("buyerOkModal");
+  const msgEl = document.getElementById("buyerOkModalMsg");
+  if (!modal || !msgEl) {
+    if (typeof showToast === "function") showToast(message || "OK, Successfully!");
+    return;
+  }
+  msgEl.textContent = String(message || "Action completed successfully!");
+  modal.classList.add("open");
+  if (_buyerOkTimer) clearTimeout(_buyerOkTimer);
+  _buyerOkTimer = setTimeout(() => { closeBuyerOkPopup(); }, 2600);
+}
+function closeBuyerOkPopup() {
+  if (_buyerOkTimer) { clearTimeout(_buyerOkTimer); _buyerOkTimer = null; }
+  const modal = document.getElementById("buyerOkModal");
+  if (modal) modal.classList.remove("open");
+}

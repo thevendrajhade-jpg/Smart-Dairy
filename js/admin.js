@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.06 (Sheet Sync)",
+        footerVer: "संस्करण: v31.07 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.06 (Sheet Sync)",
+        footerVer: "Version: v31.07 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -6064,7 +6064,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.06: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.07: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6094,6 +6094,9 @@ setAccountsSubTab = function(tab) {
     if (el) el.style.display = (k === tab) ? "block" : "none";
   });
   renderAccountsTab();
+  if (tab === "cod-collection" && typeof pullFromGoogleSheet === "function") {
+    try { pullFromGoogleSheet(true); } catch (e) {}
+  }
 };
 
 const _v3106OrigRenderAccountsTab = renderAccountsTab;
@@ -6565,7 +6568,9 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
     }
     if (json.deposit) {
       data.riderCashDeposits = Array.isArray(data.riderCashDeposits) ? data.riderCashDeposits : [];
-      data.riderCashDeposits.unshift(json.deposit);
+      const existingDepIdx = data.riderCashDeposits.findIndex(d => String(d.id) === String(json.deposit.id));
+      if (existingDepIdx >= 0) data.riderCashDeposits[existingDepIdx] = json.deposit;
+      else data.riderCashDeposits.unshift(json.deposit);
       orderIds.forEach(oid => {
         const o = (data.onlineOrders || []).find(x => String(x.id) === oid);
         if (o) o.depositId = json.deposit.id;
@@ -6588,4 +6593,24 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   } catch (err) {
     showToast("Receive error: " + err.message);
   }
+}
+
+// V31.07: Universal OK, Successfully Popup (Admin Portal)
+let _adminOkTimer = null;
+function showAdminOkPopup(message) {
+  const modal = document.getElementById("adminOkModal");
+  const msgEl = document.getElementById("adminOkModalMsg");
+  if (!modal || !msgEl) {
+    if (typeof showToast === "function") showToast(message || "OK, Successfully!", "✅");
+    return;
+  }
+  msgEl.textContent = String(message || "Action completed successfully!");
+  modal.classList.add("open");
+  if (_adminOkTimer) clearTimeout(_adminOkTimer);
+  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, 2600);
+}
+function closeAdminOkPopup() {
+  if (_adminOkTimer) { clearTimeout(_adminOkTimer); _adminOkTimer = null; }
+  const modal = document.getElementById("adminOkModal");
+  if (modal) modal.classList.remove("open");
 }

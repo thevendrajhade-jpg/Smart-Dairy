@@ -497,5 +497,14 @@
   <script src="js/shop.js"></script>
   <script src="modules/support/buyer-support.js"></script>
   <script src="modules/payment/buyer-payment.js"></script>
+  <!-- V31.07: UNIVERSAL OK, SUCCESSFULLY MODAL (BUYER) -->
+  <div id="buyerOkModal" class="modal-backdrop" onclick="if(event.target===this) closeBuyerOkPopup()" style="z-index:10060;">
+    <div class="modal-card" style="max-width:340px; text-align:center; padding:24px 20px 18px; background:#fff; border-radius:14px;">
+      <div style="width:54px;height:54px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;margin:0 auto 10px;">✓</div>
+      <h3 style="margin:0 0 8px;color:#14532d;font-size:18px;">OK, Successfully!</h3>
+      <p id="buyerOkModalMsg" style="margin:0 0 16px;color:#334155;font-size:14px;line-height:1.45;"></p>
+      <button type="button" class="btn btn-primary" style="min-width:110px;font-weight:700;background:#16a34a;border-color:#16a34a;" onclick="closeBuyerOkPopup()">✓ OK</button>
+    </div>
+  </div>
 </body>
 </html>

@@ -1184,3 +1184,25 @@
 .assign-tick-badge.is-empty {
   display: none;
 }
+
+/* V31.07: Smooth horizontal scroll on COD Collection & universal tables */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#accCodCollectionPanel .table-wrap table {
+  min-width: 860px;
+}
+#accCodCollectionPanel th,
+#accCodCollectionPanel td {
+  white-space: nowrap;
+}
+#adminOkModal {
+  z-index: 1500;
+}
+#adminOkModal .modal-box {
+  max-width: 360px;
+  text-align: center;
+  padding: 26px 22px 20px;
+}
