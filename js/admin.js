@@ -5356,6 +5356,7 @@ function downloadCreditBuyersClosingPdf() {
 
 const _v18ExportReportToCSV = exportReportToCSV;
 exportReportToCSV = function() {
+  if (typeof activeReportModule !== "undefined" && activeReportModule === "ledger-date") { downloadLedgerDateCsv(); return; }
   if (typeof activeReportModule !== "undefined" && activeReportModule === "credit-os") {
     const summary = computeBuyerCreditSummary();
     const esc = v => '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"';
@@ -6064,6 +6065,16 @@ async function verifyCashDepositAdmin(depositId) {
 
 // ============================================================================
 // V31.06: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+
 // ============================================================================
 setAccountsSubTab = function(tab) {
   activeAccSubTab = tab;
@@ -6262,12 +6273,15 @@ function getFilteredLedgerDateRows() {
   const entries = getJournalEntries().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 
   const periodDays = document.getElementById("reportPeriodSelect")?.value || "30";
-  let fromD = repLedgerFromDate;
-  let toD = repLedgerToDate;
-  if (!fromD) {
+  const topFrom = (document.getElementById("repCustomFrom")?.value || "").trim();
+  const topTo = (document.getElementById("repCustomTo")?.value || "").trim();
+  let fromD = repLedgerFromDate || (periodDays === "custom" ? topFrom : "");
+  let toD = repLedgerToDate || (periodDays === "custom" ? topTo : "");
+  if (!fromD && periodDays !== "custom") {
     const dt = new Date();
     if (periodDays === "today") { /* today */ }
     else if (periodDays === "yesterday") { dt.setDate(dt.getDate() - 1); }
+    else if (periodDays === "tomorrow") { dt.setDate(dt.getDate() + 1); }
     else if (periodDays === "all") { dt.setTime(0); }
     else { dt.setDate(dt.getDate() - (parseInt(periodDays, 10) || 30)); }
     fromD = dt.toISOString().slice(0, 10);

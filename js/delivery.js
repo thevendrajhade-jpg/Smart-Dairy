@@ -547,7 +547,7 @@ function openCashDepositModal() {
   document.getElementById("depModalCount").textContent = String(currentDueCodOrders.length);
   const listEl = document.getElementById("depModalOrderList");
   if (listEl) {
-    listEl.innerHTML = currentDueCodOrders.map(o => `<div style="display:flex;justify-content:space-between;padding:2px 0;"><strong>${escapeHtml(String(o.id || ""))}</strong><span>₹${(parseFloat(o.total || 0) || 0).toFixed(2)}</span></div>`).join("");
+    listEl.innerHTML = currentDueCodOrders.map(o => `<div style="display:flex;justify-content:space-between;padding:2px 0;"><strong>${escHtml(String(o.id || ""))}</strong><span>₹${(parseFloat(o.total || 0) || 0).toFixed(2)}</span></div>`).join("");
   }
   document.getElementById("depNote").value = "";
   document.getElementById("cashDepositModal").classList.add("open");
