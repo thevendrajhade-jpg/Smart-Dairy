@@ -1206,3 +1206,12 @@
   text-align: center;
   padding: 26px 22px 20px;
 }
+
+/* V31.10: Smooth horizontal scroll on Module 7 Ledger Report table */
+#repExtraModulePanel .table-wrap table {
+  min-width: 960px;
+}
+#repExtraModulePanel .table-wrap th,
+#repExtraModulePanel .table-wrap td {
+  white-space: nowrap;
+}
