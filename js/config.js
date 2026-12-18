@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxmWvHEZ5mCVDYG6LcPO0_z8Y7a9wfOgyf2alIUFsvZAUcwvE9QdTyuMV6YrNHefpvm/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxG47MeHi2umFwsLn7_nH6TI3WxkZbyvjIoArjIduUaWZSw4SzHwlDdQB0k_offiCXT/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxmWvHEZ5mCVDYG6
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.11 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.12 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.11)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.12)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1547,7 +1547,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.11: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.12: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -1570,6 +1570,7 @@ function updateDeliveryStage(ss, payload) {
             narration: "COD collected on delivery • " + orderId + " • Sub-ledger: " + codSubLedger,
             staffId: codSubLedger
           };
+          removeLegacyOnlineCodJe_(ss, orderId);
           upsertRow(ss, "Journal_Entries", SHEET_HEADERS.journalEntries, "id", jeCodObj);
         }
       } catch (jeErr) {}
@@ -1828,6 +1829,7 @@ function ensureMissingCodDelivJes_(ss, orderIds, codSubLedger, riderLabel, tz) {
   orderIds.forEach(function(oidRaw) {
     var oid = String(oidRaw || "").trim();
     if (!oid) return;
+    removeLegacyOnlineCodJe_(ss, oid);
     var jeId = "JE-COD-" + oid;
     if (jeMap[jeId]) return;
     var o = ordMap[oid];
@@ -1969,6 +1971,49 @@ function receiveRiderCashDirectly(ss, payload) {
     codJournalEntries: backfilledCodJes,
     version: bumpSheetVersion()
   };
+}
+
+// V31.12: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+function removeLegacyOnlineCodJe_(ss, orderId) {
+  var oid = String(orderId || "").trim();
+  if (!oid) return 0;
+  var sheet = ss.getSheetByName("Journal_Entries");
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0].map(function(h) { return String(h || "").trim(); });
+  var autoRefCol = headers.indexOf("autoRef");
+  var vchCol = headers.indexOf("voucherNo");
+  var accCol = headers.indexOf("accountId");
+  var targetAutoRef = "ONLINE-" + oid;
+  var targetAutoVch = "AUTO-" + oid.slice(-4);
+  var deleted = 0;
+  for (var r = data.length - 1; r >= 1; r--) {
+    var aRef = autoRefCol >= 0 ? String(data[r][autoRefCol] || "").trim() : "";
+    var vch = vchCol >= 0 ? String(data[r][vchCol] || "").trim() : "";
+    var acc = accCol >= 0 ? String(data[r][accCol] || "").trim() : "";
+    if (aRef === targetAutoRef || (vch === targetAutoVch && acc === "ACC-CASH")) {
+      sheet.deleteRow(r + 1);
+      deleted++;
+    }
+  }
+  return deleted;
+}
+
+// Run once in Apps Script Editor to clean ALL old legacy ONLINE-ORD-xxxx duplicate rows for COD orders
+function cleanupLegacyCodDuplicates() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var orders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var totalDeleted = 0;
+  orders.forEach(function(o) {
+    if (!o || !o.id) return;
+    var pm = String(o.paymentMode || o.paymentMethod || "").toLowerCase();
+    if (pm.indexOf("cod") >= 0 || pm.indexOf("cash on delivery") >= 0) {
+      totalDeleted += removeLegacyOnlineCodJe_(ss, String(o.id));
+    }
+  });
+  if (totalDeleted > 0) bumpSheetVersion();
+  Logger.log("cleanupLegacyCodDuplicates removed " + totalDeleted + " legacy duplicate COD rows.");
+  return { status: "success", deletedCount: totalDeleted };
 }
 `;
 

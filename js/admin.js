@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.11 (Sheet Sync)",
+        footerVer: "संस्करण: v31.12 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.11 (Sheet Sync)",
+        footerVer: "Version: v31.12 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3344,7 +3344,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.11: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.12: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3380,6 +3380,45 @@
       document.getElementById("accWalletsPanel").style.display = tab === "wallets" ? "block" : "none";
       document.getElementById("accLedgersPanel").style.display = tab === "ledgers" ? "block" : "none";
       renderAccountsTab();
+    }
+
+    // V31.12: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    function filterOutLegacyCodDuplicateJes(entries) {
+      const list = Array.isArray(entries) ? entries : [];
+      const codOrderIds = new Set();
+      list.forEach(e => {
+        if (!e) return;
+        const aRef = String(e.autoRef || "").trim();
+        const idStr = String(e.id || "").trim();
+        if (aRef.startsWith("COD-DELIV-")) codOrderIds.add(aRef.slice("COD-DELIV-".length));
+        if (idStr.startsWith("JE-COD-")) codOrderIds.add(idStr.slice("JE-COD-".length));
+      });
+      if (typeof getAppData === "function") {
+        const appData = getAppData() || {};
+        (appData.onlineOrders || []).forEach(o => {
+          if (!o || !o.id) return;
+          const pm = String(o.paymentMode || o.paymentMethod || "").toLowerCase();
+          if (pm.includes("cod") || pm.includes("cash on delivery")) {
+            codOrderIds.add(String(o.id).trim());
+          }
+        });
+      }
+      if (codOrderIds.size === 0) return list;
+      return list.filter(e => {
+        if (!e) return false;
+        const aRef = String(e.autoRef || "").trim();
+        if (aRef.startsWith("ONLINE-")) {
+          const oid = aRef.slice("ONLINE-".length).trim();
+          if (codOrderIds.has(oid)) return false;
+        }
+        // Also catch legacy AUTO-xxxx where narration mentions "Online Order ORD-xxxxx" for a COD order
+        const vch = String(e.voucherNo || "").trim();
+        if (vch.startsWith("AUTO-") && String(e.accountId || "") === "ACC-CASH") {
+          const m = String(e.narration || "").match(/ORD-[A-Za-z0-9-]+/);
+          if (m && codOrderIds.has(m[0])) return false;
+        }
+        return true;
+      });
     }
 
     function isTrueIncomeReceiptEntry(e) {
@@ -3429,7 +3468,7 @@
 
     function computeAccountBalances() {
       const heads = getLedgerHeads();
-      const entries = getJournalEntries();
+      const entries = filterOutLegacyCodDuplicateJes(getJournalEntries());
       const balances = {};
       const headMap = {};
       heads.forEach(h => {
@@ -4470,7 +4509,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.11: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.12: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4505,14 +4544,21 @@
       }
       const entries = getJournalEntries();
 
-      // V31.11 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.12 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
         const orderId = String(refId).replace(/^ONLINE-/, "").trim();
         const codJeId = "JE-COD-" + orderId;
         const codAutoRef = "COD-DELIV-" + orderId;
-        if (entries.some(e => e.id === codJeId || e.autoRef === codAutoRef || e.autoRef === refId)) return;
+        // Strip any legacy ONLINE-<orderId> duplicate before checking/inserting canonical JE-COD-<orderId>
+        const cleanedEntries = entries.filter(e => !(e && String(e.autoRef || "") === refId));
+        if (cleanedEntries.length !== entries.length) {
+          entries.length = 0;
+          cleanedEntries.forEach(x => entries.push(x));
+          safeSetStorage("dairy_erp_journal_entries", JSON.stringify(entries));
+        }
+        if (entries.some(e => e.id === codJeId || e.autoRef === codAutoRef)) return;
         const data = (typeof getAppData === "function" ? getAppData() : {}) || {};
         const staffList = Array.isArray(data.staffDirectory) ? data.staffDirectory : [];
         const meta = extraMeta || {};
@@ -5125,7 +5171,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.11 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.12 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6179,7 +6225,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.11: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.12: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6395,7 +6441,7 @@ function getFilteredLedgerDateRows() {
   const heads = getLedgerHeads();
   const headMap = {};
   heads.forEach(h => { headMap[h.id] = h; });
-  const entries = getJournalEntries().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const entries = filterOutLegacyCodDuplicateJes(getJournalEntries()).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 
   const periodDays = document.getElementById("reportPeriodSelect")?.value || "30";
   const topFrom = (document.getElementById("repCustomFrom")?.value || "").trim();
@@ -6805,7 +6851,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.11: Universal OK, Successfully Popup (Admin Portal)
+// V31.12: Universal OK, Successfully Popup (Admin Portal)
 let _adminOkTimer = null;
 function showAdminOkPopup(message) {
   const modal = document.getElementById("adminOkModal");
