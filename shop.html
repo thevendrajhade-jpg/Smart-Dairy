@@ -10,6 +10,16 @@
 </head>
 <body>
 
+  <!-- V31.17: INSTANT BUYER LOTTIE LOADING OVERLAY -->
+  <div id="shopLottieOverlay" class="shop-lottie-overlay" aria-live="polite">
+    <div class="shop-lottie-card">
+      <div id="shopLottieStage" class="shop-lottie-stage">
+        <div id="shopLottieFallback" class="shop-lottie-fallback">🐄🥛</div>
+      </div>
+      <div id="shopLottieText" class="shop-lottie-text">Pure Farm Milk Loading...</div>
+    </div>
+  </div>
+
   <div id="announceBar" class="announce-bar">Fresh Farm Milk &amp; Pure Dairy Delivered Daily!</div>
 
   <header class="header">
@@ -493,6 +503,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/shop.js"></script>
   <script src="modules/support/buyer-support.js"></script>

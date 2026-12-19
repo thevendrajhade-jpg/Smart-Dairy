@@ -1392,3 +1392,121 @@
     overflow: visible !important;
   }
 }
+
+
+/* V31.17: Lottie Preview & Buyer Theme Color Studio */
+.lottie-preview-box {
+  margin-top: 10px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px dashed #93c5fd;
+  border-radius: 10px;
+  text-align: center;
+}
+.theme-preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.theme-preset-btn {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.theme-preset-btn:hover {
+  border-color: #7c3aed;
+  transform: translateY(-1px);
+}
+.theme-preset-btn.active {
+  border-color: #5b21b6;
+  background: #ede9fe;
+  color: #4c1d95;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.16);
+}
+.theme-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.theme-picker-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+.theme-picker-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-picker-ctrl input[type="color"] {
+  width: 36px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px;
+  cursor: pointer;
+  background: #fff;
+}
+.theme-live-preview {
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+.theme-prev-bar {
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+  color: #ffffff;
+}
+.theme-prev-header {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.84rem;
+}
+.theme-prev-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.theme-prev-body {
+  padding: 10px 12px;
+}
+.theme-prev-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.theme-prev-btn {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #ffffff;
+}

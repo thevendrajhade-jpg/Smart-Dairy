@@ -54,7 +54,15 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       enableUpiQr: "true",
       enableKhata: "true",
       enableCoupons: "true",
-      enableWhatsapp: "true"
+      enableWhatsapp: "true",
+      enableLottieLoader: "true",
+      lottieDriveUrl: "",
+      loaderText: "Pure Farm Milk Loading...",
+      themePreset: "royal-blue",
+      themePrimary: "#1e40af",
+      themeSecondary: "#059669",
+      themeBg: "#f8fafc",
+      themeHeaderBg: "#ffffff"
     };
 
     let catalogItems = [
@@ -119,8 +127,13 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         const json = await res.json();
         if (json && json.status === "success" && json.data) {
           if (json.data.storeSettings && Object.keys(json.data.storeSettings).length > 0) {
+            const prevLottieUrl = String(storeSettings.lottieDriveUrl || "").trim();
             storeSettings = { ...storeSettings, ...json.data.storeSettings };
             safeSet("dairy_erp_store_settings", JSON.stringify(storeSettings));
+            const nextLottieUrl = String(storeSettings.lottieDriveUrl || "").trim();
+            if (nextLottieUrl !== prevLottieUrl && String(storeSettings.enableLottieLoader) !== "false") {
+              fetchAndCacheShopLottie(nextLottieUrl).catch(() => {});
+            }
           }
           if (Array.isArray(json.data.salesItems) && json.data.salesItems.length > 0) {
             catalogItems = json.data.salesItems.filter(it => it.productName || it.name).map((it, i) => ({
@@ -183,7 +196,171 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       } catch (e) {}
     }
 
+    // ============================================================================
+    // V31.17: DYNAMIC BUYER THEME COLOR ENGINE (0ms CSS VARIABLES) + LOTTIE LOADER
+    // ============================================================================
+    const SHOP_LOTTIE_CACHE_KEY = "dairy_shop_lottie_cache_v1";
+    let _shopLottieAnim = null;
+    let _shopLottieShownAt = 0;
+    let _shopLottieHidden = false;
+    let _shopLottieSafetyTimer = null;
+
+    function normalizeHexColor(val, fallback) {
+      const s = String(val || "").trim();
+      return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+    }
+
+    function darkenHexColor(hex, factor = 0.82) {
+      const h = normalizeHexColor(hex, "#1e40af").slice(1);
+      const r = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) * factor)));
+      const g = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) * factor)));
+      const b = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) * factor)));
+      return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    function getContrastTextColor(hex) {
+      const h = normalizeHexColor(hex, "#1e40af").slice(1);
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+      return yiq >= 155 ? "#0f172a" : "#ffffff";
+    }
+
+    function applyBuyerThemeColors(sf) {
+      const cfg = sf || storeSettings || {};
+      const primary = normalizeHexColor(cfg.themePrimary, "#1e40af");
+      const primaryDark = darkenHexColor(primary, 0.82);
+      const secondary = normalizeHexColor(cfg.themeSecondary, "#059669");
+      const bg = normalizeHexColor(cfg.themeBg, "#f8fafc");
+      const headerBg = normalizeHexColor(cfg.themeHeaderBg, "#ffffff");
+      const primaryContrast = getContrastTextColor(primary);
+      const headerText = getContrastTextColor(headerBg);
+
+      if (typeof document !== "undefined" && document.documentElement && document.documentElement.style) {
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--primary", primary);
+        rootStyle.setProperty("--primary-dark", primaryDark);
+        rootStyle.setProperty("--secondary", secondary);
+        rootStyle.setProperty("--bg", bg);
+        rootStyle.setProperty("--header-bg", headerBg);
+        rootStyle.setProperty("--primary-contrast", primaryContrast);
+        rootStyle.setProperty("--header-text", headerText);
+      }
+      return { primary, primaryDark, secondary, bg, headerBg, primaryContrast, headerText };
+    }
+
+    function _renderShopLottieData(animData) {
+      const stage = document.getElementById("shopLottieStage");
+      if (!stage || !animData || typeof lottie === "undefined" || !lottie.loadAnimation) return false;
+      try {
+        if (_shopLottieAnim) {
+          _shopLottieAnim.destroy();
+          _shopLottieAnim = null;
+        }
+        stage.innerHTML = "";
+        _shopLottieAnim = lottie.loadAnimation({
+          container: stage,
+          renderer: "svg",
+          loop: true,
+          autoplay: true,
+          animationData: animData
+        });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function fetchAndCacheShopLottie(rawUrl) {
+      const target = String(rawUrl || "").trim();
+      let animData = null;
+      if (!target) {
+        const r = await fetch("assets/cow-drink-milk.json");
+        if (!r.ok) return null;
+        animData = await r.json();
+      } else if (/drive\.google\.com|^[A-Za-z0-9_-]{20,}$/i.test(target)) {
+        const gsUrl = (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : DEFAULT_GS_URL;
+        const r = await fetch(gsUrl + "?action=getDriveJson&url=" + encodeURIComponent(target));
+        const j = await r.json();
+        if (j && j.status === "success" && j.data) animData = j.data;
+      } else {
+        const r = await fetch(target);
+        if (r.ok) animData = await r.json();
+      }
+      if (animData && typeof animData === "object") {
+        try {
+          safeSet(SHOP_LOTTIE_CACHE_KEY, JSON.stringify({ url: target, data: animData, ts: Date.now() }));
+        } catch (e) {}
+      }
+      return animData;
+    }
+
+    function initShopLottieLoader() {
+      const overlay = document.getElementById("shopLottieOverlay");
+      if (!overlay) return;
+      if (String(storeSettings.enableLottieLoader) === "false") {
+        overlay.classList.add("hidden");
+        _shopLottieHidden = true;
+        return;
+      }
+      _shopLottieShownAt = Date.now();
+      _shopLottieHidden = false;
+      const txtEl = document.getElementById("shopLottieText");
+      if (txtEl) txtEl.innerText = storeSettings.loaderText || "Pure Farm Milk Loading...";
+
+      const desiredUrl = String(storeSettings.lottieDriveUrl || "").trim();
+      let renderedFromCache = false;
+      try {
+        const cachedRaw = safeGet(SHOP_LOTTIE_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.data && String(cached.url || "") === desiredUrl) {
+            renderedFromCache = _renderShopLottieData(cached.data);
+          }
+        }
+      } catch (e) {}
+
+      if (!renderedFromCache) {
+        fetchAndCacheShopLottie(desiredUrl).then(data => {
+          if (data && !_shopLottieHidden) _renderShopLottieData(data);
+        }).catch(() => {
+          if (desiredUrl) {
+            fetchAndCacheShopLottie("").then(fb => {
+              if (fb && !_shopLottieHidden) _renderShopLottieData(fb);
+            }).catch(() => {});
+          }
+        });
+      }
+
+      if (_shopLottieSafetyTimer) clearTimeout(_shopLottieSafetyTimer);
+      _shopLottieSafetyTimer = setTimeout(() => hideShopLottieLoader(true), 3500);
+    }
+
+    function hideShopLottieLoader(force = false) {
+      if (_shopLottieHidden) return;
+      const elapsed = Date.now() - _shopLottieShownAt;
+      const delay = force ? 0 : Math.max(0, 700 - elapsed);
+      setTimeout(() => {
+        if (_shopLottieHidden) return;
+        _shopLottieHidden = true;
+        const overlay = document.getElementById("shopLottieOverlay");
+        if (overlay) overlay.classList.add("hidden");
+        if (_shopLottieSafetyTimer) {
+          clearTimeout(_shopLottieSafetyTimer);
+          _shopLottieSafetyTimer = null;
+        }
+        setTimeout(() => {
+          if (_shopLottieAnim) {
+            try { _shopLottieAnim.destroy(); } catch (e) {}
+            _shopLottieAnim = null;
+          }
+        }, 380);
+      }, delay);
+    }
+
     function applyStoreBranding() {
+      applyBuyerThemeColors(storeSettings);
       const sName = storeSettings.dairyName || "Dairy Mitra Fresh";
       document.title = sName + " - Online Store";
       document.getElementById("brandTitleText").innerText = sName;
@@ -1346,9 +1523,11 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
     window.addEventListener("DOMContentLoaded", () => {
       loadLocalFallback();
+      applyBuyerThemeColors(storeSettings);
+      initShopLottieLoader();
       applyStoreBranding();
       renderAllShopViews();
-      syncShopData(true);
+      Promise.resolve(syncShopData(true)).finally(() => hideShopLottieLoader(false));
     });
 
 

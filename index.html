@@ -90,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.16 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.17 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1317,7 +1317,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.16 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.17 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -2022,7 +2022,7 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
-              <!-- V31.16: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <!-- V31.17: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
               <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
@@ -2071,6 +2071,96 @@
                   <div class="form-group" style="margin:0;">
                     <label for="sfWaFooterNote">Custom Slip Footer Note</label>
                     <input type="text" id="sfWaFooterNote" class="form-control" placeholder="Dhanyawad — Dairy Mitra Fresh">
+                  </div>
+                </div>
+              </div>
+              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:12px; padding:14px;">
+                <h4 style="margin:0 0 8px 0; color:#1e40af; font-size:0.95rem;">🎬 6. Buyer Loading Animation (Lottie JSON via Google Drive)</h4>
+                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Buyer Storefront (shop.html) khulte waqt instant Cow Drink Milk Lottie animation dikhegi. Aap Google Drive share link paste karke kabhi bhi nayi Lottie JSON animation live badal sakte hain (blank chhodne par built-in Cow Drink Milk animation chalegi).</p>
+                <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:10px;">
+                  <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:0.84rem; cursor:pointer;">
+                    <input type="checkbox" id="sfEnableLottieLoader" checked> Enable Buyer Loading Animation (ON / OFF)
+                  </label>
+                </div>
+                <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px;">
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfLottieDriveUrl">Google Drive Share Link / Direct JSON URL</label>
+                    <input type="text" id="sfLottieDriveUrl" class="form-control" placeholder="https://drive.google.com/file/d/.../view (Blank = Default Cow)">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfLoaderText">Loading Screen Text</label>
+                    <input type="text" id="sfLoaderText" class="form-control" placeholder="Pure Farm Milk Loading...">
+                  </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="previewAdminLottieLoader()">▶️ Live Preview</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="resetAdminLottieDefault()">🔄 Use Default Cow</button>
+                  <span id="adminLottiePreviewStatus" style="font-size:0.78rem; color:#334155;"></span>
+                </div>
+                <div id="adminLottiePreviewBox" class="lottie-preview-box" style="display:none;">
+                  <div id="adminLottiePreviewStage" style="width:180px; height:120px; margin:0 auto;"></div>
+                </div>
+              </div>
+
+              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #ddd6fe; background:#f5f3ff; border-radius:12px; padding:14px;">
+                <h4 style="margin:0 0 8px 0; color:#5b21b6; font-size:0.95rem;">🎨 7. Buyer Theme Color Studio (Live Storefront Colors)</h4>
+                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Ek click me ready-made theme chunein ya apne brand ke hisaab se custom colors set karein. Save karte hi Buyer Storefront par 0ms me live apply ho jayega (bina kisi Drive delay ke).</p>
+                <input type="hidden" id="sfThemePreset" value="royal-blue">
+                <div class="theme-preset-grid" id="adminThemePresetGrid">
+                  <button type="button" class="theme-preset-btn" data-preset="royal-blue" onclick="applyAdminThemePreset('royal-blue')">🥛 Royal Milk Blue</button>
+                  <button type="button" class="theme-preset-btn" data-preset="fresh-green" onclick="applyAdminThemePreset('fresh-green')">🌿 Fresh Dairy Green</button>
+                  <button type="button" class="theme-preset-btn" data-preset="festive-saffron" onclick="applyAdminThemePreset('festive-saffron')">🪔 Festive Saffron</button>
+                  <button type="button" class="theme-preset-btn" data-preset="berry-rose" onclick="applyAdminThemePreset('berry-rose')">🍓 Berry Rose</button>
+                  <button type="button" class="theme-preset-btn" data-preset="dark-navy" onclick="applyAdminThemePreset('dark-navy')">🖤 Modern Dark Navy</button>
+                </div>
+                <div class="theme-picker-grid">
+                  <label class="theme-picker-item">
+                    <span>Primary Color (Buttons)</span>
+                    <div class="theme-picker-ctrl">
+                      <input type="color" id="sfThemePrimary" value="#1e40af" oninput="onAdminThemeColorInput()">
+                      <code id="sfThemePrimaryHex">#1e40af</code>
+                    </div>
+                  </label>
+                  <label class="theme-picker-item">
+                    <span>Accent / Secondary</span>
+                    <div class="theme-picker-ctrl">
+                      <input type="color" id="sfThemeSecondary" value="#059669" oninput="onAdminThemeColorInput()">
+                      <code id="sfThemeSecondaryHex">#059669</code>
+                    </div>
+                  </label>
+                  <label class="theme-picker-item">
+                    <span>Page Background</span>
+                    <div class="theme-picker-ctrl">
+                      <input type="color" id="sfThemeBg" value="#f8fafc" oninput="onAdminThemeColorInput()">
+                      <code id="sfThemeBgHex">#f8fafc</code>
+                    </div>
+                  </label>
+                  <label class="theme-picker-item">
+                    <span>Header Background</span>
+                    <div class="theme-picker-ctrl">
+                      <input type="color" id="sfThemeHeaderBg" value="#ffffff" oninput="onAdminThemeColorInput()">
+                      <code id="sfThemeHeaderBgHex">#ffffff</code>
+                    </div>
+                  </label>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;">
+                  <span style="font-size:0.78rem; font-weight:600; color:#4c1d95;">Live Mini Buyer Preview:</span>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="resetAdminBuyerTheme()">🔄 Reset Default Theme</button>
+                </div>
+                <div id="adminThemeLivePreview" class="theme-live-preview">
+                  <div id="adminThemePrevBar" class="theme-prev-bar">Fresh Farm Milk &amp; Pure Dairy Delivered Daily!</div>
+                  <div id="adminThemePrevHeader" class="theme-prev-header">
+                    <strong>🥛 Dairy Mitra Fresh</strong>
+                    <span id="adminThemePrevBadge" class="theme-prev-badge">PURE A2</span>
+                  </div>
+                  <div id="adminThemePrevBody" class="theme-prev-body">
+                    <div class="theme-prev-card">
+                      <div>
+                        <div style="font-weight:700; font-size:0.84rem; color:#0f172a;">Fresh Cow Milk (1 Ltr)</div>
+                        <div style="font-size:0.74rem; color:#64748b;">₹55 / Ltr</div>
+                      </div>
+                      <span id="adminThemePrevBtn" class="theme-prev-btn">+ Add to Cart</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2312,6 +2402,7 @@
   </div>
 
   <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js" defer></script>
   <script src="js/config.js"></script>
   <script src="js/admin.js"></script>
 
@@ -2375,7 +2466,7 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.16: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.17: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
@@ -2390,7 +2481,7 @@
     </div>
   </div>
 
-  <!-- V31.16: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.17: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>

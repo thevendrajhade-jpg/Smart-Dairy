@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.16 (Sheet Sync)",
+        footerVer: "संस्करण: v31.17 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.16 (Sheet Sync)",
+        footerVer: "Version: v31.17 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -1139,7 +1139,7 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.16: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
+      // V31.17: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
@@ -3002,7 +3002,15 @@
       waSlipLang: "hinglish",
       waFooterNote: "Dhanyawad — Dairy Mitra Fresh",
       waAttachPdfLink: "true",
-      emailNewOrderAlert: "true"
+      emailNewOrderAlert: "true",
+      enableLottieLoader: "true",
+      lottieDriveUrl: "",
+      loaderText: "Pure Farm Milk Loading...",
+      themePreset: "royal-blue",
+      themePrimary: "#1e40af",
+      themeSecondary: "#059669",
+      themeBg: "#f8fafc",
+      themeHeaderBg: "#ffffff"
     };
 
     function setSettingsSubTab(tab) {
@@ -3074,6 +3082,15 @@
       setVal("sfWaCountryCode", sf.waCountryCode || "91");
       setVal("sfWaSlipLang", sf.waSlipLang || "hinglish");
       setVal("sfWaFooterNote", sf.waFooterNote !== undefined ? sf.waFooterNote : "Dhanyawad — Dairy Mitra Fresh");
+      if (document.getElementById("sfEnableLottieLoader")) document.getElementById("sfEnableLottieLoader").checked = String(sf.enableLottieLoader) !== "false";
+      setVal("sfLottieDriveUrl", sf.lottieDriveUrl || "");
+      setVal("sfLoaderText", sf.loaderText || "Pure Farm Milk Loading...");
+      setVal("sfThemePreset", sf.themePreset || "royal-blue");
+      setVal("sfThemePrimary", normalizeAdminHex(sf.themePrimary, "#1e40af"));
+      setVal("sfThemeSecondary", normalizeAdminHex(sf.themeSecondary, "#059669"));
+      setVal("sfThemeBg", normalizeAdminHex(sf.themeBg, "#f8fafc"));
+      setVal("sfThemeHeaderBg", normalizeAdminHex(sf.themeHeaderBg, "#ffffff"));
+      updateAdminThemeLivePreview();
     }
 
     function saveStorefrontSettings() {
@@ -3127,11 +3144,183 @@
         waSlipLang: getVal("sfWaSlipLang", "hinglish"),
         waFooterNote: (document.getElementById("sfWaFooterNote")?.value || "").trim(),
         waAttachPdfLink: document.getElementById("sfWaAttachPdfLink")?.checked ? "true" : "false",
-        emailNewOrderAlert: document.getElementById("sfEmailNewOrderAlert")?.checked ? "true" : "false"
+        emailNewOrderAlert: document.getElementById("sfEmailNewOrderAlert")?.checked ? "true" : "false",
+        enableLottieLoader: document.getElementById("sfEnableLottieLoader")?.checked ? "true" : "false",
+        lottieDriveUrl: (document.getElementById("sfLottieDriveUrl")?.value || "").trim(),
+        loaderText: getVal("sfLoaderText", "Pure Farm Milk Loading..."),
+        themePreset: getVal("sfThemePreset", "royal-blue"),
+        themePrimary: normalizeAdminHex(document.getElementById("sfThemePrimary")?.value, "#1e40af"),
+        themeSecondary: normalizeAdminHex(document.getElementById("sfThemeSecondary")?.value, "#059669"),
+        themeBg: normalizeAdminHex(document.getElementById("sfThemeBg")?.value, "#f8fafc"),
+        themeHeaderBg: normalizeAdminHex(document.getElementById("sfThemeHeaderBg")?.value, "#ffffff")
       };
       safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
       triggerAutoSync(getAppData());
       showToast("Shop settings saved & synced to Storefront!", "🏪");
+    }
+
+
+    // ============================================================================
+    // V31.17: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
+    // ============================================================================
+    const BUYER_THEME_PRESETS = {
+      "royal-blue":      { primary: "#1e40af", secondary: "#059669", bg: "#f8fafc", headerBg: "#ffffff" },
+      "fresh-green":     { primary: "#15803d", secondary: "#10b981", bg: "#f0fdf4", headerBg: "#ffffff" },
+      "festive-saffron": { primary: "#c2410c", secondary: "#d97706", bg: "#fffbeb", headerBg: "#ffffff" },
+      "berry-rose":      { primary: "#be185d", secondary: "#e11d48", bg: "#fff1f2", headerBg: "#ffffff" },
+      "dark-navy":       { primary: "#0f172a", secondary: "#0284c7", bg: "#f1f5f9", headerBg: "#ffffff" }
+    };
+
+    function normalizeAdminHex(val, fallback) {
+      const s = String(val || "").trim();
+      return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+    }
+
+    function getAdminContrastText(hex) {
+      const h = normalizeAdminHex(hex, "#1e40af").slice(1);
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+      return yiq >= 155 ? "#0f172a" : "#ffffff";
+    }
+
+    function darkenAdminHex(hex, factor = 0.82) {
+      const h = normalizeAdminHex(hex, "#1e40af").slice(1);
+      const r = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) * factor)));
+      const g = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) * factor)));
+      const b = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) * factor)));
+      return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    function applyAdminThemePreset(presetKey) {
+      const p = BUYER_THEME_PRESETS[presetKey] || BUYER_THEME_PRESETS["royal-blue"];
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setV("sfThemePreset", BUYER_THEME_PRESETS[presetKey] ? presetKey : "royal-blue");
+      setV("sfThemePrimary", p.primary);
+      setV("sfThemeSecondary", p.secondary);
+      setV("sfThemeBg", p.bg);
+      setV("sfThemeHeaderBg", p.headerBg);
+      updateAdminThemeLivePreview();
+    }
+
+    function onAdminThemeColorInput() {
+      const presetEl = document.getElementById("sfThemePreset");
+      if (presetEl) presetEl.value = "custom";
+      updateAdminThemeLivePreview();
+    }
+
+    function resetAdminBuyerTheme() {
+      applyAdminThemePreset("royal-blue");
+      if (typeof showToast === "function") showToast("Default Royal Milk Blue theme restored (Save to apply live)", "🎨");
+    }
+
+    function updateAdminThemeLivePreview() {
+      const primary = normalizeAdminHex(document.getElementById("sfThemePrimary")?.value, "#1e40af");
+      const secondary = normalizeAdminHex(document.getElementById("sfThemeSecondary")?.value, "#059669");
+      const bg = normalizeAdminHex(document.getElementById("sfThemeBg")?.value, "#f8fafc");
+      const headerBg = normalizeAdminHex(document.getElementById("sfThemeHeaderBg")?.value, "#ffffff");
+      const activePreset = document.getElementById("sfThemePreset")?.value || "royal-blue";
+
+      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
+      setTxt("sfThemePrimaryHex", primary);
+      setTxt("sfThemeSecondaryHex", secondary);
+      setTxt("sfThemeBgHex", bg);
+      setTxt("sfThemeHeaderBgHex", headerBg);
+
+      document.querySelectorAll("#adminThemePresetGrid .theme-preset-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-preset") === activePreset);
+      });
+
+      const prevBar = document.getElementById("adminThemePrevBar");
+      const prevHeader = document.getElementById("adminThemePrevHeader");
+      const prevBadge = document.getElementById("adminThemePrevBadge");
+      const prevBody = document.getElementById("adminThemePrevBody");
+      const prevBtn = document.getElementById("adminThemePrevBtn");
+
+      if (prevBar) {
+        prevBar.style.background = `linear-gradient(90deg, ${darkenAdminHex(primary, 0.82)}, ${secondary})`;
+        prevBar.style.color = getAdminContrastText(primary);
+      }
+      if (prevHeader) {
+        prevHeader.style.background = headerBg;
+        prevHeader.style.color = getAdminContrastText(headerBg);
+      }
+      if (prevBadge) {
+        prevBadge.style.background = secondary;
+        prevBadge.style.color = getAdminContrastText(secondary);
+      }
+      if (prevBody) {
+        prevBody.style.background = bg;
+      }
+      if (prevBtn) {
+        prevBtn.style.background = primary;
+        prevBtn.style.color = getAdminContrastText(primary);
+      }
+    }
+
+    let _adminLottieAnim = null;
+
+    function resetAdminLottieDefault() {
+      const urlEl = document.getElementById("sfLottieDriveUrl");
+      const txtEl = document.getElementById("sfLoaderText");
+      const chkEl = document.getElementById("sfEnableLottieLoader");
+      if (urlEl) urlEl.value = "";
+      if (txtEl) txtEl.value = "Pure Farm Milk Loading...";
+      if (chkEl) chkEl.checked = true;
+      previewAdminLottieLoader();
+    }
+
+    async function previewAdminLottieLoader() {
+      const box = document.getElementById("adminLottiePreviewBox");
+      const stage = document.getElementById("adminLottiePreviewStage");
+      const status = document.getElementById("adminLottiePreviewStatus");
+      if (!box || !stage) return;
+      box.style.display = "block";
+      if (status) status.innerText = "Loading Lottie JSON...";
+
+      const rawUrl = (document.getElementById("sfLottieDriveUrl")?.value || "").trim();
+      let animData = null;
+
+      try {
+        if (!rawUrl) {
+          const r = await fetch("assets/cow-drink-milk.json");
+          if (!r.ok) throw new Error("Built-in cow-drink-milk.json not found");
+          animData = await r.json();
+        } else if (/drive\.google\.com|^[A-Za-z0-9_-]{20,}$/i.test(rawUrl)) {
+          const gsUrl = (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : DEFAULT_GS_URL;
+          const r = await fetch(gsUrl + "?action=getDriveJson&url=" + encodeURIComponent(rawUrl) + "&_t=" + Date.now());
+          const j = await r.json();
+          if (!j || j.status !== "success" || !j.data) {
+            throw new Error((j && j.message) || "Google Drive JSON fetch failed");
+          }
+          animData = j.data;
+        } else {
+          const r = await fetch(rawUrl);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          animData = await r.json();
+        }
+
+        if (_adminLottieAnim) {
+          try { _adminLottieAnim.destroy(); } catch (e) {}
+          _adminLottieAnim = null;
+        }
+        stage.innerHTML = "";
+        if (typeof lottie !== "undefined" && lottie.loadAnimation) {
+          _adminLottieAnim = lottie.loadAnimation({
+            container: stage,
+            renderer: "svg",
+            loop: true,
+            autoplay: true,
+            animationData: animData
+          });
+          if (status) status.innerText = rawUrl ? "✅ Custom Drive/URL Lottie loaded!" : "✅ Default Cow Drink Milk loaded!";
+        } else {
+          if (status) status.innerText = "⚠️ Lottie player script still loading, try again in 2 sec.";
+        }
+      } catch (err) {
+        if (status) status.innerText = "❌ Preview failed: " + String(err.message || err);
+      }
     }
 
     // Hook into renderSettingsTab
@@ -3434,7 +3623,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.16: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.17: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3472,7 +3661,7 @@
       renderAccountsTab();
     }
 
-    // V31.16: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.17: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4443,7 +4632,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.16: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.17: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -4554,7 +4743,7 @@
       return lines.join("\n");
     }
 
-    // V31.16: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    // V31.17: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
     async function requestSlipPdfLinkAsync(slipPayload) {
       try {
         const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
@@ -4819,7 +5008,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.16: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.17: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4854,7 +5043,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.16 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.17 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5361,7 +5550,7 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.16 WhatsApp + Drive PDF Bill
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.17 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
@@ -5407,7 +5596,7 @@ handleProductSaleSubmit = function(e) {
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.16: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
+    // V31.17: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
     const latestSale = data.productSales[0];
     const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
@@ -5580,7 +5769,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.16 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.17 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6616,7 +6805,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.16 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.17 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6639,7 +6828,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.16: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.17: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -7246,7 +7435,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.16 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.17 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7268,7 +7457,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.16: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.17: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
@@ -7366,7 +7555,7 @@ function closeAdminOkPopup() {
 
 
 // ============================================================================
-// V31.16: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.17: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -7443,7 +7632,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.16: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.17: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([

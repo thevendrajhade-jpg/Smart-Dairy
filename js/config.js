@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyTtbjSlCjPmA3fa5Qn-ATtsFzn-kz6Xwt9L029RPlqW_uRR5TAIiH_f8yxzd0n25cm/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxzwznG8u5wD-Jv0IFA_bKskTPypEHRVg_c3Q7b45N4Wwl5a5Gd2hWK_f-aoVDqfXqA/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyTtbjSlCjPmA3fa
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.16 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.17 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -159,7 +159,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.16: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.17: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -281,7 +281,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.16)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.17)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -498,6 +498,9 @@ function doGet(e) {
     }
     if (action === "getRiderData") {
       return jsonResponse(getRiderData(params));
+    }
+    if (action === "getDriveJson") {
+      return jsonResponse(getDriveLottieJson_(params));
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
@@ -1409,7 +1412,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.16: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.17: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -1764,6 +1767,52 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
+// V31.17: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// ============================================================================
+function extractDriveFileId_(input) {
+  var s = String(input || "").trim();
+  if (!s) return "";
+  var m = s.match(/\\/file\\/d\\/([A-Za-z0-9_-]{10,})/);
+  if (m && m[1]) return m[1];
+  m = s.match(/\\/d\\/([A-Za-z0-9_-]{10,})/);
+  if (m && m[1]) return m[1];
+  m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (m && m[1]) return m[1];
+  if (/^[A-Za-z0-9_-]{20,}$/.test(s)) return s;
+  return "";
+}
+
+function getDriveLottieJson_(params) {
+  try {
+    var rawInput = (params && (params.fileId || params.url || params.driveUrl)) || "";
+    var fileId = extractDriveFileId_(rawInput);
+    if (!fileId) {
+      return { status: "error", message: "Invalid Google Drive file link or ID" };
+    }
+    var file = DriveApp.getFileById(fileId);
+    var blob = file.getBlob();
+    var bytes = blob.getBytes();
+    if (bytes.length > 2 * 1024 * 1024) {
+      return { status: "error", message: "JSON file too large (max 2 MB allowed)" };
+    }
+    var text = blob.getDataAsString("UTF-8");
+    var parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object") {
+      return { status: "error", message: "File does not contain a valid JSON object" };
+    }
+    return {
+      status: "success",
+      fileId: fileId,
+      name: file.getName(),
+      bytes: bytes.length,
+      data: parsed
+    };
+  } catch (err) {
+    return { status: "error", message: "Drive JSON read failed: " + String(err) };
+  }
+}
+
+// ============================================================================
 // V30: DELIVERY BOY PORTAL (/delivery) + COD CASH DEPOSIT VERIFICATION
 // ============================================================================
 function normalizePhone10(p) {
@@ -1930,7 +1979,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.16: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.17: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -2356,7 +2405,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.16: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.17: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2399,7 +2448,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.16: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.17: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
