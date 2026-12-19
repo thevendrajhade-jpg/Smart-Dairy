@@ -358,16 +358,33 @@ function renderRiderDashboard() {
   renderDepositHistory();
 }
 
+let _riderLastFilteredOrders = [];
+let _riderLastDepMap = {};
+const _riderOrdersPageState = { page: 1, pageSize: 6 };
+const _riderDepositsPageState = { page: 1, pageSize: 3 };
+
 function renderOrdersList(list, depMap) {
+  _riderLastFilteredOrders = Array.isArray(list) ? list : [];
+  _riderLastDepMap = depMap || {};
   const container = document.getElementById("ordersContainer");
+  const pgBar = document.getElementById("riderOrdersPaginationBar");
   if (!container) return;
-  if (list.length === 0) {
+  if (_riderLastFilteredOrders.length === 0) {
     container.innerHTML = `<div class="empty-state">No assigned deliveries match the selected filters.</div>`;
+    if (pgBar) { pgBar.style.display = "none"; pgBar.innerHTML = ""; }
     return;
   }
 
+  const pageSize = Math.max(1, parseInt(_riderOrdersPageState.pageSize, 10) || 6);
+  const totalRows = _riderLastFilteredOrders.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  if (_riderOrdersPageState.page > totalPages) _riderOrdersPageState.page = totalPages;
+  if (_riderOrdersPageState.page < 1) _riderOrdersPageState.page = 1;
+  const startIdx = (_riderOrdersPageState.page - 1) * pageSize;
+  const pagedList = _riderLastFilteredOrders.slice(startIdx, startIdx + pageSize);
+
   const stageSteps = ["Near by Pickup", "Pickup Done", "On the Way", "Near by Location"];
-  container.innerHTML = list.map(o => {
+  container.innerHTML = pagedList.map(o => {
     const cod = isCodOrder(o);
     const delivered = String(o.status || "") === "Delivered";
     const stage = String(o.deliveryStage || (delivered ? "Delivered" : "Assigned"));
@@ -435,6 +452,16 @@ function renderOrdersList(list, depMap) {
       </article>
     `;
   }).join("");
+  renderRiderPaginationBar(
+    "riderOrdersPaginationBar",
+    totalRows,
+    _riderOrdersPageState,
+    [6, 10, 20, 50],
+    () => {
+      renderOrdersList(_riderLastFilteredOrders, _riderLastDepMap);
+      try { container.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    }
+  );
 }
 
 async function setOrderStage(orderId, stage) {
@@ -602,23 +629,45 @@ function toggleDepositHistory() {
 
 function renderDepositHistory() {
   const body = document.getElementById("depositHistoryBody");
+  const pgBar = document.getElementById("riderDepositsPaginationBar");
   if (!body) return;
   if (riderDeposits.length === 0) {
     body.innerHTML = `<div class="muted">No cash deposits submitted yet.</div>`;
+    if (pgBar) { pgBar.style.display = "none"; pgBar.innerHTML = ""; }
     return;
   }
-  body.innerHTML = riderDeposits.map(d => {
+  const pageSize = Math.max(1, parseInt(_riderDepositsPageState.pageSize, 10) || 3);
+  const totalRows = riderDeposits.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  if (_riderDepositsPageState.page > totalPages) _riderDepositsPageState.page = totalPages;
+  if (_riderDepositsPageState.page < 1) _riderDepositsPageState.page = 1;
+  const startIdx = (_riderDepositsPageState.page - 1) * pageSize;
+  const pagedDeposits = riderDeposits.slice(startIdx, startIdx + pageSize);
+
+  body.innerHTML = pagedDeposits.map(d => {
     const verified = String(d.status || "") === "Verified";
+    const dtLabel = formatCleanDepositDateTime(d.date, d.time);
     return `
       <div class="dep-row">
         <div>
           <strong>${escHtml(d.id)}</strong> • ₹${(parseFloat(d.amount || 0) || 0).toFixed(2)}
-          <div class="order-meta">${escHtml(d.date || "")} ${escHtml(d.time || "")}${d.note ? " • " + escHtml(d.note) : ""}</div>
+          <div class="order-meta">${escHtml(dtLabel)}${d.note ? " • " + escHtml(d.note) : ""}</div>
         </div>
         <span class="dep-status ${verified ? "dep-verified" : "dep-pending"}">${verified ? "✅ Verified" : "⏳ Pending"}</span>
       </div>
     `;
   }).join("");
+
+  renderRiderPaginationBar(
+    "riderDepositsPaginationBar",
+    totalRows,
+    _riderDepositsPageState,
+    [3, 5, 10, 25],
+    () => {
+      renderDepositHistory();
+      try { body.scrollTop = 0; } catch (e) {}
+    }
+  );
 }
 
 function openRoutePrintModal() {
@@ -749,4 +798,152 @@ function showDeliveryConfirmModal(opts) {
     closeBtn.onclick = () => done(false);
     modal.classList.add("open");
   });
+}
+
+
+// ============================================================================
+// V31.14: DELIVERY PAGINATION, CLEAN DATE/TIME & QUICK SCROLL HELPERS
+// ============================================================================
+function formatCleanDepositDateTime(dateVal, timeVal) {
+  function cleanD(val) {
+    if (val === null || val === undefined) return "";
+    const s = String(val).trim();
+    if (!s) return "";
+    let m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return `${String(m[1]).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}-${m[3]}`;
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    const monMap = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+    m = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+    if (m) return `${String(m[2]).padStart(2, "0")}-${monMap[m[1].toLowerCase()] || "01"}-${m[3]}`;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) {
+        const ist = new Date(dt.getTime() + 19800000);
+        return `${String(ist.getUTCDate()).padStart(2, "0")}-${String(ist.getUTCMonth() + 1).padStart(2, "0")}-${ist.getUTCFullYear()}`;
+      }
+    }
+    return s;
+  }
+  function cleanT(val) {
+    if (val === null || val === undefined) return "";
+    const s = String(val).trim();
+    if (!s) return "";
+    let m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$/i);
+    if (m) {
+      let hh = parseInt(m[1], 10);
+      const ap = m[3] ? m[3].toUpperCase() : "";
+      if (ap === "PM" && hh < 12) hh += 12;
+      if (ap === "AM" && hh === 12) hh = 0;
+      return `${String(hh).padStart(2, "0")}:${m[2]}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) {
+        const ist = new Date(dt.getTime() + 19800000);
+        return `${String(ist.getUTCHours()).padStart(2, "0")}:${String(ist.getUTCMinutes()).padStart(2, "0")}`;
+      }
+    }
+    m = s.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\b/);
+    if (m) return `${String(parseInt(m[1], 10)).padStart(2, "0")}:${m[2]}`;
+    return s;
+  }
+  const dStr = cleanD(dateVal);
+  const tStr = cleanT(timeVal);
+  return [dStr, tStr].filter(Boolean).join(" ") || "-";
+}
+
+function buildRiderPageList(currentPage, totalPages) {
+  const tp = Math.max(1, parseInt(totalPages, 10) || 1);
+  const cp = Math.min(tp, Math.max(1, parseInt(currentPage, 10) || 1));
+  if (tp <= 7) {
+    const out = [];
+    for (let p = 1; p <= tp; p++) out.push(p);
+    return out;
+  }
+  const pages = [1];
+  const left = Math.max(2, cp - 1);
+  const right = Math.min(tp - 1, cp + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < tp - 1) pages.push("...");
+  pages.push(tp);
+  return pages;
+}
+
+function renderRiderPaginationBar(barId, totalRows, state, sizeOptions, onChange) {
+  const bar = document.getElementById(barId);
+  if (!bar) return;
+  if (!totalRows || totalRows <= 0) {
+    bar.style.display = "none";
+    bar.innerHTML = "";
+    return;
+  }
+  const pageSize = Math.max(1, parseInt(state.pageSize, 10) || sizeOptions[0]);
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  if (state.page > totalPages) state.page = totalPages;
+  if (state.page < 1) state.page = 1;
+  const startIdx = (state.page - 1) * pageSize;
+  const endIdx = Math.min(totalRows, startIdx + pageSize);
+
+  const tokens = buildRiderPageList(state.page, totalPages);
+  const btnsHtml = tokens.map(tok => {
+    if (tok === "...") return `<span class="rider-pg-ellipsis">...</span>`;
+    return `<button type="button" class="rider-pg-btn ${tok === state.page ? "active" : ""}" data-pg-action="goto" data-pg-num="${tok}">${tok}</button>`;
+  }).join("");
+
+  const optsHtml = sizeOptions.map(opt => `<option value="${opt}" ${opt === pageSize ? "selected" : ""}>${opt}</option>`).join("");
+
+  bar.style.display = "flex";
+  bar.innerHTML = `
+    <div class="rider-pg-info">Showing <strong>${startIdx + 1}–${endIdx}</strong> of <strong>${totalRows}</strong></div>
+    <div class="rider-pg-controls">
+      <button type="button" class="rider-pg-btn" data-pg-action="first" ${state.page <= 1 ? "disabled" : ""}>« First</button>
+      <button type="button" class="rider-pg-btn" data-pg-action="prev" ${state.page <= 1 ? "disabled" : ""}>‹ Prev</button>
+      ${btnsHtml}
+      <button type="button" class="rider-pg-btn" data-pg-action="next" ${state.page >= totalPages ? "disabled" : ""}>Next ›</button>
+      <button type="button" class="rider-pg-btn" data-pg-action="last" ${state.page >= totalPages ? "disabled" : ""}>Last »</button>
+    </div>
+    <label class="rider-pg-size-wrap">
+      <span>Show:</span>
+      <select class="rider-pg-size-select">${optsHtml}</select>
+    </label>
+  `;
+
+  bar.onclick = function (ev) {
+    const btn = ev.target.closest("button[data-pg-action]");
+    if (!btn || btn.disabled) return;
+    const act = btn.getAttribute("data-pg-action");
+    if (act === "first") state.page = 1;
+    else if (act === "prev") state.page = Math.max(1, state.page - 1);
+    else if (act === "next") state.page = Math.min(totalPages, state.page + 1);
+    else if (act === "last") state.page = totalPages;
+    else if (act === "goto") state.page = parseInt(btn.getAttribute("data-pg-num") || "1", 10) || 1;
+    if (typeof onChange === "function") onChange();
+  };
+
+  const sel = bar.querySelector(".rider-pg-size-select");
+  if (sel) {
+    sel.onchange = function () {
+      state.pageSize = parseInt(sel.value, 10) || sizeOptions[0];
+      state.page = 1;
+      if (typeof onChange === "function") onChange();
+    };
+  }
+}
+
+function scrollDeliveryPage(direction) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  window.scrollTo({
+    top: direction === "bottom" ? document.documentElement.scrollHeight : 0,
+    behavior: "smooth"
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.formatCleanDepositDateTime = formatCleanDepositDateTime;
+  window.buildRiderPageList = buildRiderPageList;
+  window.scrollDeliveryPage = scrollDeliveryPage;
 }

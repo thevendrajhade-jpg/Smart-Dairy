@@ -143,6 +143,7 @@
           <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepositHistory()">Close</button>
         </div>
         <div id="depositHistoryBody" class="deposit-history-body"></div>
+        <div id="riderDepositsPaginationBar" class="rider-pagination-bar no-print" style="display:none;"></div>
       </section>
 
       <!-- ORDERS LIST -->
@@ -151,6 +152,7 @@
           <h3>📦 Assigned Orders <span id="ordersShowingCount" class="count-pill">0</span></h3>
         </div>
         <div id="ordersContainer" class="orders-grid"></div>
+        <div id="riderOrdersPaginationBar" class="rider-pagination-bar no-print" style="display:none;"></div>
       </section>
     </main>
   </div>
@@ -264,5 +266,11 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/delivery.js"></script>
+
+  <!-- V31.14: FLOATING QUICK SCROLL UP / DOWN -->
+  <div id="deliveryScrollFloat" class="delivery-scroll-float no-print" aria-label="Quick scroll controls">
+    <button type="button" class="delivery-scroll-btn" title="Scroll to Top" onclick="scrollDeliveryPage('top')">▲</button>
+    <button type="button" class="delivery-scroll-btn" title="Scroll to Bottom" onclick="scrollDeliveryPage('bottom')">▼</button>
+  </div>
 </body>
 </html>

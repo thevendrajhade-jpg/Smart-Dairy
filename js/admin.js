@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.13 (Sheet Sync)",
+        footerVer: "संस्करण: v31.14 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.13 (Sheet Sync)",
+        footerVer: "Version: v31.14 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -3344,7 +3344,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.13: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.14: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3382,7 +3382,7 @@
       renderAccountsTab();
     }
 
-    // V31.13: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.14: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4509,7 +4509,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.13: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.14: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4544,7 +4544,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.13 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.14 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5171,7 +5171,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.13 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.14 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6161,7 +6161,7 @@ function renderRiderCashDepositsPanel(data) {
     return `
       <tr>
         <td><strong>${String(d.id || "")}</strong></td>
-        <td><small>${String(d.date || "")} ${String(d.time || "")}</small></td>
+        <td><small>${escapeHtml(formatCleanDateTimeIST(d.date, d.time))}</small></td>
         <td><strong>${String(d.riderName || "-")}</strong><br><small>${String(d.riderPhone || "")}</small></td>
         <td><strong style="color:var(--secondary);">₹${amt.toFixed(2)}</strong></td>
         <td><small>${String(d.note || "-")}</small></td>
@@ -6207,7 +6207,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.13 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.14 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6230,7 +6230,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.13: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.14: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6396,7 +6396,7 @@ function renderCodCollectionPanel() {
       return `
         <tr>
           <td><strong>${escapeHtml(d.id || "")}</strong></td>
-          <td>${escapeHtml(formatJournalDateIST(d.date || ""))}<br><small style="color:#64748b;">${escapeHtml(d.time || "")}</small></td>
+          <td>${escapeHtml(formatCleanDatePartIST(d.date || ""))}<br><small style="color:#64748b;">${escapeHtml(formatCleanTimePartIST(d.time || ""))}</small></td>
           <td><strong>${escapeHtml(d.riderName || "")}</strong><br><small style="color:#0369a1;font-weight:600;">${escapeHtml(subLedger)}</small></td>
           <td><small>${oids.length ? escapeHtml(oids.join(", ")) : "-"}</small></td>
           <td><strong>₹${(parseFloat(d.amount || 0) || 0).toFixed(2)}</strong></td>
@@ -6837,7 +6837,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.13 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.14 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6859,7 +6859,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.13: Universal OK, Successfully Popup (Admin Portal)
+// V31.14: Universal OK, Successfully Popup (Admin Portal)
 let _adminOkTimer = null;
 function showAdminOkPopup(message) {
   const modal = document.getElementById("adminOkModal");
@@ -6877,4 +6877,291 @@ function closeAdminOkPopup() {
   if (_adminOkTimer) { clearTimeout(_adminOkTimer); _adminOkTimer = null; }
   const modal = document.getElementById("adminOkModal");
   if (modal) modal.classList.remove("open");
+}
+
+
+// ============================================================================
+// V31.14: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// ============================================================================
+function formatCleanDatePartIST(val) {
+  if (val === null || val === undefined) return "";
+  const s = String(val).trim();
+  if (!s) return "";
+  // Already DD-MM-YYYY
+  let m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  // DD/MM/YYYY
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${String(m[1]).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}-${m[3]}`;
+  // Pure YYYY-MM-DD
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  // JS Date string: "Fri Dec 18 2026 00:00:00 GMT+0530 (India Standard Time)"
+  const monMap = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+  m = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+  if (m) {
+    const mm = monMap[m[1].toLowerCase()] || "01";
+    const dd = String(m[2]).padStart(2, "0");
+    return `${dd}-${mm}-${m[3]}`;
+  }
+  // ISO timestamp (convert UTC -> IST)
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      const ist = new Date(dt.getTime() + 19800000);
+      const dd = String(ist.getUTCDate()).padStart(2, "0");
+      const mm = String(ist.getUTCMonth() + 1).padStart(2, "0");
+      const yy = ist.getUTCFullYear();
+      return `${dd}-${mm}-${yy}`;
+    }
+  }
+  return s;
+}
+
+function formatCleanTimePartIST(val) {
+  if (val === null || val === undefined) return "";
+  const s = String(val).trim();
+  if (!s) return "";
+  // Pure HH:MM or HH:MM:SS
+  let m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$/i);
+  if (m) {
+    let hh = parseInt(m[1], 10);
+    const mm = m[2];
+    const ap = m[3] ? m[3].toUpperCase() : "";
+    if (ap === "PM" && hh < 12) hh += 12;
+    if (ap === "AM" && hh === 12) hh = 0;
+    return `${String(hh).padStart(2, "0")}:${mm}`;
+  }
+  // ISO timestamp (e.g. "1899-12-30T17:53:00.000Z" -> IST 23:23)
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      const ist = new Date(dt.getTime() + 19800000);
+      const hh = String(ist.getUTCHours()).padStart(2, "0");
+      const mm = String(ist.getUTCMinutes()).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+  }
+  // JS Date string: "Sat Dec 30 1899 23:23:00 GMT+0530 (India Standard Time)"
+  m = s.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\b/);
+  if (m) {
+    return `${String(parseInt(m[1], 10)).padStart(2, "0")}:${m[2]}`;
+  }
+  return s;
+}
+
+function formatCleanDateTimeIST(dateVal, timeVal) {
+  const dStr = formatCleanDatePartIST(dateVal);
+  const tStr = formatCleanTimePartIST(timeVal);
+  if (dStr && tStr) return `${dStr} ${tStr}`;
+  return dStr || tStr || "-";
+}
+
+// ============================================================================
+// V31.14: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// ============================================================================
+const _erpPaginationState = {};
+const _erpPaginationExcludedIds = new Set([
+  "inhouseCartTbody",
+  "stmtTableBody",
+  "recentCollectionsTbody",
+  "onlineBuyerKhataTbody"
+]);
+let _erpPaginatingLock = false;
+let _erpDynamicTableSeq = 0;
+
+function buildPaginationPageList(currentPage, totalPages) {
+  const tp = Math.max(1, parseInt(totalPages, 10) || 1);
+  const cp = Math.min(tp, Math.max(1, parseInt(currentPage, 10) || 1));
+  if (tp <= 7) {
+    const arr = [];
+    for (let p = 1; p <= tp; p++) arr.push(p);
+    return arr;
+  }
+  const pages = [1];
+  const left = Math.max(2, cp - 1);
+  const right = Math.min(tp - 1, cp + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < tp - 1) pages.push("...");
+  pages.push(tp);
+  return pages;
+}
+
+function getDefaultPageConfigForTbody(tbody) {
+  const id = (tbody && tbody.id) ? tbody.id : "";
+  if (id === "riderCashDepositsTbody") {
+    return { defaultSize: 3, options: [3, 5, 10, 25, 50] };
+  }
+  return { defaultSize: 10, options: [5, 10, 25, 50, 100] };
+}
+
+function isPaginatableTbody(tbody) {
+  if (!tbody || tbody.tagName !== "TBODY") return false;
+  if (tbody.id && _erpPaginationExcludedIds.has(tbody.id)) return false;
+  const tbl = tbody.closest("table");
+  if (!tbl) return false;
+  if (tbl.getAttribute("data-no-paginate") === "true") return false;
+  if (tbl.closest(".modal-backdrop") || tbl.closest(".modal-box")) return false;
+  return true;
+}
+
+function applyUniversalTablePagination(tbody) {
+  if (!isPaginatableTbody(tbody)) return;
+  const tbl = tbody.closest("table");
+  const wrap = tbl.closest(".table-wrap") || tbl.closest(".table-responsive") || tbl.parentElement;
+  if (!wrap || !wrap.parentElement) return;
+
+  if (!tbody.dataset.pgKey) {
+    tbody.dataset.pgKey = tbody.id || ("dyn_tbl_" + (++_erpDynamicTableSeq));
+  }
+  const key = tbody.dataset.pgKey;
+  const cfg = getDefaultPageConfigForTbody(tbody);
+  if (!_erpPaginationState[key]) {
+    _erpPaginationState[key] = { page: 1, pageSize: cfg.defaultSize };
+  }
+  const state = _erpPaginationState[key];
+
+  const rows = Array.from(tbody.children).filter(el => el.tagName === "TR");
+  const isEmptyStateRow = rows.length === 1 && rows[0].children.length === 1 && (parseInt(rows[0].children[0].getAttribute("colspan") || "1", 10) > 1);
+  const totalRows = isEmptyStateRow ? 0 : rows.length;
+
+  let bar = wrap.nextElementSibling;
+  if (!bar || !bar.classList || !bar.classList.contains("erp-pagination-bar") || bar.dataset.pgFor !== key) {
+    bar = document.createElement("div");
+    bar.className = "erp-pagination-bar no-print";
+    bar.dataset.pgFor = key;
+    wrap.insertAdjacentElement("afterend", bar);
+  }
+
+  if (totalRows === 0) {
+    rows.forEach(r => { r.style.display = ""; });
+    bar.style.display = "none";
+    bar.innerHTML = "";
+    return;
+  }
+
+  const pageSize = Math.max(1, parseInt(state.pageSize, 10) || cfg.defaultSize);
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  if (state.page > totalPages) state.page = totalPages;
+  if (state.page < 1) state.page = 1;
+
+  const startIdx = (state.page - 1) * pageSize;
+  const endIdx = Math.min(totalRows, startIdx + pageSize);
+
+  rows.forEach((tr, idx) => {
+    tr.style.display = (idx >= startIdx && idx < endIdx) ? "" : "none";
+  });
+
+  const pageTokens = buildPaginationPageList(state.page, totalPages);
+  const buttonsHtml = pageTokens.map(tok => {
+    if (tok === "...") return `<span class="erp-pg-ellipsis">...</span>`;
+    return `<button type="button" class="erp-pg-btn ${tok === state.page ? "active" : ""}" data-pg-action="goto" data-pg-num="${tok}">${tok}</button>`;
+  }).join("");
+
+  const optionsHtml = cfg.options.map(opt => `<option value="${opt}" ${opt === pageSize ? "selected" : ""}>${opt}</option>`).join("");
+
+  bar.style.display = "flex";
+  bar.innerHTML = `
+    <div class="erp-pg-info">Showing <strong>${startIdx + 1}–${endIdx}</strong> of <strong>${totalRows}</strong></div>
+    <div class="erp-pg-controls">
+      <button type="button" class="erp-pg-btn" data-pg-action="first" ${state.page <= 1 ? "disabled" : ""}>« First</button>
+      <button type="button" class="erp-pg-btn" data-pg-action="prev" ${state.page <= 1 ? "disabled" : ""}>‹ Prev</button>
+      ${buttonsHtml}
+      <button type="button" class="erp-pg-btn" data-pg-action="next" ${state.page >= totalPages ? "disabled" : ""}>Next ›</button>
+      <button type="button" class="erp-pg-btn" data-pg-action="last" ${state.page >= totalPages ? "disabled" : ""}>Last »</button>
+    </div>
+    <label class="erp-pg-size-wrap">
+      <span>Rows:</span>
+      <select class="erp-pg-size-select">${optionsHtml}</select>
+    </label>
+  `;
+
+  bar.onclick = function (ev) {
+    const btn = ev.target.closest("button[data-pg-action]");
+    if (!btn || btn.disabled) return;
+    const act = btn.getAttribute("data-pg-action");
+    if (act === "first") state.page = 1;
+    else if (act === "prev") state.page = Math.max(1, state.page - 1);
+    else if (act === "next") state.page = Math.min(totalPages, state.page + 1);
+    else if (act === "last") state.page = totalPages;
+    else if (act === "goto") state.page = parseInt(btn.getAttribute("data-pg-num") || "1", 10) || 1;
+    applyUniversalTablePagination(tbody);
+    try { wrap.scrollTop = 0; } catch (e) {}
+  };
+
+  const sel = bar.querySelector(".erp-pg-size-select");
+  if (sel) {
+    sel.onchange = function () {
+      state.pageSize = parseInt(sel.value, 10) || cfg.defaultSize;
+      state.page = 1;
+      applyUniversalTablePagination(tbody);
+      try { wrap.scrollTop = 0; } catch (e) {}
+    };
+  }
+}
+
+function refreshAllAdminPagination() {
+  if (_erpPaginatingLock || typeof document === "undefined") return;
+  _erpPaginatingLock = true;
+  try {
+    const tbodies = document.querySelectorAll("tbody");
+    tbodies.forEach(tb => {
+      if (isPaginatableTbody(tb)) applyUniversalTablePagination(tb);
+    });
+  } finally {
+    _erpPaginatingLock = false;
+  }
+}
+
+function initAdminPaginationObserver() {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+  const target = document.querySelector(".main-wrapper") || document.body;
+  if (!target || target.dataset.erpPgObserved === "1") return;
+  target.dataset.erpPgObserved = "1";
+  let timer = null;
+  const obs = new MutationObserver(mutations => {
+    if (_erpPaginatingLock) return;
+    let relevant = false;
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      const t = m.target;
+      if (!t || (t.classList && t.classList.contains("erp-pagination-bar"))) continue;
+      if (t.tagName === "TBODY" || (t.id && t.id === "repExtraModulePanel") || (t.querySelector && t.querySelector("tbody"))) {
+        relevant = true;
+        break;
+      }
+    }
+    if (!relevant) return;
+    clearTimeout(timer);
+    timer = setTimeout(refreshAllAdminPagination, 40);
+  });
+  obs.observe(target, { childList: true, subtree: true });
+  setTimeout(refreshAllAdminPagination, 120);
+}
+
+function scrollAdminPage(direction) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const mainWrap = document.querySelector(".main-wrapper");
+  const isWrapScrollable = mainWrap && (mainWrap.scrollHeight > mainWrap.clientHeight + 24);
+  if (isWrapScrollable) {
+    mainWrap.scrollTo({ top: direction === "bottom" ? mainWrap.scrollHeight : 0, behavior: "smooth" });
+  } else {
+    window.scrollTo({ top: direction === "bottom" ? document.documentElement.scrollHeight : 0, behavior: "smooth" });
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.formatCleanDatePartIST = formatCleanDatePartIST;
+  window.formatCleanTimePartIST = formatCleanTimePartIST;
+  window.formatCleanDateTimeIST = formatCleanDateTimeIST;
+  window.buildPaginationPageList = buildPaginationPageList;
+  window.applyUniversalTablePagination = applyUniversalTablePagination;
+  window.refreshAllAdminPagination = refreshAllAdminPagination;
+  window.scrollAdminPage = scrollAdminPage;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAdminPaginationObserver);
+  } else {
+    initAdminPaginationObserver();
+  }
 }
