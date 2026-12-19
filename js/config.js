@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz_OLDFzYNvD7LXjJY_Hy4XWhu7hI05_mi3MhkEl_u-7JKU7aujeelyoJfnJF4D7IHx/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbyTtbjSlCjPmA3fa5Qn-ATtsFzn-kz6Xwt9L029RPlqW_uRR5TAIiH_f8yxzd0n25cm/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz_OLDFzYNvD7LXj
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.15 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.16 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -124,19 +124,19 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz_OLDFzYNvD7LXj
 //      CF_APP_ID     = &lt;Your Cashfree App ID&gt;
 //      CF_SECRET_KEY = &lt;Your Cashfree Secret Key&gt;
 //      CF_MODE       = sandbox   (change to "production" when live)
-// 2. Paste this code, Save (Ctrl+S), run "authorizeCashfreePermissions" & "authorizeMailPermissions" once
+// 2. Paste this code, Save (Ctrl+S), run "authorizeCashfreePermissions" & "authorizeDriveAndMailPermissions" once
 //    once to approve UrlFetchApp ("Connect to an external service").
 // 3. Deploy -> Manage deployments -> Edit -> New version -> Deploy (Execute as: Me, Anyone).
 // ============================================================================
 
 var SHEET_HEADERS = {
   members: ["id", "name", "phone", "village", "milkType", "bank", "parentLedgerId", "closingBalance", "createdAt", "updatedAt"],
-  milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
-  productSales: ["id", "date", "customer", "customerPhone", "buyerId", "productId", "productName", "qty", "rate", "total", "payment", "parentLedgerId", "mode", "closingBalance", "updatedAt"],
+  milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total", "pdfUrl"],
+  productSales: ["id", "date", "customer", "customerPhone", "customerEmail", "buyerId", "productId", "productName", "qty", "rate", "total", "payment", "parentLedgerId", "mode", "closingBalance", "updatedAt", "pdfUrl"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
-  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
+  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "orderMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault", "closingBalance", "createdAt", "updatedAt"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration", "staffId"],
@@ -157,6 +157,13 @@ function authorizeCashfreePermissions() {
 function authorizeMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
+}
+
+// V31.16: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+function authorizeDriveAndMailPermissions() {
+  var quota = MailApp.getRemainingDailyQuota();
+  var folder = getOrCreateSlipFolder_();
+  Logger.log("Drive & Mail authorized! Folder: " + folder.getName() + " (" + folder.getId() + ") | MailApp quota: " + quota);
 }
 
 // ============================================================================
@@ -274,7 +281,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.15)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.16)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -699,7 +706,22 @@ function doPost(e) {
       payload.order.closingBalance = computeOnlineOrderDueGs(payload.order);
       payload.order.updatedAt = getNowIstGs();
       upsertRow(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, "id", payload.order);
-      return jsonResponse({ status: "success", action: "placeOrder", version: bumpSheetVersion() });
+      var orderMailRes = { sent: false };
+      try {
+        orderMailRes = sendNewOrderConfirmationEmail_(ss, payload.order);
+        if (orderMailRes && orderMailRes.sent) {
+          ensureSheetHeader(ss, "Online_Orders", "orderMailSent");
+          updateFieldById(ss, "Online_Orders", "id", payload.order.id, "orderMailSent", "true");
+        }
+      } catch (mailErr) {
+        Logger.log("placeOrder confirmation email skipped: " + mailErr.toString());
+      }
+      return jsonResponse({
+        status: "success",
+        action: "placeOrder",
+        orderMailSent: Boolean(orderMailRes && orderMailRes.sent),
+        version: bumpSheetVersion()
+      });
     }
 
     if (action === "updateOrderStatus" && payload.orderId) {
@@ -866,6 +888,11 @@ function doPost(e) {
 
     if (action === "receiveRiderCashDirectly") {
       return jsonResponse(receiveRiderCashDirectly(ss, payload));
+    }
+
+    if (action === "generateSlipPdf") {
+      var pdfResult = generateAndSaveSlipPdf_(ss, payload);
+      return jsonResponse(pdfResult);
     }
 
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
@@ -1380,6 +1407,362 @@ function sendOrderDeliveredEmail(ss, order) {
 }
 
 
+
+// ============================================================================
+// V31.16: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+//         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
+// ============================================================================
+function getOrCreateSlipFolder_() {
+  var folderName = "Dairy_Mitra_Slips";
+  var it = DriveApp.getFoldersByName(folderName);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(folderName);
+}
+
+function generateAndSaveSlipPdf_(ss, payload) {
+  try {
+    var slipType = String((payload && payload.slipType) || "").trim().toLowerCase();
+    if (slipType !== "milk" && slipType !== "sale") {
+      return { status: "error", message: "Unsupported slipType: " + slipType };
+    }
+
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    var storeName = String(settings.dairyName || "Dairy Mitra Fresh");
+    var storePhone = String(settings.contactPhone || "");
+    var storeAddress = String(settings.storeAddress || "");
+    var fssaiNo = String(settings.fssaiNo || "");
+    var gstNo = String(settings.gstNo || "");
+    var footerNote = String(settings.waFooterNote || ("Dhanyawad — " + storeName));
+
+    var recordId = "";
+    var fileBase = "";
+    var titleBadge = "";
+    var bodyHtml = "";
+    var emailSubject = "";
+    var customerEmail = "";
+
+    if (slipType === "milk") {
+      var entry = (payload && payload.entry) || {};
+      var member = (payload && payload.member) || {};
+      recordId = String(entry.id || Date.now());
+      fileBase = "Milk_Slip_" + recordId.replace(/[^A-Za-z0-9_-]/g, "");
+      titleBadge = "MILK COLLECTION SLIP";
+      var memName = String(member.name || entry.memberName || entry.memberId || "Member");
+      var memId = String(entry.memberId || member.id || "-");
+      var memPhone = String(member.phone || "");
+      var qty = parseFloat(entry.qty || 0) || 0;
+      var fat = parseFloat(entry.fat || 0) || 0;
+      var snf = parseFloat(entry.snf || 0) || 0;
+      var rate = parseFloat(entry.rate || 0) || 0;
+      var total = parseFloat(entry.total || (qty * rate)) || 0;
+      emailSubject = storeName + " — Milk Slip #" + recordId;
+
+      bodyHtml = ''
+        + '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;">'
+        + '  <div><strong>Farmer / Member:</strong> ' + escapeHtmlGs(memName) + ' (' + escapeHtmlGs(memId) + ')</div>'
+        + (memPhone ? '  <div style="margin-top:4px;"><strong>Mobile:</strong> ' + escapeHtmlGs(memPhone) + '</div>' : '')
+        + '  <div style="margin-top:4px;"><strong>Date &amp; Shift:</strong> ' + escapeHtmlGs(entry.date || "") + ' &nbsp;|&nbsp; ' + escapeHtmlGs(entry.shift || "-") + '</div>'
+        + '</div>'
+        + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">'
+        + '  <thead><tr style="background:#1e3a8a;color:#ffffff;">'
+        + '    <th style="padding:9px;text-align:left;">Milk Type</th>'
+        + '    <th style="padding:9px;text-align:center;">Qty (Ltr)</th>'
+        + '    <th style="padding:9px;text-align:center;">Fat %</th>'
+        + '    <th style="padding:9px;text-align:center;">SNF %</th>'
+        + '    <th style="padding:9px;text-align:right;">Rate (Rs.)</th>'
+        + '    <th style="padding:9px;text-align:right;">Total (Rs.)</th>'
+        + '  </tr></thead>'
+        + '  <tbody><tr>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;font-weight:600;">' + escapeHtmlGs(entry.milkType || "Milk") + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">' + qty.toFixed(2) + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">' + fat.toFixed(1) + '%</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">' + snf.toFixed(1) + '%</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;">Rs. ' + rate.toFixed(2) + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#059669;">Rs. ' + total.toFixed(2) + '</td>'
+        + '  </tr></tbody>'
+        + '</table>'
+        + '<div style="text-align:right;padding:12px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:16px;font-weight:700;color:#065f46;">'
+        + '  Total Payable Amount: Rs. ' + total.toFixed(2)
+        + '</div>';
+    } else {
+      var sale = (payload && payload.sale) || {};
+      recordId = String(sale.id || Date.now());
+      fileBase = "Counter_Bill_" + recordId.replace(/[^A-Za-z0-9_-]/g, "");
+      titleBadge = "IN-HOUSE COUNTER BILL";
+      var custName = String(sale.customer || "Walk-in Customer");
+      var custPhone = String(sale.customerPhone || "");
+      customerEmail = String(payload.customerEmail || sale.customerEmail || "").trim().toLowerCase();
+      var sQty = parseFloat(sale.qty || 1) || 1;
+      var sRate = parseFloat(sale.rate || 0) || 0;
+      var sTotal = parseFloat(sale.total || (sQty * sRate)) || 0;
+      emailSubject = storeName + " — Counter Bill #" + recordId;
+
+      bodyHtml = ''
+        + '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;">'
+        + '  <div><strong>Customer:</strong> ' + escapeHtmlGs(custName) + '</div>'
+        + (custPhone ? '  <div style="margin-top:4px;"><strong>Mobile:</strong> ' + escapeHtmlGs(custPhone) + '</div>' : '')
+        + '  <div style="margin-top:4px;"><strong>Date:</strong> ' + escapeHtmlGs(sale.date || "") + ' &nbsp;|&nbsp; <strong>Payment:</strong> ' + escapeHtmlGs(sale.payment || "Cash") + '</div>'
+        + '</div>'
+        + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;">'
+        + '  <thead><tr style="background:#1e3a8a;color:#ffffff;">'
+        + '    <th style="padding:9px;text-align:left;">#</th>'
+        + '    <th style="padding:9px;text-align:left;">Product / Item</th>'
+        + '    <th style="padding:9px;text-align:center;">Qty</th>'
+        + '    <th style="padding:9px;text-align:right;">Rate (Rs.)</th>'
+        + '    <th style="padding:9px;text-align:right;">Amount (Rs.)</th>'
+        + '  </tr></thead>'
+        + '  <tbody><tr>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;">1</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;font-weight:600;">' + escapeHtmlGs(sale.productName || "Dairy Item") + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">' + sQty + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;">Rs. ' + sRate.toFixed(2) + '</td>'
+        + '    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#059669;">Rs. ' + sTotal.toFixed(2) + '</td>'
+        + '  </tr></tbody>'
+        + '</table>'
+        + '<div style="text-align:right;padding:12px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:16px;font-weight:700;color:#065f46;">'
+        + '  Grand Total: Rs. ' + sTotal.toFixed(2)
+        + '</div>';
+    }
+
+    var fullHtml = ''
+      + '<!DOCTYPE html><html><head><meta charset="UTF-8"></head>'
+      + '<body style="font-family:Arial,sans-serif;color:#0f172a;padding:24px;max-width:680px;margin:0 auto;">'
+      + '  <div style="border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;">'
+      + '    <div>'
+      + '      <h1 style="margin:0;font-size:22px;color:#1e3a8a;">' + escapeHtmlGs(storeName) + '</h1>'
+      + (storeAddress ? '<p style="margin:3px 0;font-size:12px;color:#475569;">' + escapeHtmlGs(storeAddress) + '</p>' : '')
+      + (storePhone ? '<p style="margin:2px 0;font-size:12px;color:#475569;">Phone: ' + escapeHtmlGs(storePhone) + '</p>' : '')
+      + (fssaiNo || gstNo ? '<p style="margin:2px 0;font-size:11px;color:#64748b;">' + (fssaiNo ? 'FSSAI: ' + escapeHtmlGs(fssaiNo) + '  ' : '') + (gstNo ? 'GSTIN: ' + escapeHtmlGs(gstNo) : '') + '</p>' : '')
+      + '    </div>'
+      + '    <div style="text-align:right;">'
+      + '      <div style="font-size:14px;font-weight:700;color:#059669;">' + titleBadge + '</div>'
+      + '      <div style="font-size:12px;color:#475569;margin-top:4px;">Ref ID: <strong>' + escapeHtmlGs(recordId) + '</strong></div>'
+      + '    </div>'
+      + '  </div>'
+      + bodyHtml
+      + '  <div style="margin-top:22px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;font-size:12px;color:#64748b;">'
+      + '    ' + escapeHtmlGs(footerNote) + ' • Computer-generated PDF slip'
+      + '  </div>'
+      + '</body></html>';
+
+    var pdfBlob = Utilities.newBlob(fullHtml, "text/html", fileBase + ".html")
+      .getAs("application/pdf")
+      .setName(fileBase + ".pdf");
+
+    var folder = getOrCreateSlipFolder_();
+    var file = folder.createFile(pdfBlob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+    var fileId = file.getId();
+    var pdfUrl = "https://drive.google.com/file/d/" + fileId + "/view";
+    var downloadUrl = "https://drive.google.com/uc?export=download&id=" + fileId;
+
+    // Persist pdfUrl back to the matching sheet row
+    try {
+      var targetSheet = slipType === "milk" ? "दूध संकलन (Milk Purchase)" : "उत्पाद बिक्री (Product Sales)";
+      ensureSheetHeader(ss, targetSheet, "pdfUrl");
+      updateFieldById(ss, targetSheet, "id", recordId, "pdfUrl", pdfUrl);
+    } catch (sheetErr) {
+      Logger.log("pdfUrl sheet update warning: " + sheetErr.toString());
+    }
+
+    // Optional Free Gmail PDF Counter Bill when customerEmail is valid
+    var emailed = false;
+    if (slipType === "sale" && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)) {
+      try {
+        MailApp.sendEmail({
+          to: customerEmail,
+          subject: emailSubject,
+          htmlBody: '<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;padding:18px;color:#0f172a;">'
+            + '<h2 style="margin:0 0 8px;color:#1e3a8a;font-size:18px;">' + escapeHtmlGs(storeName) + ' — Counter Bill</h2>'
+            + '<p style="margin:0 0 10px;font-size:14px;">Your PDF bill (<strong>' + escapeHtmlGs(fileBase + ".pdf") + '</strong>) is attached.</p>'
+            + '<p style="margin:0 0 10px;font-size:13px;"><a href="' + pdfUrl + '" style="color:#059669;font-weight:700;">📄 View / Download PDF Online</a></p>'
+            + '<p style="margin:0;font-size:12px;color:#64748b;">' + escapeHtmlGs(footerNote) + '</p>'
+            + '</div>',
+          attachments: [pdfBlob]
+        });
+        emailed = true;
+      } catch (mailErr) {
+        Logger.log("Counter bill PDF email skipped: " + mailErr.toString());
+      }
+    }
+
+    return {
+      status: "success",
+      slipType: slipType,
+      recordId: recordId,
+      fileId: fileId,
+      fileName: fileBase + ".pdf",
+      pdfUrl: pdfUrl,
+      downloadUrl: downloadUrl,
+      emailed: emailed
+    };
+  } catch (err) {
+    Logger.log("generateAndSaveSlipPdf_ error: " + err.toString());
+    return { status: "error", message: "PDF generation failed: " + err.toString() };
+  }
+}
+
+function sendNewOrderConfirmationEmail_(ss, order) {
+  try {
+    if (!order) return { sent: false, skipped: "no_order" };
+    if (String(order.orderMailSent || "").toLowerCase() === "true") {
+      return { sent: false, skipped: "already_sent" };
+    }
+
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    if (String(settings.emailNewOrderAlert || "true").toLowerCase() === "false") {
+      return { sent: false, skipped: "disabled" };
+    }
+
+    var emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+    var buyerEmail = String(order.buyerEmail || "").trim().toLowerCase();
+    if (!emailRegex.test(buyerEmail)) {
+      var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+      var orderPhone = String(order.buyerPhone || "").replace(/\\D/g, "");
+      for (var i = 0; i < buyers.length; i++) {
+        if ((order.buyerId && String(buyers[i].id) === String(order.buyerId)) ||
+            (orderPhone && String(buyers[i].phone || "").replace(/\\D/g, "") === orderPhone)) {
+          buyerEmail = String(buyers[i].email || "").trim().toLowerCase();
+          break;
+        }
+      }
+    }
+    var adminEmail = String(settings.contactEmail || "").trim().toLowerCase();
+    var hasBuyer = emailRegex.test(buyerEmail);
+    var hasAdmin = emailRegex.test(adminEmail) && adminEmail !== buyerEmail;
+    if (!hasBuyer && !hasAdmin) {
+      return { sent: false, skipped: "no_valid_recipient" };
+    }
+
+    var storeName = String(settings.dairyName || "Dairy Mitra Fresh");
+    var storePhone = String(settings.contactPhone || "");
+    var storeAddress = String(settings.storeAddress || "");
+    var orderId = String(order.id || "ORD");
+    var total = parseFloat(order.total || 0) || 0;
+    var subtotal = parseFloat(order.subtotal || total) || 0;
+    var discount = parseFloat(order.discount || 0) || 0;
+    var deliveryFee = parseFloat(order.deliveryFee || 0) || 0;
+
+    var items = [];
+    try {
+      items = (typeof order.itemsJson === "string") ? JSON.parse(order.itemsJson || "[]") : (order.itemsJson || []);
+    } catch (e) { items = []; }
+
+    var itemRowsHtml = "";
+    if (Array.isArray(items) && items.length > 0) {
+      items.forEach(function(it, idx) {
+        var q = parseFloat(it.qty || 1) || 1;
+        var r = parseFloat(it.rate || 0) || 0;
+        var lt = parseFloat(it.total !== undefined ? it.total : (q * r)) || 0;
+        itemRowsHtml += '<tr>'
+          + '<td style="padding:7px;border-bottom:1px solid #e2e8f0;">' + (idx + 1) + '</td>'
+          + '<td style="padding:7px;border-bottom:1px solid #e2e8f0;">' + escapeHtmlGs(it.name || "Dairy Item") + (it.unit ? ' (' + escapeHtmlGs(it.unit) + ')' : '') + '</td>'
+          + '<td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center;">' + q + '</td>'
+          + '<td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;">Rs. ' + r.toFixed(2) + '</td>'
+          + '<td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">Rs. ' + lt.toFixed(2) + '</td>'
+          + '</tr>';
+      });
+    } else {
+      itemRowsHtml = '<tr><td colspan="5" style="padding:8px;text-align:center;color:#64748b;">Order items</td></tr>';
+    }
+
+    var summaryHtml = ''
+      + '<!DOCTYPE html><html><head><meta charset="UTF-8"></head>'
+      + '<body style="font-family:Arial,sans-serif;color:#0f172a;padding:24px;max-width:680px;margin:0 auto;">'
+      + '  <div style="border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;">'
+      + '    <div>'
+      + '      <h1 style="margin:0;font-size:21px;color:#1e3a8a;">' + escapeHtmlGs(storeName) + '</h1>'
+      + (storeAddress ? '<p style="margin:3px 0;font-size:12px;color:#475569;">' + escapeHtmlGs(storeAddress) + '</p>' : '')
+      + (storePhone ? '<p style="margin:2px 0;font-size:12px;color:#475569;">Phone: ' + escapeHtmlGs(storePhone) + '</p>' : '')
+      + '    </div>'
+      + '    <div style="text-align:right;">'
+      + '      <div style="font-size:15px;font-weight:700;color:#2563eb;">ORDER CONFIRMED</div>'
+      + '      <div style="font-size:12px;color:#475569;margin-top:4px;">Order ID: <strong>' + escapeHtmlGs(orderId) + '</strong></div>'
+      + '      <div style="font-size:12px;color:#475569;">Date: ' + escapeHtmlGs(order.date || "") + ' ' + escapeHtmlGs(order.time || "") + '</div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;">'
+      + '    <div><strong>Customer:</strong> ' + escapeHtmlGs(order.buyerName || "Customer") + ' (' + escapeHtmlGs(order.buyerPhone || "-") + ')</div>'
+      + '    <div style="margin-top:4px;"><strong>Delivery Address:</strong> ' + escapeHtmlGs(order.address || "-") + '</div>'
+      + '    <div style="margin-top:4px;"><strong>Slot:</strong> ' + escapeHtmlGs(order.slot || "-") + ' &nbsp;|&nbsp; <strong>Payment:</strong> ' + escapeHtmlGs(order.paymentMode || "-") + '</div>'
+      + '  </div>'
+      + '  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;">'
+      + '    <thead><tr style="background:#1e3a8a;color:#ffffff;">'
+      + '      <th style="padding:8px;text-align:left;">#</th>'
+      + '      <th style="padding:8px;text-align:left;">Item</th>'
+      + '      <th style="padding:8px;text-align:center;">Qty</th>'
+      + '      <th style="padding:8px;text-align:right;">Rate</th>'
+      + '      <th style="padding:8px;text-align:right;">Total</th>'
+      + '    </tr></thead>'
+      + '    <tbody>' + itemRowsHtml + '</tbody>'
+      + '  </table>'
+      + '  <div style="text-align:right;font-size:13px;line-height:1.7;">'
+      + '    <div>Subtotal: Rs. ' + subtotal.toFixed(2) + '</div>'
+      + (discount > 0 ? '<div>Discount: -Rs. ' + discount.toFixed(2) + '</div>' : '')
+      + (deliveryFee > 0 ? '<div>Delivery Fee: Rs. ' + deliveryFee.toFixed(2) + '</div>' : '')
+      + '    <div style="font-size:16px;font-weight:700;color:#1e3a8a;margin-top:4px;">Grand Total: Rs. ' + total.toFixed(2) + '</div>'
+      + '  </div>'
+      + '</body></html>';
+
+    var pdfBlob = Utilities.newBlob(summaryHtml, "text/html", "Order_Summary_" + orderId + ".html")
+      .getAs("application/pdf")
+      .setName("Order_Summary_" + orderId + ".pdf");
+
+    var buyerSent = false;
+    var adminSent = false;
+
+    if (hasBuyer) {
+      try {
+        MailApp.sendEmail({
+          to: buyerEmail,
+          subject: storeName + " — Order Confirmed! (" + orderId + ")",
+          htmlBody: '<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">'
+            + '<div style="background:#1e3a8a;color:#ffffff;padding:16px 20px;">'
+            + '  <h2 style="margin:0;font-size:18px;">Order Confirmed!</h2>'
+            + '  <p style="margin:4px 0 0;font-size:13px;opacity:0.95;">' + escapeHtmlGs(storeName) + ' • Order #' + escapeHtmlGs(orderId) + '</p>'
+            + '</div>'
+            + '<div style="padding:20px;color:#0f172a;font-size:14px;">'
+            + '  <p style="margin:0 0 10px;">Hello <strong>' + escapeHtmlGs(order.buyerName || "Customer") + '</strong>,</p>'
+            + '  <p style="margin:0 0 10px;">Thank you! Your order <strong>' + escapeHtmlGs(orderId) + '</strong> (Total: <strong>Rs. ' + total.toFixed(2) + '</strong>, Mode: ' + escapeHtmlGs(order.paymentMode || "-") + ') has been received.</p>'
+            + '  <p style="margin:0 0 10px;"><strong>Delivery Slot:</strong> ' + escapeHtmlGs(order.slot || "-") + '</p>'
+            + '  <p style="margin:0;font-size:12px;color:#64748b;">Your PDF Order Summary is attached to this email.</p>'
+            + '</div></div>',
+          attachments: [pdfBlob]
+        });
+        buyerSent = true;
+      } catch (bErr) {
+        Logger.log("Buyer order confirmation email error: " + bErr.toString());
+      }
+    }
+
+    if (hasAdmin) {
+      try {
+        MailApp.sendEmail({
+          to: adminEmail,
+          subject: "New Online Order: " + orderId + " (Rs. " + total.toFixed(2) + ") — " + (order.buyerName || "Customer"),
+          htmlBody: '<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;padding:18px;color:#0f172a;font-size:14px;">'
+            + '<h2 style="margin:0 0 8px;color:#059669;font-size:18px;">🛒 New Online Order Received</h2>'
+            + '<p style="margin:0 0 8px;"><strong>Order ID:</strong> ' + escapeHtmlGs(orderId) + ' | <strong>Total:</strong> Rs. ' + total.toFixed(2) + '</p>'
+            + '<p style="margin:0 0 8px;"><strong>Customer:</strong> ' + escapeHtmlGs(order.buyerName || "-") + ' (' + escapeHtmlGs(order.buyerPhone || "-") + ')</p>'
+            + '<p style="margin:0 0 8px;"><strong>Payment:</strong> ' + escapeHtmlGs(order.paymentMode || "-") + ' | <strong>Slot:</strong> ' + escapeHtmlGs(order.slot || "-") + '</p>'
+            + '<p style="margin:0;font-size:13px;color:#475569;"><strong>Address:</strong> ' + escapeHtmlGs(order.address || "-") + '</p>'
+            + '</div>',
+          attachments: [pdfBlob]
+        });
+        adminSent = true;
+      } catch (aErr) {
+        Logger.log("Admin new order alert email error: " + aErr.toString());
+      }
+    }
+
+    return { sent: buyerSent || adminSent, buyerSent: buyerSent, adminSent: adminSent };
+  } catch (err) {
+    Logger.log("sendNewOrderConfirmationEmail_ error: " + err.toString());
+    return { sent: false, error: err.toString() };
+  }
+}
+
 // ============================================================================
 // V30: DELIVERY BOY PORTAL (/delivery) + COD CASH DEPOSIT VERIFICATION
 // ============================================================================
@@ -1547,7 +1930,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.15: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.16: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -1973,7 +2356,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.15: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.16: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2016,7 +2399,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.15: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.16: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";

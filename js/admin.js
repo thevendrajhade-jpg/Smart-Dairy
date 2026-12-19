@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.15 (Sheet Sync)",
+        footerVer: "संस्करण: v31.16 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.15 (Sheet Sync)",
+        footerVer: "Version: v31.16 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -1139,20 +1139,22 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.15: Popup-blocker-safe synchronous WhatsApp Slip trigger
+      // V31.16: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
         const waPhone = formatWaPhoneNumber(memObj.phone, sf.waCountryCode || "91");
+        const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
+        const wantPdf = String(sf.waAttachPdfLink) !== "false" && Boolean(cfgSync && cfgSync.url);
         if (!waPhone) {
           showToast("⚠️ Farmer mobile number missing — WhatsApp slip skipped.", "📵");
           if (typeof showAdminOkPopup === "function") {
             showAdminOkPopup(`${savedMsg} (Mobile missing — WhatsApp slip skipped)`);
           }
         } else {
-          const waText = buildMilkSlipWhatsAppText(newEntry, memObj, sf);
+          const waText = buildMilkSlipWhatsAppText(newEntry, memObj, sf, newEntry.pdfUrl || "");
           const waUrl = buildWaUrl(waPhone, waText);
-          if (sf.waMilkTriggerMode === "direct") {
+          if (sf.waMilkTriggerMode === "direct" && !wantPdf) {
             window.open(waUrl, "_blank", "noopener,noreferrer");
             if (typeof showAdminOkPopup === "function") {
               showAdminOkPopup(`${savedMsg} — WhatsApp Slip opened!`, {
@@ -1164,7 +1166,35 @@
             if (typeof showAdminOkPopup === "function") {
               showAdminOkPopup(`${savedMsg} — Tap below to send slip to ${memObj.name || memberId}.`, {
                 waUrl,
-                waLabel: "💬 Send WhatsApp Slip"
+                waLabel: wantPdf ? "💬 Send Text Slip Now (PDF Loading...)" : "💬 Send WhatsApp Slip",
+                pdfPending: wantPdf
+              });
+            }
+            if (wantPdf && typeof requestSlipPdfLinkAsync === "function") {
+              requestSlipPdfLinkAsync({ slipType: "milk", entry: newEntry, member: memObj }).then(res => {
+                if (res && res.pdfUrl) {
+                  const latest = getAppData();
+                  const rec = (latest.milkCollections || []).find(x => String(x.id) === String(newEntry.id));
+                  if (rec) {
+                    rec.pdfUrl = res.pdfUrl;
+                    saveAppData(latest);
+                  }
+                  const waWithPdf = buildWaUrl(waPhone, buildMilkSlipWhatsAppText(newEntry, memObj, sf, res.pdfUrl));
+                  if (typeof attachPdfLinkToOkPopup === "function") {
+                    attachPdfLinkToOkPopup({
+                      waUrl: waWithPdf,
+                      waLabel: "💬 Send WhatsApp Slip + 📄 PDF Link",
+                      pdfUrl: res.pdfUrl,
+                      statusText: "✅ Google Drive PDF Link Ready!"
+                    });
+                  }
+                } else if (typeof attachPdfLinkToOkPopup === "function") {
+                  attachPdfLinkToOkPopup({
+                    waUrl,
+                    waLabel: "💬 Send WhatsApp Slip",
+                    statusText: "ℹ️ PDF link unavailable (offline/permission) — Text slip ready."
+                  });
+                }
               });
             }
           }
@@ -2970,7 +3000,9 @@
       waAutoSaleBill: "false",
       waCountryCode: "91",
       waSlipLang: "hinglish",
-      waFooterNote: "Dhanyawad — Dairy Mitra Fresh"
+      waFooterNote: "Dhanyawad — Dairy Mitra Fresh",
+      waAttachPdfLink: "true",
+      emailNewOrderAlert: "true"
     };
 
     function setSettingsSubTab(tab) {
@@ -3036,6 +3068,8 @@
       if (document.getElementById("sfToggleSubPrepaid")) document.getElementById("sfToggleSubPrepaid").checked = String(sf.enableSubPrepaid) !== "false";
       if (document.getElementById("sfWaAutoMilkSlip")) document.getElementById("sfWaAutoMilkSlip").checked = String(sf.waAutoMilkSlip) !== "false";
       if (document.getElementById("sfWaAutoSaleBill")) document.getElementById("sfWaAutoSaleBill").checked = String(sf.waAutoSaleBill) === "true";
+      if (document.getElementById("sfWaAttachPdfLink")) document.getElementById("sfWaAttachPdfLink").checked = String(sf.waAttachPdfLink) !== "false";
+      if (document.getElementById("sfEmailNewOrderAlert")) document.getElementById("sfEmailNewOrderAlert").checked = String(sf.emailNewOrderAlert) !== "false";
       setVal("sfWaMilkTriggerMode", sf.waMilkTriggerMode || "popup");
       setVal("sfWaCountryCode", sf.waCountryCode || "91");
       setVal("sfWaSlipLang", sf.waSlipLang || "hinglish");
@@ -3091,7 +3125,9 @@
         waMilkTriggerMode: getVal("sfWaMilkTriggerMode", "popup"),
         waCountryCode: (getVal("sfWaCountryCode", "91").replace(/\D/g, "") || "91"),
         waSlipLang: getVal("sfWaSlipLang", "hinglish"),
-        waFooterNote: (document.getElementById("sfWaFooterNote")?.value || "").trim()
+        waFooterNote: (document.getElementById("sfWaFooterNote")?.value || "").trim(),
+        waAttachPdfLink: document.getElementById("sfWaAttachPdfLink")?.checked ? "true" : "false",
+        emailNewOrderAlert: document.getElementById("sfEmailNewOrderAlert")?.checked ? "true" : "false"
       };
       safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
       triggerAutoSync(getAppData());
@@ -3398,7 +3434,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.15: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.16: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3436,7 +3472,7 @@
       renderAccountsTab();
     }
 
-    // V31.15: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.16: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4407,7 +4443,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.15: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.16: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -4425,7 +4461,7 @@
       return waPhone ? `https://wa.me/${waPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
     }
 
-    function buildMilkSlipWhatsAppText(entry, member, sf) {
+    function buildMilkSlipWhatsAppText(entry, member, sf, pdfUrl) {
       const s = sf || getStoreSettings();
       const lang = String(s.waSlipLang || "hinglish").toLowerCase();
       const dairy = s.dairyName || "Dairy Mitra Fresh";
@@ -4435,6 +4471,7 @@
       const typeTxt = trData(entry.milkType || "");
       const totalNum = parseFloat(entry.total || 0).toFixed(2);
       const rateNum = parseFloat(entry.rate || 0).toFixed(2);
+      const finalPdf = String(pdfUrl || (entry && entry.pdfUrl) || "").trim();
       let lines;
       if (lang === "hi") {
         lines = [
@@ -4467,11 +4504,12 @@
           `*Total Amount: ₹${totalNum}*`
         ];
       }
+      if (finalPdf) lines.push("", `📄 PDF Slip Download: ${finalPdf}`);
       if (footer) lines.push("", footer);
       return lines.join("\n");
     }
 
-    function buildSaleBillWhatsAppText(sale, sf) {
+    function buildSaleBillWhatsAppText(sale, sf, pdfUrl) {
       const s = sf || getStoreSettings();
       const lang = String(s.waSlipLang || "hinglish").toLowerCase();
       const dairy = s.dairyName || "Dairy Mitra Fresh";
@@ -4481,6 +4519,7 @@
       const custTxt = trData(sale.customer || "Walk-in");
       const prodTxt = trData(sale.productName || "");
       const payTxt = trData(sale.payment || "");
+      const finalPdf = String(pdfUrl || (sale && sale.pdfUrl) || "").trim();
       let lines;
       if (lang === "hi") {
         lines = [
@@ -4510,8 +4549,32 @@
           `*Total Bill: ₹${totalNum}* (${payTxt})`
         ];
       }
+      if (finalPdf) lines.push("", `📄 PDF Bill Download: ${finalPdf}`);
       if (footer) lines.push("", footer);
       return lines.join("\n");
+    }
+
+    // V31.16: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    async function requestSlipPdfLinkAsync(slipPayload) {
+      try {
+        const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
+        const url = (cfg && cfg.url) ? cfg.url : "";
+        if (!url) return null;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(Object.assign({ action: "generateSlipPdf" }, slipPayload || {}))
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (json && json.status === "success" && json.pdfUrl) {
+          return json;
+        }
+        return null;
+      } catch (e) {
+        console.warn("requestSlipPdfLinkAsync error:", e);
+        return null;
+      }
     }
 
     function resolveSaleCustomerPhone(sale, data) {
@@ -4553,8 +4616,40 @@
         showToast("⚠️ Farmer mobile number missing — please add 10-digit mobile in Members first.", "📵");
         return;
       }
-      const msg = buildMilkSlipWhatsAppText(c, m, sf);
-      window.open(buildWaUrl(waPhone, msg), "_blank", "noopener,noreferrer");
+      const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
+      const needPdf = String(sf.waAttachPdfLink) !== "false" && !c.pdfUrl && Boolean(cfgSync && cfgSync.url);
+      const baseUrl = buildWaUrl(waPhone, buildMilkSlipWhatsAppText(c, m, sf, c.pdfUrl || ""));
+      if (!needPdf || typeof showAdminOkPopup !== "function") {
+        window.open(baseUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      showAdminOkPopup(`Preparing WhatsApp Milk Slip for ${m.name || c.memberId}...`, {
+        waUrl: baseUrl,
+        waLabel: "💬 Send Text Slip Now (PDF Loading...)",
+        pdfPending: true
+      });
+      requestSlipPdfLinkAsync({ slipType: "milk", entry: c, member: m }).then(res => {
+        if (res && res.pdfUrl) {
+          const latest = getAppData();
+          const rec = (latest.milkCollections || []).find(x => String(x.id) === String(c.id));
+          if (rec) { rec.pdfUrl = res.pdfUrl; saveAppData(latest); }
+          const waWithPdf = buildWaUrl(waPhone, buildMilkSlipWhatsAppText(c, m, sf, res.pdfUrl));
+          if (typeof attachPdfLinkToOkPopup === "function") {
+            attachPdfLinkToOkPopup({
+              waUrl: waWithPdf,
+              waLabel: "💬 Send WhatsApp Slip + 📄 PDF Link",
+              pdfUrl: res.pdfUrl,
+              statusText: "✅ Google Drive PDF Link Ready!"
+            });
+          }
+        } else if (typeof attachPdfLinkToOkPopup === "function") {
+          attachPdfLinkToOkPopup({
+            waUrl: baseUrl,
+            waLabel: "💬 Send WhatsApp Slip",
+            statusText: "ℹ️ PDF link unavailable — Text slip ready."
+          });
+        }
+      });
     }
 
     function sendSaleWhatsApp(saleId) {
@@ -4564,8 +4659,40 @@
       const sf = getStoreSettings();
       const rawPhone = resolveSaleCustomerPhone(s, data);
       const waPhone = formatWaPhoneNumber(rawPhone, sf.waCountryCode || "91");
-      const msg = buildSaleBillWhatsAppText(s, sf);
-      window.open(buildWaUrl(waPhone, msg), "_blank", "noopener,noreferrer");
+      const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
+      const needPdf = String(sf.waAttachPdfLink) !== "false" && !s.pdfUrl && Boolean(cfgSync && cfgSync.url);
+      const baseUrl = buildWaUrl(waPhone, buildSaleBillWhatsAppText(s, sf, s.pdfUrl || ""));
+      if (!needPdf || typeof showAdminOkPopup !== "function") {
+        window.open(baseUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      showAdminOkPopup(`Preparing WhatsApp Counter Bill #${s.id}...`, {
+        waUrl: baseUrl,
+        waLabel: "💬 Send Text Bill Now (PDF Loading...)",
+        pdfPending: true
+      });
+      requestSlipPdfLinkAsync({ slipType: "sale", sale: s, customerEmail: s.customerEmail || "" }).then(res => {
+        if (res && res.pdfUrl) {
+          const latest = getAppData();
+          const rec = (latest.productSales || []).find(x => String(x.id) === String(s.id));
+          if (rec) { rec.pdfUrl = res.pdfUrl; saveAppData(latest); }
+          const waWithPdf = buildWaUrl(waPhone, buildSaleBillWhatsAppText(s, sf, res.pdfUrl));
+          if (typeof attachPdfLinkToOkPopup === "function") {
+            attachPdfLinkToOkPopup({
+              waUrl: waWithPdf,
+              waLabel: "💬 Send WhatsApp Bill + 📄 PDF Link",
+              pdfUrl: res.pdfUrl,
+              statusText: res.emailed ? "✅ PDF Link Ready & Emailed to Customer!" : "✅ Google Drive PDF Link Ready!"
+            });
+          }
+        } else if (typeof attachPdfLinkToOkPopup === "function") {
+          attachPdfLinkToOkPopup({
+            waUrl: baseUrl,
+            waLabel: waPhone ? "💬 Send WhatsApp Bill" : "💬 Share Bill on WhatsApp",
+            statusText: "ℹ️ PDF link unavailable — Text bill ready."
+          });
+        }
+      });
     }
 
     function sendStatementWhatsApp() {
@@ -4692,7 +4819,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.15: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.16: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4727,7 +4854,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.15 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.16 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5204,18 +5331,21 @@ function onInhouseBuyerSelect() {
   const badge = document.getElementById("inhouseBuyerDueBadge");
   const custInp = document.getElementById("saleCustomer");
   const phoneInp = document.getElementById("saleCustomerPhone");
+  const emailInp = document.getElementById("saleCustomerEmail");
   const paySel = document.getElementById("salePaymentMode");
   if (!sel) return;
   const bid = sel.value;
   if (!bid) {
     if (badge) badge.style.display = "none";
     if (phoneInp) phoneInp.value = "";
+    if (emailInp) emailInp.value = "";
     return;
   }
   const item = computeBuyerCreditSummary().find(x => x.id === bid);
   if (item) {
     if (custInp) custInp.value = `${item.name} (${item.id})`;
     if (phoneInp) phoneInp.value = item.phone || "";
+    if (emailInp) emailInp.value = (item.buyer && item.buyer.email) ? String(item.buyer.email).trim() : "";
     if (paySel) paySel.value = "उधार (Credit / Member Account)";
     if (badge) {
       badge.style.display = "inline-flex";
@@ -5231,21 +5361,27 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId & customerPhone onto In-House Counter Sales + V31.15 WhatsApp Counter Bill trigger
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.16 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
   const phoneInp = document.getElementById("saleCustomerPhone");
+  const emailInp = document.getElementById("saleCustomerEmail");
   const enteredPhone = (phoneInp?.value || "").trim();
+  const enteredEmail = (emailInp?.value || "").trim().toLowerCase();
   const prevCount = (getAppData().productSales || []).length;
   _v17HandleProductSaleSubmit(e);
   const data = getAppData();
   const addedCount = (data.productSales || []).length - prevCount;
   if (addedCount > 0) {
     let resolvedPhone = enteredPhone;
-    if (!resolvedPhone && selectedBuyerId) {
+    let resolvedEmail = enteredEmail;
+    if (selectedBuyerId) {
       const b = (data.buyers || []).find(x => String(x.id) === String(selectedBuyerId));
-      if (b && b.phone) resolvedPhone = String(b.phone).trim();
+      if (b) {
+        if (!resolvedPhone && b.phone) resolvedPhone = String(b.phone).trim();
+        if (!resolvedEmail && b.email) resolvedEmail = String(b.email).trim().toLowerCase();
+      }
     }
     let mutated = false;
     for (let i = 0; i < addedCount; i++) {
@@ -5257,24 +5393,31 @@ handleProductSaleSubmit = function(e) {
         data.productSales[i].customerPhone = resolvedPhone;
         mutated = true;
       }
+      if (resolvedEmail) {
+        data.productSales[i].customerEmail = resolvedEmail;
+        mutated = true;
+      }
     }
     if (mutated) saveAppData(data);
     if (phoneInp) phoneInp.value = "";
+    if (emailInp) emailInp.value = "";
     if (selectedBuyerId) {
       if (document.getElementById("inhouseBuyerSearch")) document.getElementById("inhouseBuyerSearch").value = "";
       if (document.getElementById("inhouseBuyerSelect")) document.getElementById("inhouseBuyerSelect").value = "";
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.15: Optional Auto-Trigger Counter Bill on Sale Save
+    // V31.16: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
+    const latestSale = data.productSales[0];
+    const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
+    const wantPdf = String(sf.waAttachPdfLink) !== "false" && Boolean(cfgSync && cfgSync.url);
     if (String(sf.waAutoSaleBill) === "true") {
-      const latestSale = data.productSales[0];
       const rawPhone = resolveSaleCustomerPhone(latestSale, data);
       const waPhone = formatWaPhoneNumber(rawPhone, sf.waCountryCode || "91");
-      const waUrl = buildWaUrl(waPhone, buildSaleBillWhatsAppText(latestSale, sf));
+      const waUrl = buildWaUrl(waPhone, buildSaleBillWhatsAppText(latestSale, sf, latestSale.pdfUrl || ""));
       const billMsg = `Counter Bill #${latestSale.id} saved! Total: ₹${parseFloat(latestSale.total || 0).toFixed(2)}`;
-      if (sf.waMilkTriggerMode === "direct") {
+      if (sf.waMilkTriggerMode === "direct" && !wantPdf) {
         window.open(waUrl, "_blank", "noopener,noreferrer");
         if (typeof showAdminOkPopup === "function") {
           showAdminOkPopup(`${billMsg} — WhatsApp Bill opened!`, {
@@ -5286,10 +5429,47 @@ handleProductSaleSubmit = function(e) {
         if (typeof showAdminOkPopup === "function") {
           showAdminOkPopup(billMsg, {
             waUrl,
-            waLabel: waPhone ? "💬 Send WhatsApp Bill" : "💬 Share Bill on WhatsApp"
+            waLabel: wantPdf ? "💬 Send Text Bill Now (PDF Loading...)" : (waPhone ? "💬 Send WhatsApp Bill" : "💬 Share Bill on WhatsApp"),
+            pdfPending: wantPdf
+          });
+        }
+        if (wantPdf && typeof requestSlipPdfLinkAsync === "function") {
+          requestSlipPdfLinkAsync({ slipType: "sale", sale: latestSale, customerEmail: resolvedEmail }).then(res => {
+            if (res && res.pdfUrl) {
+              const latest = getAppData();
+              const rec = (latest.productSales || []).find(x => String(x.id) === String(latestSale.id));
+              if (rec) { rec.pdfUrl = res.pdfUrl; saveAppData(latest); }
+              const waWithPdf = buildWaUrl(waPhone, buildSaleBillWhatsAppText(latestSale, sf, res.pdfUrl));
+              if (typeof attachPdfLinkToOkPopup === "function") {
+                attachPdfLinkToOkPopup({
+                  waUrl: waWithPdf,
+                  waLabel: "💬 Send WhatsApp Bill + 📄 PDF Link",
+                  pdfUrl: res.pdfUrl,
+                  statusText: res.emailed ? "✅ PDF Link Ready & Emailed to Customer!" : "✅ Google Drive PDF Link Ready!"
+                });
+              }
+            } else if (typeof attachPdfLinkToOkPopup === "function") {
+              attachPdfLinkToOkPopup({
+                waUrl,
+                waLabel: waPhone ? "💬 Send WhatsApp Bill" : "💬 Share Bill on WhatsApp",
+                statusText: "ℹ️ PDF link unavailable — Text bill ready."
+              });
+            }
           });
         }
       }
+    } else if (resolvedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail) && cfgSync && cfgSync.url && typeof requestSlipPdfLinkAsync === "function") {
+      // Even if WhatsApp auto-trigger is OFF, send Free PDF Bill email when customer email was provided
+      requestSlipPdfLinkAsync({ slipType: "sale", sale: latestSale, customerEmail: resolvedEmail }).then(res => {
+        if (res && res.pdfUrl) {
+          const latest = getAppData();
+          const rec = (latest.productSales || []).find(x => String(x.id) === String(latestSale.id));
+          if (rec) { rec.pdfUrl = res.pdfUrl; saveAppData(latest); }
+          if (res.emailed && typeof showToast === "function") {
+            showToast(`📧 Free PDF Counter Bill emailed to ${resolvedEmail}`, "✅");
+          }
+        }
+      });
     }
   }
 };
@@ -5400,7 +5580,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.15 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.16 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6436,7 +6616,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.15 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.16 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6459,7 +6639,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.15: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.16: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -7066,7 +7246,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.15 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.16 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7088,18 +7268,22 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.15: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.16: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
   const msgEl = document.getElementById("adminOkModalMsg");
   const waBtn = document.getElementById("adminOkModalWaBtn");
+  const pdfStatus = document.getElementById("adminOkModalPdfStatus");
+  const pdfLink = document.getElementById("adminOkModalPdfLink");
   if (!modal || !msgEl) {
     if (typeof showToast === "function") showToast(message || "OK, Successfully!", "✅");
     return;
   }
   msgEl.textContent = String(message || "Action completed successfully!");
   const hasWa = Boolean(opts && opts.waUrl);
+  const pdfPending = Boolean(opts && opts.pdfPending);
+  const pdfUrl = (opts && opts.pdfUrl) ? String(opts.pdfUrl) : "";
   if (waBtn) {
     if (hasWa) {
       waBtn.href = opts.waUrl;
@@ -7110,21 +7294,79 @@ function showAdminOkPopup(message, opts) {
       waBtn.style.display = "none";
     }
   }
+  if (pdfStatus) {
+    if (pdfPending) {
+      pdfStatus.textContent = opts.pdfStatusText || "⏳ Generating Google Drive PDF link...";
+      pdfStatus.style.background = "#eff6ff";
+      pdfStatus.style.color = "#1d4ed8";
+      pdfStatus.style.borderColor = "#bfdbfe";
+      pdfStatus.style.display = "block";
+    } else if (pdfUrl) {
+      pdfStatus.textContent = opts.pdfStatusText || "✅ Google Drive PDF Link Ready!";
+      pdfStatus.style.background = "#f0fdf4";
+      pdfStatus.style.color = "#15803d";
+      pdfStatus.style.borderColor = "#bbf7d0";
+      pdfStatus.style.display = "block";
+    } else {
+      pdfStatus.style.display = "none";
+    }
+  }
+  if (pdfLink) {
+    if (pdfUrl) {
+      pdfLink.href = pdfUrl;
+      pdfLink.style.display = "inline-flex";
+    } else {
+      pdfLink.href = "#";
+      pdfLink.style.display = "none";
+    }
+  }
   modal.classList.add("open");
   if (_adminOkTimer) clearTimeout(_adminOkTimer);
-  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, hasWa ? 9000 : 2600);
+  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, pdfPending ? 22000 : (hasWa ? 12000 : 2600));
 }
+
+function attachPdfLinkToOkPopup(opts) {
+  const modal = document.getElementById("adminOkModal");
+  if (!modal || !modal.classList.contains("open")) return;
+  const waBtn = document.getElementById("adminOkModalWaBtn");
+  const pdfStatus = document.getElementById("adminOkModalPdfStatus");
+  const pdfLink = document.getElementById("adminOkModalPdfLink");
+  if (waBtn && opts && opts.waUrl) {
+    waBtn.href = opts.waUrl;
+    if (opts.waLabel) waBtn.textContent = opts.waLabel;
+    waBtn.style.display = "inline-flex";
+  }
+  if (pdfStatus && opts && opts.statusText) {
+    pdfStatus.textContent = opts.statusText;
+    const isOk = Boolean(opts.pdfUrl);
+    pdfStatus.style.background = isOk ? "#f0fdf4" : "#f8fafc";
+    pdfStatus.style.color = isOk ? "#15803d" : "#475569";
+    pdfStatus.style.borderColor = isOk ? "#bbf7d0" : "#cbd5e1";
+    pdfStatus.style.display = "block";
+  }
+  if (pdfLink && opts && opts.pdfUrl) {
+    pdfLink.href = opts.pdfUrl;
+    pdfLink.style.display = "inline-flex";
+  }
+  if (_adminOkTimer) clearTimeout(_adminOkTimer);
+  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, 18000);
+}
+
 function closeAdminOkPopup() {
   if (_adminOkTimer) { clearTimeout(_adminOkTimer); _adminOkTimer = null; }
   const modal = document.getElementById("adminOkModal");
   if (modal) modal.classList.remove("open");
   const waBtn = document.getElementById("adminOkModalWaBtn");
   if (waBtn) waBtn.style.display = "none";
+  const pdfStatus = document.getElementById("adminOkModalPdfStatus");
+  if (pdfStatus) pdfStatus.style.display = "none";
+  const pdfLink = document.getElementById("adminOkModalPdfLink");
+  if (pdfLink) pdfLink.style.display = "none";
 }
 
 
 // ============================================================================
-// V31.15: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.16: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -7201,7 +7443,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.15: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.16: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([
