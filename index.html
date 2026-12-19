@@ -90,7 +90,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.14 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.15 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -328,6 +328,10 @@
                 <div class="form-group">
                   <label for="saleCustomer" data-i18n="lblCustomer">ग्राहक / सदस्य नाम (Customer/Member)</label>
                   <input type="text" id="saleCustomer" class="form-control" data-i18n-placeholder="phCustomer" placeholder="उदा. रमेश कुमार / Cash" required>
+                </div>
+                <div class="form-group">
+                  <label for="saleCustomerPhone">ग्राहक मोबाइल — WhatsApp Bill (Optional)</label>
+                  <input type="tel" id="saleCustomerPhone" class="form-control" placeholder="10-digit mobile (e.g. 9876543210)" inputmode="numeric">
                 </div>
                 <div class="form-group">
                   <label for="saleProduct" data-i18n="lblSelectProduct">उत्पाद चुनें (Select Product)</label>
@@ -1309,7 +1313,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.14 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.15 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -2014,6 +2018,50 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
+              <!-- V31.15: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <div>
+                    <h4 style="margin:0; font-size:15px; color:#14532d;">💬 5. Free WhatsApp Slip Settings (wa.me Click-to-Chat)</h4>
+                    <div style="font-size:12px; color:#166534; margin-top:2px;">Zero-cost daily Milk Slip &amp; Counter Bill — operator saves entry and taps Send in WhatsApp Web/App. (Not for automatic OTP.)</div>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px; margin-bottom:12px;">
+                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
+                    <span>🥛 Auto-Trigger Milk Slip on Save</span>
+                    <input type="checkbox" id="sfWaAutoMilkSlip" checked>
+                  </label>
+                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
+                    <span>🧾 Auto-Trigger Counter Bill on Save</span>
+                    <input type="checkbox" id="sfWaAutoSaleBill">
+                  </label>
+                </div>
+                <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfWaMilkTriggerMode">Trigger Mode (Popup-Blocker Safe)</label>
+                    <select id="sfWaMilkTriggerMode" class="form-control">
+                      <option value="popup">OK Popup + 1-Click 💬 Send Button (Recommended)</option>
+                      <option value="direct">Direct Auto-Open WhatsApp on Save</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfWaCountryCode">Default Country Code</label>
+                    <input type="text" id="sfWaCountryCode" class="form-control" value="91" placeholder="91" maxlength="5">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfWaSlipLang">Slip Language</label>
+                    <select id="sfWaSlipLang" class="form-control">
+                      <option value="hinglish">Hinglish (Recommended)</option>
+                      <option value="hi">हिंदी (Hindi)</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfWaFooterNote">Custom Slip Footer Note</label>
+                    <input type="text" id="sfWaFooterNote" class="form-control" placeholder="Dhanyawad — Dairy Mitra Fresh">
+                  </div>
+                </div>
+              </div>
               <div class="pay-admin-test-row">
                 <div class="pay-admin-test-info">
                   <div class="pay-admin-test-title">🔌 Cashfree Gateway Health Check</div>
@@ -2315,17 +2363,20 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.14: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.15: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
       <h3 style="margin:0 0 8px;color:#14532d;font-size:18px;">OK, Successfully!</h3>
       <p id="adminOkModalMsg" style="margin:0 0 18px;color:#334155;font-size:14px;line-height:1.45;"></p>
-      <button type="button" class="btn btn-success" style="min-width:120px;font-weight:700;" onclick="closeAdminOkPopup()">✓ OK</button>
+      <div style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+        <a id="adminOkModalWaBtn" href="#" target="_blank" rel="noopener noreferrer" onclick="closeAdminOkPopup()" style="display:none; width:100%; justify-content:center; align-items:center; gap:8px; padding:11px 16px; border-radius:10px; background:#16a34a; color:#ffffff; font-weight:700; font-size:14px; text-decoration:none; box-shadow:0 4px 12px rgba(22,163,74,0.28);">💬 Send WhatsApp Slip</a>
+        <button type="button" class="btn btn-success" style="min-width:120px;font-weight:700;" onclick="closeAdminOkPopup()">✓ OK</button>
+      </div>
     </div>
   </div>
 
-  <!-- V31.14: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.15: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>

@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzy3dL4onDWnIL7iqjZH6XGLmsRFE4HXvL2h9e_2J1NENz2sKmreuMXQOGIxvGn5Qj8/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz_OLDFzYNvD7LXjJY_Hy4XWhu7hI05_mi3MhkEl_u-7JKU7aujeelyoJfnJF4D7IHx/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzy3dL4onDWnIL7i
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.14 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.15 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -132,7 +132,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzy3dL4onDWnIL7i
 var SHEET_HEADERS = {
   members: ["id", "name", "phone", "village", "milkType", "bank", "parentLedgerId", "closingBalance", "createdAt", "updatedAt"],
   milkCollections: ["id", "date", "shift", "memberId", "milkType", "qty", "fat", "snf", "rate", "total"],
-  productSales: ["id", "date", "customer", "buyerId", "productId", "productName", "qty", "rate", "total", "payment", "parentLedgerId", "mode", "closingBalance", "updatedAt"],
+  productSales: ["id", "date", "customer", "customerPhone", "buyerId", "productId", "productName", "qty", "rate", "total", "payment", "parentLedgerId", "mode", "closingBalance", "updatedAt"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
@@ -274,7 +274,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.14)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.15)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1547,7 +1547,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.14: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.15: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -1973,7 +1973,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.14: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.15: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2016,7 +2016,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.14: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.15: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";

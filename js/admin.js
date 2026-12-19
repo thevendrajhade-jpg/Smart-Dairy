@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.14 (Sheet Sync)",
+        footerVer: "संस्करण: v31.15 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.14 (Sheet Sync)",
+        footerVer: "Version: v31.15 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -1134,7 +1134,43 @@
       data.milkCollections.unshift(newEntry);
       saveAppData(data);
 
-      showToast(getCurrentLang()==="en" ? `Milk entry saved! Total: ₹${calc.total}` : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`, "🥛");
+      const savedMsg = getCurrentLang()==="en"
+        ? `Milk entry saved! Total: ₹${calc.total}`
+        : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
+      showToast(savedMsg, "🥛");
+
+      // V31.15: Popup-blocker-safe synchronous WhatsApp Slip trigger
+      const sf = getStoreSettings();
+      if (String(sf.waAutoMilkSlip) !== "false") {
+        const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
+        const waPhone = formatWaPhoneNumber(memObj.phone, sf.waCountryCode || "91");
+        if (!waPhone) {
+          showToast("⚠️ Farmer mobile number missing — WhatsApp slip skipped.", "📵");
+          if (typeof showAdminOkPopup === "function") {
+            showAdminOkPopup(`${savedMsg} (Mobile missing — WhatsApp slip skipped)`);
+          }
+        } else {
+          const waText = buildMilkSlipWhatsAppText(newEntry, memObj, sf);
+          const waUrl = buildWaUrl(waPhone, waText);
+          if (sf.waMilkTriggerMode === "direct") {
+            window.open(waUrl, "_blank", "noopener,noreferrer");
+            if (typeof showAdminOkPopup === "function") {
+              showAdminOkPopup(`${savedMsg} — WhatsApp Slip opened!`, {
+                waUrl,
+                waLabel: "💬 Re-Open WhatsApp Slip"
+              });
+            }
+          } else {
+            if (typeof showAdminOkPopup === "function") {
+              showAdminOkPopup(`${savedMsg} — Tap below to send slip to ${memObj.name || memberId}.`, {
+                waUrl,
+                waLabel: "💬 Send WhatsApp Slip"
+              });
+            }
+          }
+        }
+      }
+
       document.getElementById("entryQty").value = "";
       document.getElementById("entryFat").value = "";
       document.getElementById("entrySnf").value = "";
@@ -2928,7 +2964,13 @@
       enableUpiQr: "true",
       enableKhata: "true",
       enableCoupons: "true",
-      enableWhatsapp: "true"
+      enableWhatsapp: "true",
+      waAutoMilkSlip: "true",
+      waMilkTriggerMode: "popup",
+      waAutoSaleBill: "false",
+      waCountryCode: "91",
+      waSlipLang: "hinglish",
+      waFooterNote: "Dhanyawad — Dairy Mitra Fresh"
     };
 
     function setSettingsSubTab(tab) {
@@ -2992,6 +3034,12 @@
       document.getElementById("sfToggleWa").checked = String(sf.enableWhatsapp) !== "false";
       if (document.getElementById("sfToggleHeroTheme")) document.getElementById("sfToggleHeroTheme").checked = String(sf.enableHeroTheme) !== "false";
       if (document.getElementById("sfToggleSubPrepaid")) document.getElementById("sfToggleSubPrepaid").checked = String(sf.enableSubPrepaid) !== "false";
+      if (document.getElementById("sfWaAutoMilkSlip")) document.getElementById("sfWaAutoMilkSlip").checked = String(sf.waAutoMilkSlip) !== "false";
+      if (document.getElementById("sfWaAutoSaleBill")) document.getElementById("sfWaAutoSaleBill").checked = String(sf.waAutoSaleBill) === "true";
+      setVal("sfWaMilkTriggerMode", sf.waMilkTriggerMode || "popup");
+      setVal("sfWaCountryCode", sf.waCountryCode || "91");
+      setVal("sfWaSlipLang", sf.waSlipLang || "hinglish");
+      setVal("sfWaFooterNote", sf.waFooterNote !== undefined ? sf.waFooterNote : "Dhanyawad — Dairy Mitra Fresh");
     }
 
     function saveStorefrontSettings() {
@@ -3037,7 +3085,13 @@
         enableCoupons: document.getElementById("sfToggleCoupons").checked ? "true" : "false",
         enableWhatsapp: document.getElementById("sfToggleWa").checked ? "true" : "false",
         enableHeroTheme: document.getElementById("sfToggleHeroTheme")?.checked ? "true" : "false",
-        enableSubPrepaid: document.getElementById("sfToggleSubPrepaid")?.checked ? "true" : "false"
+        enableSubPrepaid: document.getElementById("sfToggleSubPrepaid")?.checked ? "true" : "false",
+        waAutoMilkSlip: document.getElementById("sfWaAutoMilkSlip")?.checked ? "true" : "false",
+        waAutoSaleBill: document.getElementById("sfWaAutoSaleBill")?.checked ? "true" : "false",
+        waMilkTriggerMode: getVal("sfWaMilkTriggerMode", "popup"),
+        waCountryCode: (getVal("sfWaCountryCode", "91").replace(/\D/g, "") || "91"),
+        waSlipLang: getVal("sfWaSlipLang", "hinglish"),
+        waFooterNote: (document.getElementById("sfWaFooterNote")?.value || "").trim()
       };
       safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
       triggerAutoSync(getAppData());
@@ -3344,7 +3398,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.14: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.15: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3382,7 +3436,7 @@
       renderAccountsTab();
     }
 
-    // V31.14: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.15: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4353,25 +4407,154 @@
       reader.readAsText(file);
     }
 
-    // 2. 1-Click WhatsApp Receipts
+    // 2. V31.15: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
+      const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
+      let digits = String(rawPhone || "").replace(/\D/g, "");
+      if (!digits) return "";
+      if (digits.length === 11 && digits.startsWith("0")) {
+        digits = digits.slice(1);
+      }
+      if (digits.length === 10) return cc + digits;
+      if (digits.length >= 11 && digits.length <= 15) return digits;
+      return "";
+    }
+
+    function buildWaUrl(waPhone, messageText) {
+      const encoded = encodeURIComponent(String(messageText || ""));
+      return waPhone ? `https://wa.me/${waPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+    }
+
+    function buildMilkSlipWhatsAppText(entry, member, sf) {
+      const s = sf || getStoreSettings();
+      const lang = String(s.waSlipLang || "hinglish").toLowerCase();
+      const dairy = s.dairyName || "Dairy Mitra Fresh";
+      const footer = (s.waFooterNote || "").trim();
+      const memName = (member && member.name) ? trData(member.name) : String(entry.memberId || "");
+      const shiftTxt = trData(entry.shift || "");
+      const typeTxt = trData(entry.milkType || "");
+      const totalNum = parseFloat(entry.total || 0).toFixed(2);
+      const rateNum = parseFloat(entry.rate || 0).toFixed(2);
+      let lines;
+      if (lang === "hi") {
+        lines = [
+          `*${dairy} - दूध पर्ची (Milk Slip)*`,
+          `दिनांक: ${entry.date} (${shiftTxt})`,
+          `सदस्य: ${memName} (${entry.memberId})`,
+          `दूध प्रकार: ${typeTxt}`,
+          `मात्रा: ${entry.qty} लीटर | फैट: ${entry.fat}% | SNF: ${entry.snf}%`,
+          `दर: ₹${rateNum}/लीटर`,
+          `*कुल देय राशि: ₹${totalNum}*`
+        ];
+      } else if (lang === "en") {
+        lines = [
+          `*${dairy} - Milk Receipt*`,
+          `Date: ${entry.date} (${shiftTxt})`,
+          `Member: ${memName} (${entry.memberId})`,
+          `Type: ${typeTxt}`,
+          `Qty: ${entry.qty} Ltr | Fat: ${entry.fat}% | SNF: ${entry.snf}%`,
+          `Rate: ₹${rateNum}/Ltr`,
+          `*Total Payable: ₹${totalNum}*`
+        ];
+      } else {
+        lines = [
+          `*${dairy} - Doodh Parchi (Milk Slip)*`,
+          `Date: ${entry.date} (${shiftTxt})`,
+          `Farmer: ${memName} (${entry.memberId})`,
+          `Milk: ${typeTxt}`,
+          `Qty: ${entry.qty} Ltr | Fat: ${entry.fat}% | SNF: ${entry.snf}%`,
+          `Rate: ₹${rateNum}/Ltr`,
+          `*Total Amount: ₹${totalNum}*`
+        ];
+      }
+      if (footer) lines.push("", footer);
+      return lines.join("\n");
+    }
+
+    function buildSaleBillWhatsAppText(sale, sf) {
+      const s = sf || getStoreSettings();
+      const lang = String(s.waSlipLang || "hinglish").toLowerCase();
+      const dairy = s.dairyName || "Dairy Mitra Fresh";
+      const footer = (s.waFooterNote || "").trim();
+      const totalNum = parseFloat(sale.total || 0).toFixed(2);
+      const rateNum = parseFloat(sale.rate || 0).toFixed(2);
+      const custTxt = trData(sale.customer || "Walk-in");
+      const prodTxt = trData(sale.productName || "");
+      const payTxt = trData(sale.payment || "");
+      let lines;
+      if (lang === "hi") {
+        lines = [
+          `*${dairy} - काउंटर बिल*`,
+          `बिल नं.: ${sale.id} | दिनांक: ${sale.date}`,
+          `ग्राहक: ${custTxt}`,
+          `उत्पाद: ${prodTxt}`,
+          `मात्रा: ${sale.qty} x ₹${rateNum}`,
+          `*कुल राशि: ₹${totalNum}* (${payTxt})`
+        ];
+      } else if (lang === "en") {
+        lines = [
+          `*${dairy} - Counter Bill*`,
+          `Bill No: ${sale.id} | Date: ${sale.date}`,
+          `Customer: ${custTxt}`,
+          `Item: ${prodTxt}`,
+          `Qty: ${sale.qty} x ₹${rateNum}`,
+          `*Total: ₹${totalNum}* (${payTxt})`
+        ];
+      } else {
+        lines = [
+          `*${dairy} - Counter Bill*`,
+          `Bill No: ${sale.id} | Date: ${sale.date}`,
+          `Customer: ${custTxt}`,
+          `Item: ${prodTxt}`,
+          `Qty: ${sale.qty} x ₹${rateNum}`,
+          `*Total Bill: ₹${totalNum}* (${payTxt})`
+        ];
+      }
+      if (footer) lines.push("", footer);
+      return lines.join("\n");
+    }
+
+    function resolveSaleCustomerPhone(sale, data) {
+      if (!sale) return "";
+      if (sale.customerPhone && String(sale.customerPhone).trim()) {
+        return String(sale.customerPhone).trim();
+      }
+      const d = data || getAppData();
+      if (sale.buyerId) {
+        const b = (d.buyers || []).find(x => String(x.id) === String(sale.buyerId));
+        if (b && b.phone) return String(b.phone).trim();
+      }
+      const custRaw = String(sale.customer || "").trim();
+      if (!custRaw) return "";
+      const idMatch = custRaw.match(/\(([^)]+)\)/);
+      if (idMatch && idMatch[1]) {
+        const refId = idMatch[1].trim();
+        const b = (d.buyers || []).find(x => String(x.id) === refId);
+        if (b && b.phone) return String(b.phone).trim();
+        const m = (d.members || []).find(x => String(x.id) === refId);
+        if (m && m.phone) return String(m.phone).trim();
+      }
+      const lowerCust = custRaw.toLowerCase();
+      const bByName = (d.buyers || []).find(x => String(x.name || "").trim().toLowerCase() === lowerCust && x.phone);
+      if (bByName) return String(bByName.phone).trim();
+      const mByName = (d.members || []).find(x => String(x.name || "").trim().toLowerCase() === lowerCust && x.phone);
+      if (mByName) return String(mByName.phone).trim();
+      return "";
+    }
+
     function sendMilkEntryWhatsApp(entryId) {
       const data = getAppData();
       const c = (data.milkCollections || []).find(x => String(x.id) === String(entryId));
       if (!c) return;
       const m = (data.members || []).find(mem => mem.id === c.memberId) || { name: c.memberId, phone: "" };
       const sf = getStoreSettings();
-      const text = encodeURIComponent(
-        `*${sf.dairyName || "Dairy Mitra"} - Milk Receipt*\n` +
-        `Date: ${c.date} (${trData(c.shift)})\n` +
-        `Member: ${trData(m.name)} (${c.memberId})\n` +
-        `Type: ${trData(c.milkType)}\n` +
-        `Qty: ${c.qty} Ltr | Fat: ${c.fat}% | SNF: ${c.snf}%\n` +
-        `Rate: ₹${c.rate}/Ltr\n` +
-        `*Total Payable: ₹${parseFloat(c.total).toFixed(2)}*`
-      );
-      const phone = String(m.phone || "").replace(/\D/g, "");
-      const waPhone = phone.length === 10 ? ("91" + phone) : phone;
-      window.open(`https://wa.me/${waPhone}?text=${text}`, "_blank", "noopener,noreferrer");
+      const waPhone = formatWaPhoneNumber(m.phone, sf.waCountryCode || "91");
+      if (!waPhone) {
+        showToast("⚠️ Farmer mobile number missing — please add 10-digit mobile in Members first.", "📵");
+        return;
+      }
+      const msg = buildMilkSlipWhatsAppText(c, m, sf);
+      window.open(buildWaUrl(waPhone, msg), "_blank", "noopener,noreferrer");
     }
 
     function sendSaleWhatsApp(saleId) {
@@ -4379,15 +4562,10 @@
       const s = (data.productSales || []).find(x => String(x.id) === String(saleId));
       if (!s) return;
       const sf = getStoreSettings();
-      const text = encodeURIComponent(
-        `*${sf.dairyName || "Dairy Mitra"} - Counter Bill*\n` +
-        `Bill No: ${s.id} | Date: ${s.date}\n` +
-        `Customer: ${trData(s.customer)}\n` +
-        `Item: ${trData(s.productName)}\n` +
-        `Qty: ${s.qty} x ₹${s.rate}\n` +
-        `*Total: ₹${parseFloat(s.total).toFixed(2)}* (${trData(s.payment)})`
-      );
-      window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+      const rawPhone = resolveSaleCustomerPhone(s, data);
+      const waPhone = formatWaPhoneNumber(rawPhone, sf.waCountryCode || "91");
+      const msg = buildSaleBillWhatsAppText(s, sf);
+      window.open(buildWaUrl(waPhone, msg), "_blank", "noopener,noreferrer");
     }
 
     function sendStatementWhatsApp() {
@@ -4399,19 +4577,24 @@
       const data = getAppData();
       const m = (data.members || []).find(mem => mem.id === mid) || { name: mid, phone: "" };
       const sf = getStoreSettings();
-      const text = encodeURIComponent(
-        `*${sf.dairyName || "Dairy Mitra"} - Member Statement*\n` +
-        `Member: ${trData(m.name)} (${mid})\n` +
-        `Period: ${document.getElementById("stmtCycleRange").innerText}\n` +
-        `Total Milk: ${document.getElementById("stmtTotalQty").innerText}\n` +
-        `Avg Fat/SNF: ${document.getElementById("stmtAvgFat").innerText} / ${document.getElementById("stmtAvgSnf").innerText}\n` +
-        `Total Payable: ${document.getElementById("stmtTotalAmount").innerText}\n` +
-        `Total Paid: ${document.getElementById("stmtTotalPaid").innerText}\n` +
+      const waPhone = formatWaPhoneNumber(m.phone, sf.waCountryCode || "91");
+      if (!waPhone) {
+        showToast("⚠️ Member mobile number missing — please add 10-digit mobile in Members first.", "📵");
+        return;
+      }
+      const footer = (sf.waFooterNote || "").trim();
+      const lines = [
+        `*${sf.dairyName || "Dairy Mitra Fresh"} - Member Statement*`,
+        `Member: ${trData(m.name)} (${mid})`,
+        `Period: ${document.getElementById("stmtCycleRange").innerText}`,
+        `Total Milk: ${document.getElementById("stmtTotalQty").innerText}`,
+        `Avg Fat/SNF: ${document.getElementById("stmtAvgFat").innerText} / ${document.getElementById("stmtAvgSnf").innerText}`,
+        `Total Payable: ${document.getElementById("stmtTotalAmount").innerText}`,
+        `Total Paid: ${document.getElementById("stmtTotalPaid").innerText}`,
         `*Balance Due: ${document.getElementById("stmtBalanceDue").innerText}*`
-      );
-      const phone = String(m.phone || "").replace(/\D/g, "");
-      const waPhone = phone.length === 10 ? ("91" + phone) : phone;
-      window.open(`https://wa.me/${waPhone}?text=${text}`, "_blank", "noopener,noreferrer");
+      ];
+      if (footer) lines.push("", footer);
+      window.open(buildWaUrl(waPhone, lines.join("\n")), "_blank", "noopener,noreferrer");
     }
 
     // 3. Thermal Receipt Print (58mm/80mm)
@@ -4509,7 +4692,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.14: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.15: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -4544,7 +4727,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.14 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.15 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5020,16 +5203,19 @@ function onInhouseBuyerSelect() {
   const sel = document.getElementById("inhouseBuyerSelect");
   const badge = document.getElementById("inhouseBuyerDueBadge");
   const custInp = document.getElementById("saleCustomer");
+  const phoneInp = document.getElementById("saleCustomerPhone");
   const paySel = document.getElementById("salePaymentMode");
   if (!sel) return;
   const bid = sel.value;
   if (!bid) {
     if (badge) badge.style.display = "none";
+    if (phoneInp) phoneInp.value = "";
     return;
   }
   const item = computeBuyerCreditSummary().find(x => x.id === bid);
   if (item) {
     if (custInp) custInp.value = `${item.name} (${item.id})`;
+    if (phoneInp) phoneInp.value = item.phone || "";
     if (paySel) paySel.value = "उधार (Credit / Member Account)";
     if (badge) {
       badge.style.display = "inline-flex";
@@ -5045,23 +5231,66 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId onto In-House Counter Sales when a Buyer is selected
+// Stamp buyerId & customerPhone onto In-House Counter Sales + V31.15 WhatsApp Counter Bill trigger
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
+  const phoneInp = document.getElementById("saleCustomerPhone");
+  const enteredPhone = (phoneInp?.value || "").trim();
   const prevCount = (getAppData().productSales || []).length;
   _v17HandleProductSaleSubmit(e);
   const data = getAppData();
   const addedCount = (data.productSales || []).length - prevCount;
-  if (addedCount > 0 && selectedBuyerId) {
-    for (let i = 0; i < addedCount; i++) {
-      data.productSales[i].buyerId = selectedBuyerId;
+  if (addedCount > 0) {
+    let resolvedPhone = enteredPhone;
+    if (!resolvedPhone && selectedBuyerId) {
+      const b = (data.buyers || []).find(x => String(x.id) === String(selectedBuyerId));
+      if (b && b.phone) resolvedPhone = String(b.phone).trim();
     }
-    saveAppData(data);
-    if (document.getElementById("inhouseBuyerSearch")) document.getElementById("inhouseBuyerSearch").value = "";
-    if (document.getElementById("inhouseBuyerSelect")) document.getElementById("inhouseBuyerSelect").value = "";
-    if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
-    populateInhouseBuyerDropdown("");
+    let mutated = false;
+    for (let i = 0; i < addedCount; i++) {
+      if (selectedBuyerId) {
+        data.productSales[i].buyerId = selectedBuyerId;
+        mutated = true;
+      }
+      if (resolvedPhone) {
+        data.productSales[i].customerPhone = resolvedPhone;
+        mutated = true;
+      }
+    }
+    if (mutated) saveAppData(data);
+    if (phoneInp) phoneInp.value = "";
+    if (selectedBuyerId) {
+      if (document.getElementById("inhouseBuyerSearch")) document.getElementById("inhouseBuyerSearch").value = "";
+      if (document.getElementById("inhouseBuyerSelect")) document.getElementById("inhouseBuyerSelect").value = "";
+      if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
+      populateInhouseBuyerDropdown("");
+    }
+    // V31.15: Optional Auto-Trigger Counter Bill on Sale Save
+    const sf = getStoreSettings();
+    if (String(sf.waAutoSaleBill) === "true") {
+      const latestSale = data.productSales[0];
+      const rawPhone = resolveSaleCustomerPhone(latestSale, data);
+      const waPhone = formatWaPhoneNumber(rawPhone, sf.waCountryCode || "91");
+      const waUrl = buildWaUrl(waPhone, buildSaleBillWhatsAppText(latestSale, sf));
+      const billMsg = `Counter Bill #${latestSale.id} saved! Total: ₹${parseFloat(latestSale.total || 0).toFixed(2)}`;
+      if (sf.waMilkTriggerMode === "direct") {
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+        if (typeof showAdminOkPopup === "function") {
+          showAdminOkPopup(`${billMsg} — WhatsApp Bill opened!`, {
+            waUrl,
+            waLabel: "💬 Re-Open WhatsApp Bill"
+          });
+        }
+      } else {
+        if (typeof showAdminOkPopup === "function") {
+          showAdminOkPopup(billMsg, {
+            waUrl,
+            waLabel: waPhone ? "💬 Send WhatsApp Bill" : "💬 Share Bill on WhatsApp"
+          });
+        }
+      }
+    }
   }
 };
 
@@ -5171,7 +5400,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.14 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.15 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6207,7 +6436,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.14 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.15 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6230,7 +6459,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.14: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.15: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -6837,7 +7066,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.14 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.15 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6859,29 +7088,43 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.14: Universal OK, Successfully Popup (Admin Portal)
+// V31.15: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
-function showAdminOkPopup(message) {
+function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
   const msgEl = document.getElementById("adminOkModalMsg");
+  const waBtn = document.getElementById("adminOkModalWaBtn");
   if (!modal || !msgEl) {
     if (typeof showToast === "function") showToast(message || "OK, Successfully!", "✅");
     return;
   }
   msgEl.textContent = String(message || "Action completed successfully!");
+  const hasWa = Boolean(opts && opts.waUrl);
+  if (waBtn) {
+    if (hasWa) {
+      waBtn.href = opts.waUrl;
+      waBtn.textContent = opts.waLabel || "💬 Send WhatsApp Slip";
+      waBtn.style.display = "inline-flex";
+    } else {
+      waBtn.href = "#";
+      waBtn.style.display = "none";
+    }
+  }
   modal.classList.add("open");
   if (_adminOkTimer) clearTimeout(_adminOkTimer);
-  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, 2600);
+  _adminOkTimer = setTimeout(() => { closeAdminOkPopup(); }, hasWa ? 9000 : 2600);
 }
 function closeAdminOkPopup() {
   if (_adminOkTimer) { clearTimeout(_adminOkTimer); _adminOkTimer = null; }
   const modal = document.getElementById("adminOkModal");
   if (modal) modal.classList.remove("open");
+  const waBtn = document.getElementById("adminOkModalWaBtn");
+  if (waBtn) waBtn.style.display = "none";
 }
 
 
 // ============================================================================
-// V31.14: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.15: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -6958,7 +7201,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.14: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.15: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([
