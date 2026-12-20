@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxzwznG8u5wD-Jv0IFA_bKskTPypEHRVg_c3Q7b45N4Wwl5a5Gd2hWK_f-aoVDqfXqA/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycby53X9rzf2LhtvxEtvKXNUcBi_BzTZxNdhYjmiyy5byG0aSqkpCwDpM7fA8_54L43Wg/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxzwznG8u5wD-Jv0
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.17 - 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.18 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -144,7 +144,8 @@ var SHEET_HEADERS = {
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
-  riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note", "parentLedgerId", "codLedgerId", "closingBalance"]
+  riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note", "parentLedgerId", "codLedgerId", "closingBalance"],
+  securityAuditLog: ["timestamp", "actorRole", "actorId", "actorName", "action", "status", "detail"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -159,7 +160,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.17: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.18: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -172,6 +173,483 @@ function authorizeDriveAndMailPermissions() {
 // before adding any new header column, then immediately re-locks it.)
 // ============================================================================
 var HEADER_LOCK_DESC = "LOCKED_ERP_HEADER";
+var FULL_SHEET_LOCK_DESC = "LOCKED_ERP_FULL_SHEET";
+var DEFAULT_ADMIN_SHA256 = "SHA256:d38a521a479b777cb7e2fd88ccd97b4bb6ef6d81a08988c9398175fe74635c55";
+var SEC_MAX_ATTEMPTS = 5;
+var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
+// ============================================================================
+// V31.18: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// ============================================================================
+function onOpen(e) {
+  try {
+    var ui = SpreadsheetApp.getUi();
+    ui.createMenu("🔐 ERP Sheet Control")
+      .addItem("⚙️ Sync All Headers + 🔒 Lock All (Strict — Owner Only)", "menuSyncAndLockAllStrict")
+      .addItem("⚙️ Sync All Headers + ⚠️ Lock All (Warning Mode)", "menuSyncAndLockAllWarning")
+      .addItem("🔒 Lock Only Row 1 Headers", "menuLockOnlyHeaders")
+      .addItem("🔓 Unlock All Tabs (Full + Headers)", "menuUnlockAllTabsAndHeaders")
+      .addSeparator()
+      .addItem("🧹 Preview Legacy COD Duplicates (Dry Run)", "menuPreviewLegacyCodDuplicates")
+      .addItem("🧹 Clean Legacy COD Duplicates (Auto-Backup)", "menuCleanLegacyCodDuplicatesWithBackup")
+      .addToUi();
+  } catch (err) {
+    Logger.log("onOpen menu skipped: " + err);
+  }
+}
+
+function showSheetAlertSafe_(title, message) {
+  try {
+    var ui = SpreadsheetApp.getUi();
+    ui.alert(title, message, ui.ButtonSet.OK);
+  } catch (err) {
+    Logger.log(title + ": " + message);
+  }
+}
+
+function getCurrentSheetActorEmail_() {
+  try {
+    var email = Session.getActiveUser().getEmail();
+    return email || "Sheet Owner";
+  } catch (err) {
+    return "Sheet Owner";
+  }
+}
+
+function unlockFullSheet_(sheet) {
+  if (!sheet) return;
+  try {
+    var protections = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET);
+    for (var i = 0; i < protections.length; i++) {
+      if (protections[i].getDescription() === FULL_SHEET_LOCK_DESC) {
+        protections[i].remove();
+      }
+    }
+  } catch (err) {
+    Logger.log("unlockFullSheet_ skipped on " + sheet.getName() + ": " + err);
+  }
+}
+
+function lockFullSheet_(sheet, strictMode) {
+  if (!sheet) return;
+  try {
+    sheet.setFrozenRows(1);
+    unlockFullSheet_(sheet);
+    var protection = sheet.protect().setDescription(FULL_SHEET_LOCK_DESC);
+    if (strictMode === true) {
+      protection.setWarningOnly(false);
+      var editors = protection.getEditors();
+      if (editors && editors.length) {
+        protection.removeEditors(editors);
+      }
+      if (protection.canDomainEdit()) {
+        protection.setDomainEdit(false);
+      }
+    } else {
+      protection.setWarningOnly(true);
+    }
+  } catch (err) {
+    Logger.log("lockFullSheet_ skipped on " + sheet.getName() + ": " + err);
+  }
+}
+
+function lockAllTabsFull(strictMode) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  var strict = (strictMode === true);
+  sheets.forEach(function(sheet) {
+    lockSheetHeader_(sheet, strict);
+    lockFullSheet_(sheet, strict);
+  });
+  var modeLabel = strict ? "Strict Owner-Only" : "Warning Mode";
+  appendSecurityAuditLog_(ss, "ADMIN", "SHEET_MENU", getCurrentSheetActorEmail_(), strict ? "SHEET_LOCK_STRICT" : "SHEET_LOCK_WARNING", "SUCCESS", "Locked " + sheets.length + " tabs (" + modeLabel + ")");
+  Logger.log("Locked all " + sheets.length + " tabs (" + modeLabel + ").");
+  return { status: "success", count: sheets.length, mode: modeLabel };
+}
+
+function unlockAllTabsAndHeaders() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  sheets.forEach(function(sheet) {
+    unlockFullSheet_(sheet);
+    unlockSheetHeader_(sheet);
+  });
+  appendSecurityAuditLog_(ss, "ADMIN", "SHEET_MENU", getCurrentSheetActorEmail_(), "SHEET_UNLOCK_ALL", "SUCCESS", "Unlocked full-sheet + header protections on " + sheets.length + " tabs");
+  Logger.log("Unlocked full + header locks on " + sheets.length + " tabs.");
+  return { status: "success", count: sheets.length };
+}
+
+function menuSyncAndLockAllStrict() {
+  setupAllSheetHeaders();
+  var res = lockAllTabsFull(true);
+  showSheetAlertSafe_(
+    "🔐 ERP Sheet Control",
+    "✅ Synced all headers & applied STRICT Owner-Only lock on " + res.count + " tabs.\\n\\nApps Script Web App sync will continue working smoothly."
+  );
+  return res;
+}
+
+function menuSyncAndLockAllWarning() {
+  setupAllSheetHeaders();
+  var res = lockAllTabsFull(false);
+  showSheetAlertSafe_(
+    "🔐 ERP Sheet Control",
+    "✅ Synced all headers & applied WARNING MODE lock on " + res.count + " tabs.\\n\\nManual edits will now show a confirmation warning."
+  );
+  return res;
+}
+
+function menuLockOnlyHeaders() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+  sheets.forEach(function(sheet) {
+    unlockFullSheet_(sheet);
+    lockSheetHeader_(sheet, false);
+  });
+  appendSecurityAuditLog_(ss, "ADMIN", "SHEET_MENU", getCurrentSheetActorEmail_(), "SHEET_LOCK_HEADERS_ONLY", "SUCCESS", "Locked Row 1 headers on " + sheets.length + " tabs (data rows unlocked)");
+  showSheetAlertSafe_(
+    "🔐 ERP Sheet Control",
+    "🔒 Locked Row 1 Headers on " + sheets.length + " tabs (full-sheet locks removed)."
+  );
+  return { status: "success", count: sheets.length };
+}
+
+function menuUnlockAllTabsAndHeaders() {
+  var res = unlockAllTabsAndHeaders();
+  showSheetAlertSafe_(
+    "🔐 ERP Sheet Control",
+    "🔓 Unlocked ALL " + res.count + " tabs (both Full-Sheet and Row 1 Header protections removed)."
+  );
+  return res;
+}
+
+function previewLegacyCodDuplicates() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var orders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var jeSheet = ss.getSheetByName("Journal_Entries");
+  if (!jeSheet || jeSheet.getLastRow() < 2) {
+    return { status: "success", duplicateCount: 0, matches: [] };
+  }
+  var codOrderIds = [];
+  orders.forEach(function(o) {
+    if (!o || !o.id) return;
+    var pm = String(o.paymentMode || o.paymentMethod || "").toLowerCase();
+    if (pm.indexOf("cod") >= 0 || pm.indexOf("cash on delivery") >= 0) {
+      codOrderIds.push(String(o.id).trim());
+    }
+  });
+  var data = jeSheet.getDataRange().getValues();
+  var headers = data[0].map(function(h) { return String(h || "").trim(); });
+  var autoRefCol = headers.indexOf("autoRef");
+  var vchCol = headers.indexOf("voucherNo");
+  var accCol = headers.indexOf("accountId");
+  var amtCol = headers.indexOf("amount");
+  var idCol = headers.indexOf("id");
+  var matches = [];
+  for (var r = 1; r < data.length; r++) {
+    var aRef = autoRefCol >= 0 ? String(data[r][autoRefCol] || "").trim() : "";
+    var vch = vchCol >= 0 ? String(data[r][vchCol] || "").trim() : "";
+    var acc = accCol >= 0 ? String(data[r][accCol] || "").trim() : "";
+    for (var i = 0; i < codOrderIds.length; i++) {
+      var oid = codOrderIds[i];
+      if (aRef === ("ONLINE-" + oid) || (vch === ("AUTO-" + oid.slice(-4)) && acc === "ACC-CASH")) {
+        matches.push({
+          row: r + 1,
+          id: idCol >= 0 ? String(data[r][idCol] || "") : "",
+          orderId: oid,
+          autoRef: aRef,
+          voucherNo: vch,
+          amount: amtCol >= 0 ? (parseFloat(data[r][amtCol]) || 0) : 0
+        });
+        break;
+      }
+    }
+  }
+  return { status: "success", duplicateCount: matches.length, matches: matches };
+}
+
+function menuPreviewLegacyCodDuplicates() {
+  var res = previewLegacyCodDuplicates();
+  if (res.duplicateCount === 0) {
+    showSheetAlertSafe_("🧹 Preview Legacy COD Duplicates", "✅ No legacy COD duplicate rows found in Journal_Entries.");
+  } else {
+    var sample = res.matches.slice(0, 8).map(function(m) {
+      return "• Row " + m.row + " | " + (m.autoRef || m.voucherNo) + " | ₹" + m.amount;
+    }).join("\\n");
+    showSheetAlertSafe_(
+      "🧹 Preview Legacy COD Duplicates (Dry Run)",
+      "Found " + res.duplicateCount + " legacy COD duplicate row(s) in Journal_Entries:\\n\\n" + sample + (res.duplicateCount > 8 ? "\\n...and " + (res.duplicateCount - 8) + " more." : "") + "\\n\\nNo rows were deleted. Use 'Clean Legacy COD Duplicates (Auto-Backup)' to clean safely."
+    );
+  }
+  return res;
+}
+
+function cleanLegacyCodDuplicatesWithBackup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var preview = previewLegacyCodDuplicates();
+  if (preview.duplicateCount === 0) {
+    return { status: "success", deletedCount: 0, backupSheetName: "" };
+  }
+  var jeSheet = ss.getSheetByName("Journal_Entries");
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+  var stamp = Utilities.formatDate(new Date(), tz, "yyyyMMdd_HHmm");
+  var backupName = "Journal_Backup_" + stamp;
+  var backupCopy = jeSheet.copyTo(ss);
+  backupCopy.setName(backupName);
+  var cleanRes = cleanupLegacyCodDuplicates();
+  appendSecurityAuditLog_(ss, "ADMIN", "SHEET_MENU", getCurrentSheetActorEmail_(), "COD_DUPLICATES_CLEANED", "SUCCESS", "Deleted " + cleanRes.deletedCount + " duplicate rows; backup=" + backupName);
+  return { status: "success", deletedCount: cleanRes.deletedCount, backupSheetName: backupName };
+}
+
+function menuCleanLegacyCodDuplicatesWithBackup() {
+  var res = cleanLegacyCodDuplicatesWithBackup();
+  if (res.deletedCount === 0) {
+    showSheetAlertSafe_("🧹 Clean Legacy COD Duplicates", "✅ Journal_Entries is already clean. No duplicates found.");
+  } else {
+    showSheetAlertSafe_(
+      "🧹 Clean Legacy COD Duplicates",
+      "✅ Removed " + res.deletedCount + " legacy COD duplicate row(s).\\n\\n🛡️ Full backup saved to tab: " + res.backupSheetName
+    );
+  }
+  return res;
+}
+
+// ============================================================================
+// V31.18: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// ============================================================================
+function computeSha256Hex_(text) {
+  var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
+  var hex = [];
+  for (var i = 0; i < rawBytes.length; i++) {
+    var b = rawBytes[i];
+    if (b < 0) b += 256;
+    var h = b.toString(16);
+    hex.push(h.length === 1 ? "0" + h : h);
+  }
+  return hex.join("");
+}
+
+function normalizeSha256Hash_(val) {
+  var s = String(val || "").trim();
+  if (!s) return "";
+  if (/^SHA256:[a-f0-9]{64}$/i.test(s)) {
+    return "SHA256:" + s.slice(7).toLowerCase();
+  }
+  return "SHA256:" + computeSha256Hex_(s);
+}
+
+function isStrongPasscode_(raw) {
+  var s = String(raw || "");
+  if (s.length < 8 || s.length > 32) return false;
+  return /[A-Za-z]/.test(s) && /[0-9]/.test(s) && /[^A-Za-z0-9\\s]/.test(s);
+}
+
+function formatLockRemaining_(ms) {
+  var totalSec = Math.max(1, Math.ceil(ms / 1000));
+  var m = Math.floor(totalSec / 60);
+  var s = totalSec % 60;
+  return (m > 0 ? m + "m " : "") + (s < 10 && m > 0 ? "0" + s : s) + "s";
+}
+
+function getLockState_(lockKey) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var raw = props.getProperty(lockKey);
+    if (!raw) return { count: 0, lockUntil: 0 };
+    var parsed = JSON.parse(raw);
+    return { count: Number(parsed.count || 0), lockUntil: Number(parsed.lockUntil || 0) };
+  } catch (err) {
+    return { count: 0, lockUntil: 0 };
+  }
+}
+
+function saveLockState_(lockKey, state) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(lockKey, JSON.stringify(state));
+  } catch (err) {
+    Logger.log("saveLockState_ error: " + err);
+  }
+}
+
+function clearLockState_(lockKey) {
+  try {
+    PropertiesService.getScriptProperties().deleteProperty(lockKey);
+  } catch (err) {
+    Logger.log("clearLockState_ error: " + err);
+  }
+}
+
+function appendSecurityAuditLog_(ss, actorRole, actorId, actorName, action, status, detail) {
+  try {
+    if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheetName = "Security_Audit_Log";
+    var sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+    }
+    if (sheet.getLastRow() === 0 || sheet.getLastColumn() < 1) {
+      sheet.getRange(1, 1, 1, SHEET_HEADERS.securityAuditLog.length).setValues([SHEET_HEADERS.securityAuditLog]);
+    }
+    var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
+    var ts = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
+    sheet.appendRow([
+      ts,
+      String(actorRole || "SYSTEM"),
+      String(actorId || ""),
+      String(actorName || ""),
+      String(action || ""),
+      String(status || ""),
+      String(detail || "")
+    ]);
+  } catch (err) {
+    Logger.log("appendSecurityAuditLog_ error: " + err);
+  }
+}
+
+function getSecurityAuditLog_(ss, params) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  var limit = Math.min(200, Math.max(10, parseInt((params && params.limit) || "100", 10) || 100));
+  var rows = sheetToObjects(ss.getSheetByName("Security_Audit_Log"));
+  var recent = rows.slice(-limit).reverse();
+  return { status: "success", logs: recent, total: rows.length };
+}
+
+function getStoredAdminList_(ss) {
+  var fallback = [{ id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcodeHash: DEFAULT_ADMIN_SHA256 }];
+  try {
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    var raw = settings.adminPasscodesJson;
+    if (!raw) return fallback;
+    var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed) || parsed.length === 0) return fallback;
+    var cleaned = parsed.map(function(a) {
+      var hash = a.passcodeHash ? normalizeSha256Hash_(a.passcodeHash) : (a.passcode ? normalizeSha256Hash_(a.passcode) : "");
+      return {
+        id: String(a.id || "ADM-1"),
+        name: String(a.name || "Admin"),
+        role: String(a.role || "Owner / Admin"),
+        passcodeHash: hash
+      };
+    }).filter(function(a) { return !!a.passcodeHash; });
+    return cleaned.length > 0 ? cleaned : fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function verifyAdminPasscode_(ss, payload) {
+  var now = Date.now();
+  var lockKey = "SEC_LOCK_ADMIN";
+  var lockState = getLockState_(lockKey);
+
+  if (lockState.lockUntil && lockState.lockUntil > now) {
+    var remMs = lockState.lockUntil - now;
+    var remText = formatLockRemaining_(remMs);
+    appendSecurityAuditLog_(ss, "ADMIN", "UNKNOWN", "Admin Portal", "LOGIN_LOCKED_15M", "BLOCKED", "Attempt during 15m lockout; remaining " + remText);
+    return {
+      status: "error",
+      locked: true,
+      lockUntil: lockState.lockUntil,
+      remainingSeconds: Math.ceil(remMs / 1000),
+      attemptsUsed: SEC_MAX_ATTEMPTS,
+      attemptsRemaining: 0,
+      message: "🔒 Too many wrong attempts (5/5). Try again in " + remText + "."
+    };
+  }
+  if (lockState.lockUntil && lockState.lockUntil <= now) {
+    lockState = { count: 0, lockUntil: 0 };
+    clearLockState_(lockKey);
+  }
+
+  var providedHash = "";
+  if (payload && payload.passcodeHash) {
+    providedHash = normalizeSha256Hash_(payload.passcodeHash);
+  } else if (payload && payload.passcode) {
+    providedHash = normalizeSha256Hash_(payload.passcode);
+  }
+
+  if (!providedHash) {
+    return { status: "error", locked: false, message: "Passcode is required." };
+  }
+
+  var admins = getStoredAdminList_(ss);
+  var matched = null;
+  for (var i = 0; i < admins.length; i++) {
+    if (String(admins[i].passcodeHash).toLowerCase() === providedHash.toLowerCase()) {
+      matched = admins[i];
+      break;
+    }
+  }
+
+  if (matched) {
+    clearLockState_(lockKey);
+    appendSecurityAuditLog_(ss, "ADMIN", matched.id, matched.name, "LOGIN_SUCCESS", "SUCCESS", "Role: " + matched.role);
+    return {
+      status: "success",
+      locked: false,
+      admin: { id: matched.id, name: matched.name, role: matched.role },
+      admins: admins
+    };
+  }
+
+  var nextCount = (lockState.count || 0) + 1;
+  if (nextCount >= SEC_MAX_ATTEMPTS) {
+    var lockUntil = now + SEC_LOCKOUT_MS;
+    saveLockState_(lockKey, { count: nextCount, lockUntil: lockUntil });
+    appendSecurityAuditLog_(ss, "ADMIN", "UNKNOWN", "Admin Portal", "LOGIN_LOCKED_15M", "LOCKED", "5/5 failed attempts — locked for 15 minutes");
+    return {
+      status: "error",
+      locked: true,
+      lockUntil: lockUntil,
+      remainingSeconds: Math.ceil(SEC_LOCKOUT_MS / 1000),
+      attemptsUsed: nextCount,
+      attemptsRemaining: 0,
+      message: "🔒 5 wrong attempts! Portal locked for 15 minutes."
+    };
+  }
+
+  saveLockState_(lockKey, { count: nextCount, lockUntil: 0 });
+  var left = SEC_MAX_ATTEMPTS - nextCount;
+  appendSecurityAuditLog_(ss, "ADMIN", "UNKNOWN", "Admin Portal", "LOGIN_FAILED", "FAILED", "Wrong passcode (Attempt " + nextCount + "/" + SEC_MAX_ATTEMPTS + ")");
+  return {
+    status: "error",
+    locked: false,
+    attemptsUsed: nextCount,
+    attemptsRemaining: left,
+    message: "Incorrect passcode! (" + nextCount + "/" + SEC_MAX_ATTEMPTS + " attempts used — " + left + " left before 15m lock)"
+  };
+}
+
+function saveAdminPasscodes_(ss, payload) {
+  var list = payload && Array.isArray(payload.admins) ? payload.admins : [];
+  if (list.length === 0) {
+    return { status: "error", message: "At least one admin passcode is required." };
+  }
+  var sanitized = [];
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i] || {};
+    var hash = a.passcodeHash ? normalizeSha256Hash_(a.passcodeHash) : "";
+    if (!/^SHA256:[a-f0-9]{64}$/.test(hash)) {
+      return { status: "error", message: "Invalid SHA-256 passcode hash for admin: " + (a.name || "Unknown") };
+    }
+    sanitized.push({
+      id: String(a.id || ("ADM-" + (i + 1))),
+      name: String(a.name || "Admin"),
+      role: String(a.role || "Owner / Admin"),
+      passcodeHash: hash
+    });
+  }
+  var currentSettings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+  currentSettings.adminPasscodesJson = JSON.stringify(sanitized);
+  writeKeyValue(ss, "Store_Settings", currentSettings);
+  bumpSheetVersion();
+  var actorName = String((payload && payload.actorName) || "Admin");
+  var actorId = String((payload && payload.actorId) || "ADM");
+  var detail = String((payload && payload.detail) || ("Saved " + sanitized.length + " hashed admin passcode(s)"));
+  appendSecurityAuditLog_(ss, "ADMIN", actorId, actorName, "PASSCODE_CHANGED", "SUCCESS", detail);
+  return { status: "success", admins: sanitized };
+}
+
 
 function unlockSheetHeader_(sheet) {
   if (!sheet) return;
@@ -241,7 +719,7 @@ function unlockAllHeaders() {
 // Run this function once from the editor to add ALL missing column headers safely (auto unlock -> sync -> re-lock, no data deleted)
 function setupAllSheetHeaders() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  unlockAllHeaders();
+  unlockAllTabsAndHeaders();
   var sheetMap = {
     "सदस्य सूची (Members Directory)": SHEET_HEADERS.members,
     "दूध संकलन (Milk Purchase)": SHEET_HEADERS.milkCollections,
@@ -257,7 +735,8 @@ function setupAllSheetHeaders() {
     "Staff_Attendance": SHEET_HEADERS.staffAttendance,
     "Staff_Payroll": SHEET_HEADERS.staffPayroll,
     "Support_Tickets": SHEET_HEADERS.supportTickets,
-    "Rider_Cash_Deposits": SHEET_HEADERS.riderCashDeposits
+    "Rider_Cash_Deposits": SHEET_HEADERS.riderCashDeposits,
+    "Security_Audit_Log": SHEET_HEADERS.securityAuditLog
   };
   Object.keys(sheetMap).forEach(function(sheetName) {
     var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
@@ -281,7 +760,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.17)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.18)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -501,6 +980,9 @@ function doGet(e) {
     }
     if (action === "getDriveJson") {
       return jsonResponse(getDriveLottieJson_(params));
+    }
+    if (action === "getSecurityAuditLog") {
+      return jsonResponse(getSecurityAuditLog_(SpreadsheetApp.getActiveSpreadsheet(), params));
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
@@ -896,6 +1378,19 @@ function doPost(e) {
     if (action === "generateSlipPdf") {
       var pdfResult = generateAndSaveSlipPdf_(ss, payload);
       return jsonResponse(pdfResult);
+    }
+
+    if (action === "verifyAdminPasscode") {
+      return jsonResponse(verifyAdminPasscode_(ss, payload));
+    }
+
+    if (action === "saveAdminPasscodes") {
+      return jsonResponse(saveAdminPasscodes_(ss, payload));
+    }
+
+    if (action === "logSecurityEvent") {
+      appendSecurityAuditLog_(ss, payload.actorRole || "ADMIN", payload.actorId || "", payload.actorName || "", payload.eventAction || "EVENT", payload.eventStatus || "INFO", payload.detail || "");
+      return jsonResponse({ status: "success" });
     }
 
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
@@ -1412,7 +1907,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.17: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.18: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -1767,7 +2262,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.17: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.18: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -1829,25 +2324,54 @@ function authenticateRider(ss, phone, pin) {
   if (!/^\\d{4}$/.test(cleanPin)) {
     return { ok: false, message: "Please enter a valid 4-digit PIN." };
   }
+  var now = Date.now();
+  var lockKey = "SEC_LOCK_RIDER_" + cleanPhone;
+  var lockState = getLockState_(lockKey);
+  if (lockState.lockUntil && lockState.lockUntil > now) {
+    var remText = formatLockRemaining_(lockState.lockUntil - now);
+    appendSecurityAuditLog_(ss, "RIDER", cleanPhone, cleanPhone, "RIDER_LOGIN_LOCKED_15M", "BLOCKED", "Attempt during 15m lockout; remaining " + remText);
+    return { ok: false, locked: true, lockUntil: lockState.lockUntil, message: "🔒 Too many wrong PIN attempts (5/5). Try again in " + remText + "." };
+  }
+  if (lockState.lockUntil && lockState.lockUntil <= now) {
+    lockState = { count: 0, lockUntil: 0 };
+    clearLockState_(lockKey);
+  }
+
   var staff = sheetToObjects(ss.getSheetByName("Staff_Directory"));
   for (var i = 0; i < staff.length; i++) {
     var s = staff[i];
     if (normalizePhone10(s.phone) === cleanPhone) {
+      var riderId = String(s.id || cleanPhone);
+      var riderName = String(s.name || cleanPhone);
       var savedPin = String(s.dpin !== undefined && s.dpin !== "" ? s.dpin : (s.pin || "")).replace(/^[']/, "").trim();
       if (/^\\d{1,3}$/.test(savedPin)) savedPin = ("0000" + savedPin).slice(-4);
       if (!savedPin) {
         return { ok: false, message: "Delivery PIN is not set for this account yet. Ask Admin to set a 4-digit PIN (dpin) in HRM → Staff Directory." };
       }
       if (savedPin !== cleanPin) {
-        return { ok: false, message: "Incorrect 4-digit PIN." };
+        var nextCount = (lockState.count || 0) + 1;
+        if (nextCount >= SEC_MAX_ATTEMPTS) {
+          var lockUntil = now + SEC_LOCKOUT_MS;
+          saveLockState_(lockKey, { count: nextCount, lockUntil: lockUntil });
+          appendSecurityAuditLog_(ss, "RIDER", riderId, riderName, "RIDER_LOGIN_LOCKED_15M", "LOCKED", "5/5 wrong PIN attempts (" + cleanPhone + ") — locked 15m");
+          return { ok: false, locked: true, lockUntil: lockUntil, message: "🔒 5 wrong PIN attempts! Account locked for 15 minutes." };
+        }
+        saveLockState_(lockKey, { count: nextCount, lockUntil: 0 });
+        var left = SEC_MAX_ATTEMPTS - nextCount;
+        appendSecurityAuditLog_(ss, "RIDER", riderId, riderName, "RIDER_LOGIN_FAILED", "FAILED", "Wrong PIN for " + cleanPhone + " (Attempt " + nextCount + "/" + SEC_MAX_ATTEMPTS + ")");
+        return { ok: false, message: "Incorrect 4-digit PIN. (" + nextCount + "/" + SEC_MAX_ATTEMPTS + " attempts — " + left + " left)" };
       }
       if (String(s.status || "Active").toLowerCase() === "inactive") {
+        appendSecurityAuditLog_(ss, "RIDER", riderId, riderName, "RIDER_LOGIN_FAILED", "BLOCKED", "Account Inactive (" + cleanPhone + ")");
         return { ok: false, message: "This staff account is currently Inactive." };
       }
+      clearLockState_(lockKey);
+      appendSecurityAuditLog_(ss, "RIDER", riderId, riderName, "RIDER_LOGIN_SUCCESS", "SUCCESS", "Mobile: " + cleanPhone);
       return { ok: true, rider: s };
     }
   }
-  return { ok: false, message: "No staff account found with this mobile number." };
+  appendSecurityAuditLog_(ss, "RIDER", cleanPhone, "Unknown", "RIDER_LOGIN_FAILED", "FAILED", "Mobile not found: " + cleanPhone);
+  return { ok: false, message: "No staff account found with mobile " + cleanPhone + "." };
 }
 
 function isOrderAssignedToRider(order, rider) {
@@ -1979,7 +2503,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.17: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.18: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -2405,7 +2929,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.17: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.18: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2448,7 +2972,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.17: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.18: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";

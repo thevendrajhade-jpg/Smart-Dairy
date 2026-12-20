@@ -153,14 +153,14 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.17 (Sheet Sync)",
+        footerVer: "संस्करण: v31.18 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
         btnReset: "रीसेट डेटा",
         btnSettings: "सेटिंग्स",
         welcomeTitle: "डेयरी मित्र ERP में स्वागत है",
-        welcomeSub: "आगे बढ़ने के लिए 4 से 6 अंकों का पासकोड दर्ज करें",
+        welcomeSub: "आगे बढ़ने के लिए 8+ अक्षरों का मजबूत पासकोड दर्ज करें",
         btnUnlock: "🔓 अनलॉक करें (Unlock)",
         adminMgrTitle: "एडमिन पासकोड प्रबंधन (Add / Edit)",
         adminMgrEditTitle: "एडमिन पासकोड संपादित करें (Edit)",
@@ -168,7 +168,7 @@
         lblAdminName: "एडमिन का नाम (Admin Name)",
         phAdminName: "उदा. राजेश कुमार",
         lblAdminRole: "भूमिका (Role)",
-        lblAdminPasscode: "पासकोड (4 से 6 अंक)",
+        lblAdminPasscode: "मजबूत पासकोड (8+ अक्षर: अक्षर + अंक + चिह्न)",
         btnSaveAdmin: "💾 पासकोड सेव करें",
         btnUpdateAdmin: "💾 पासकोड अपडेट करें",
         adminListTitle: "पंजीकृत एडमिन पासकोड सूची",
@@ -415,14 +415,14 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.17 (Sheet Sync)",
+        footerVer: "Version: v31.18 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
         btnReset: "Reset Demo",
         btnSettings: "Settings",
         welcomeTitle: "Welcome to Dairy Mitra ERP",
-        welcomeSub: "Enter 4 to 6 digit passcode to continue",
+        welcomeSub: "Enter 8+ char strong passcode (letters, numbers & symbol)",
         btnUnlock: "🔓 Unlock & Enter",
         adminMgrTitle: "Admin Passcode Management (Add / Edit)",
         adminMgrEditTitle: "Edit Admin Passcode",
@@ -430,7 +430,7 @@
         lblAdminName: "Admin Name",
         phAdminName: "e.g. Rajesh Kumar",
         lblAdminRole: "Role",
-        lblAdminPasscode: "Passcode (4 to 6 Digits)",
+        lblAdminPasscode: "Strong Passcode (8+ chars: Letter + Number + Symbol)",
         btnSaveAdmin: "💾 Save Passcode",
         btnUpdateAdmin: "💾 Update Passcode",
         adminListTitle: "Registered Admin Passcodes",
@@ -1139,7 +1139,7 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.17: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
+      // V31.18: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
@@ -2759,10 +2759,116 @@
       showToast(getCurrentLang()==="en"?"Module CSV report downloaded!":"मॉड्यूल CSV रिपोर्ट डाउनलोड हो गई!", "📥");
     }
 
-    // --- PASSCODE LOCK & ADMIN MANAGEMENT ---
+    // --- V31.18: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
+    const DEFAULT_ADMIN_SHA256 = "SHA256:d38a521a479b777cb7e2fd88ccd97b4bb6ef6d81a08988c9398175fe74635c55";
+    const SEC_MAX_ATTEMPTS = 5;
+    const SEC_LOCKOUT_MS = 15 * 60 * 1000;
+    let _passcodeLockTimer = null;
+
     const DEFAULT_ADMINS = [
-      { id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcode: "2026" }
+      { id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcodeHash: DEFAULT_ADMIN_SHA256 }
     ];
+
+    // Pure-JS SHA-256 fallback (used when crypto.subtle is unavailable on non-HTTPS/file://)
+    function sha256FallbackHex(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      let result = "";
+      const words = [];
+      const utf8 = unescape(encodeURIComponent(String(ascii || "")));
+      const asciiBitLength = utf8.length * 8;
+      const hash = [];
+      const k = [];
+      let primeCounter = 0;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      const padded = utf8 + "\x80";
+      let padLen = padded.length;
+      while (padLen % 64 - 56) padLen++;
+      const fullStr = padded + "\x00".repeat(padLen - padded.length);
+      for (let i = 0; i < fullStr.length; i++) {
+        const j = fullStr.charCodeAt(i);
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = ((asciiBitLength / maxWord) | 0);
+      words[words.length] = (asciiBitLength | 0);
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, j += 16);
+        const oldHash = hash.slice(0);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & hash[5]) ^ ((~e) & hash[6]))
+            + k[i]
+            + (w[i] = (i < 16) ? w[i] : (
+              w[i - 16]
+              + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+              + w[i - 7]
+              + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+            ) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+            + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash.unshift((temp1 + temp2) | 0);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? "0" : "") + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    async function sha256Hex(str) {
+      const text = String(str || "");
+      try {
+        if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+          const buf = new TextEncoder().encode(text);
+          const digest = await crypto.subtle.digest("SHA-256", buf);
+          return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch (e) {}
+      return sha256FallbackHex(text);
+    }
+
+    async function toSha256Hash(raw) {
+      const s = String(raw || "").trim();
+      if (/^SHA256:[a-f0-9]{64}$/i.test(s)) return "SHA256:" + s.slice(7).toLowerCase();
+      return "SHA256:" + (await sha256Hex(s));
+    }
+
+    function isStrongPasscode(raw) {
+      const s = String(raw || "");
+      if (s.length < 8 || s.length > 32) return false;
+      return /[A-Za-z]/.test(s) && /[0-9]/.test(s) && /[^A-Za-z0-9\s]/.test(s);
+    }
+
+    function togglePasscodeVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      if (btn) btn.textContent = show ? "🙈" : "👁️";
+    }
+
+    function getActiveGsUrl() {
+      return (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : (typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "");
+    }
 
     function getAdminUsers() {
       const stored = safeGetStorage("dairy_erp_admins");
@@ -2772,14 +2878,89 @@
       }
       try {
         const list = JSON.parse(stored);
-        return Array.isArray(list) && list.length > 0 ? list : JSON.parse(JSON.stringify(DEFAULT_ADMINS));
+        if (!Array.isArray(list) || list.length === 0) return JSON.parse(JSON.stringify(DEFAULT_ADMINS));
+        let mutated = false;
+        const normalized = list.map(a => {
+          if (a.passcodeHash && /^SHA256:[a-f0-9]{64}$/i.test(a.passcodeHash)) {
+            return { id: a.id, name: a.name, role: a.role, passcodeHash: "SHA256:" + a.passcodeHash.slice(7).toLowerCase() };
+          }
+          mutated = true;
+          // Migrate legacy 4-digit default "2026" to V31.18 strong default hash; hash any other custom legacy code
+          const hash = (String(a.passcode || "") === "2026" || !a.passcode)
+            ? DEFAULT_ADMIN_SHA256
+            : ("SHA256:" + sha256FallbackHex(String(a.passcode)));
+          return { id: a.id || "ADM-1", name: a.name || "Dairy Admin", role: a.role || "Owner / Admin", passcodeHash: hash };
+        });
+        if (mutated) safeSetStorage("dairy_erp_admins", JSON.stringify(normalized));
+        return normalized;
       } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_ADMINS));
       }
     }
 
     function saveAdminUsers(list) {
-      safeSetStorage("dairy_erp_admins", JSON.stringify(list));
+      const clean = (Array.isArray(list) ? list : []).map(a => ({
+        id: a.id,
+        name: a.name,
+        role: a.role,
+        passcodeHash: a.passcodeHash
+      }));
+      safeSetStorage("dairy_erp_admins", JSON.stringify(clean));
+    }
+
+    function getLocalLockState() {
+      try {
+        const raw = safeGetStorage("dairy_erp_lock_state");
+        if (!raw) return { count: 0, lockUntil: 0 };
+        const parsed = JSON.parse(raw);
+        return { count: Number(parsed.count || 0), lockUntil: Number(parsed.lockUntil || 0) };
+      } catch (e) {
+        return { count: 0, lockUntil: 0 };
+      }
+    }
+
+    function saveLocalLockState(state) {
+      safeSetStorage("dairy_erp_lock_state", JSON.stringify(state || { count: 0, lockUntil: 0 }));
+    }
+
+    function formatLockCountdown(ms) {
+      const totalSec = Math.max(1, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${m}m ${String(s).padStart(2, "0")}s`;
+    }
+
+    function stopPasscodeLockCountdown() {
+      if (_passcodeLockTimer) {
+        clearInterval(_passcodeLockTimer);
+        _passcodeLockTimer = null;
+      }
+      const btn = document.getElementById("unlockSubmitBtn");
+      const inp = document.getElementById("unlockPasscodeInput");
+      if (btn) btn.disabled = false;
+      if (inp) inp.disabled = false;
+    }
+
+    function startPasscodeLockCountdown(lockUntilMs) {
+      stopPasscodeLockCountdown();
+      const errEl = document.getElementById("passcodeErrorMsg");
+      const btn = document.getElementById("unlockSubmitBtn");
+      const inp = document.getElementById("unlockPasscodeInput");
+      const tick = () => {
+        const rem = lockUntilMs - Date.now();
+        if (rem <= 0) {
+          stopPasscodeLockCountdown();
+          saveLocalLockState({ count: 0, lockUntil: 0 });
+          if (errEl) errEl.innerText = "";
+          if (inp) inp.focus();
+          return;
+        }
+        if (btn) btn.disabled = true;
+        if (inp) inp.disabled = true;
+        if (errEl) errEl.innerText = `🔒 Too many wrong attempts (5/5). Try again in ${formatLockCountdown(rem)}`;
+      };
+      tick();
+      _passcodeLockTimer = setInterval(tick, 1000);
     }
 
     function checkPasscodeLock() {
@@ -2791,42 +2972,121 @@
       if (overlay) {
         if (!unlocked) {
           overlay.classList.add("open");
-          setTimeout(() => {
-            const inp = document.getElementById("unlockPasscodeInput");
-            if (inp) inp.focus();
-          }, 100);
+          const lockState = getLocalLockState();
+          if (lockState.lockUntil && lockState.lockUntil > Date.now()) {
+            startPasscodeLockCountdown(lockState.lockUntil);
+          } else {
+            stopPasscodeLockCountdown();
+            setTimeout(() => {
+              const inp = document.getElementById("unlockPasscodeInput");
+              if (inp) inp.focus();
+            }, 100);
+          }
         } else {
+          stopPasscodeLockCountdown();
           overlay.classList.remove("open");
         }
       }
     }
 
-    function handlePasscodeUnlock(e) {
+    async function handlePasscodeUnlock(e) {
       e.preventDefault();
       const inp = document.getElementById("unlockPasscodeInput");
       const errEl = document.getElementById("passcodeErrorMsg");
+      const btn = document.getElementById("unlockSubmitBtn");
       const code = (inp.value || "").trim();
       const isEn = getCurrentLang() === "en";
 
-      if (!/^[0-9]{4,6}$/.test(code)) {
-        errEl.innerText = isEn ? "Passcode must be 4 to 6 digits." : "पासकोड 4 से 6 अंकों का होना चाहिए।";
+      const localLock = getLocalLockState();
+      if (localLock.lockUntil && localLock.lockUntil > Date.now()) {
+        startPasscodeLockCountdown(localLock.lockUntil);
         return;
       }
 
-      const admins = getAdminUsers();
-      const matched = admins.find(a => String(a.passcode) === code);
-      if (!matched) {
-        errEl.innerText = isEn ? "Incorrect passcode! Try again." : "गलत पासकोड! कृपया पुनः प्रयास करें।";
-        inp.value = "";
-        inp.focus();
+      if (!code || code.length < 8) {
+        errEl.innerText = isEn
+          ? "Passcode must be at least 8 characters (letters, numbers & symbol)."
+          : "पासकोड कम से कम 8 अक्षरों का (अक्षर, अंक और विशेष चिह्न) होना चाहिए।";
         return;
       }
 
+      const providedHash = await toSha256Hash(code);
+      const gsUrl = getActiveGsUrl();
+      let matched = null;
+      let serverHandled = false;
+
+      if (gsUrl) {
+        if (btn) { btn.disabled = true; btn.innerText = isEn ? "🔐 Verifying..." : "🔐 जाँच हो रही है..."; }
+        try {
+          const resp = await fetch(gsUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "verifyAdminPasscode", passcodeHash: providedHash })
+          });
+          const res = await resp.json();
+          if (res && (res.status === "success" || res.status === "error")) {
+            serverHandled = true;
+            if (res.status === "success" && res.admin) {
+              matched = res.admin;
+              if (Array.isArray(res.admins) && res.admins.length > 0) {
+                saveAdminUsers(res.admins);
+              }
+            } else {
+              if (res.locked && res.lockUntil) {
+                saveLocalLockState({ count: SEC_MAX_ATTEMPTS, lockUntil: Number(res.lockUntil) });
+                startPasscodeLockCountdown(Number(res.lockUntil));
+              } else {
+                saveLocalLockState({ count: Number(res.attemptsUsed || 1), lockUntil: 0 });
+                errEl.innerText = res.message || (isEn ? "Incorrect passcode!" : "गलत पासकोड!");
+              }
+              inp.value = "";
+              if (!res.locked) inp.focus();
+            }
+          }
+        } catch (netErr) {
+          console.warn("Server passcode verify unavailable, falling back to local hash:", netErr);
+        } finally {
+          const dict = i18n[getCurrentLang()] || i18n.en;
+          if (btn) {
+            btn.innerText = dict.btnUnlock || "🔓 Unlock & Enter";
+            const st = getLocalLockState();
+            if (!(st.lockUntil && st.lockUntil > Date.now())) btn.disabled = false;
+          }
+        }
+      }
+
+      if (!serverHandled) {
+        const admins = getAdminUsers();
+        matched = admins.find(a => String(a.passcodeHash || "").toLowerCase() === providedHash.toLowerCase()) || null;
+        if (!matched) {
+          const nextCount = (localLock.count || 0) + 1;
+          if (nextCount >= SEC_MAX_ATTEMPTS) {
+            const lockUntil = Date.now() + SEC_LOCKOUT_MS;
+            saveLocalLockState({ count: nextCount, lockUntil });
+            startPasscodeLockCountdown(lockUntil);
+          } else {
+            saveLocalLockState({ count: nextCount, lockUntil: 0 });
+            const left = SEC_MAX_ATTEMPTS - nextCount;
+            errEl.innerText = isEn
+              ? `Incorrect passcode! (${nextCount}/${SEC_MAX_ATTEMPTS} attempts — ${left} left before 15m lock)`
+              : `गलत पासकोड! (${nextCount}/${SEC_MAX_ATTEMPTS} प्रयास — 15 मिनट लॉक से पहले ${left} शेष)`;
+          }
+          inp.value = "";
+          if (nextCount < SEC_MAX_ATTEMPTS) inp.focus();
+          return;
+        }
+      }
+
+      if (!matched) return;
+
+      stopPasscodeLockCountdown();
+      saveLocalLockState({ count: 0, lockUntil: 0 });
       errEl.innerText = "";
       inp.value = "";
       try {
         sessionStorage.setItem("dairy_erp_unlocked", "true");
         sessionStorage.setItem("dairy_erp_active_admin", matched.name);
+        sessionStorage.setItem("dairy_erp_active_admin_id", matched.id || "ADM-1");
       } catch (err) {}
       document.getElementById("passcodeOverlay").classList.remove("open");
       showToast(isEn ? `Welcome, ${matched.name} (${matched.role})!` : `स्वागत है, ${matched.name} (${matched.role})!`, "👋");
@@ -2839,6 +3099,38 @@
       document.getElementById("passcodeOverlay").classList.add("open");
     }
 
+    async function syncAdminsToSheet(admins, detail) {
+      const gsUrl = getActiveGsUrl();
+      if (!gsUrl) return;
+      let actorName = "Dairy Admin";
+      let actorId = "ADM-1";
+      try {
+        actorName = sessionStorage.getItem("dairy_erp_active_admin") || actorName;
+        actorId = sessionStorage.getItem("dairy_erp_active_admin_id") || actorId;
+      } catch (e) {}
+      try {
+        await fetch(gsUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "saveAdminPasscodes",
+            admins,
+            actorName,
+            actorId,
+            detail
+          })
+        });
+      } catch (err) {
+        console.warn("syncAdminsToSheet failed:", err);
+      }
+    }
+
+    function maskSha256Badge(hash) {
+      const s = String(hash || "");
+      if (s.length > 20) return s.slice(0, 13) + "…" + s.slice(-6);
+      return "SHA256:••••";
+    }
+
     function renderSettingsTab() {
       const admins = getAdminUsers();
       const tbody = document.getElementById("adminPasscodesTbody");
@@ -2846,12 +3138,11 @@
       const isEn = getCurrentLang() === "en";
       tbody.innerHTML = "";
       admins.forEach(a => {
-        const masked = "•".repeat(String(a.passcode || "").length);
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><strong>${a.name}</strong></td>
           <td><span class="badge badge-blue">${a.role}</span></td>
-          <td><code>${masked}</code> <small style="color:var(--text-muted);">(${a.passcode})</small></td>
+          <td><code style="font-size:0.78rem; color:#0f766e;">🔒 ${maskSha256Badge(a.passcodeHash)}</code></td>
           <td style="white-space: nowrap;">
             <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 8px;" onclick="editAdminPasscode('${a.id}')">✏️ ${isEn ? "Edit" : "बदलें"}</button>
             <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="deleteAdminPasscode('${a.id}')">🗑️</button>
@@ -2859,9 +3150,51 @@
         `;
         tbody.appendChild(tr);
       });
+      loadSecurityAuditLog();
     }
 
-    function handleSaveAdminPasscode(e) {
+    async function loadSecurityAuditLog() {
+      const tbody = document.getElementById("securityAuditLogTbody");
+      if (!tbody) return;
+      const gsUrl = getActiveGsUrl();
+      if (!gsUrl) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:14px;">Connect Google Sheet URL to view live Security_Audit_Log.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:14px;">⏳ Loading Security_Audit_Log...</td></tr>`;
+      try {
+        const res = await fetch(gsUrl + "?action=getSecurityAuditLog&limit=80&_t=" + Date.now());
+        const json = await res.json();
+        if (!json || json.status !== "success") {
+          throw new Error((json && json.message) || "Failed to load audit log");
+        }
+        const logs = Array.isArray(json.logs) ? json.logs : [];
+        if (logs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">No security events logged yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = "";
+        logs.forEach(row => {
+          const st = String(row.status || "").toUpperCase();
+          const badgeClass = st === "SUCCESS" ? "badge-green" : (st === "LOCKED" || st === "BLOCKED" || st === "FAILED" ? "badge-red" : "badge-blue");
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="white-space:nowrap; font-size:0.8rem;">${row.timestamp || ""}</td>
+            <td><span class="badge ${row.actorRole === "RIDER" ? "badge-amber" : "badge-blue"}">${row.actorRole || ""}</span></td>
+            <td style="font-size:0.8rem;"><code>${row.actorId || ""}</code></td>
+            <td><strong>${row.actorName || ""}</strong></td>
+            <td style="font-size:0.8rem;"><code>${row.action || ""}</code></td>
+            <td><span class="badge ${badgeClass}">${st}</span></td>
+            <td style="font-size:0.8rem;">${row.detail || ""}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger); padding:14px;">⚠️ Could not load Security_Audit_Log: ${err.message || err}</td></tr>`;
+      }
+    }
+
+    async function handleSaveAdminPasscode(e) {
       e.preventDefault();
       const editId = document.getElementById("editAdminId").value.trim();
       const name = document.getElementById("adminNameInput").value.trim();
@@ -2869,29 +3202,48 @@
       const passcode = document.getElementById("adminPasscodeInput").value.trim();
       const isEn = getCurrentLang() === "en";
 
-      if (!/^[0-9]{4,6}$/.test(passcode)) {
-        showConfirmModal(isEn ? "Passcode must be 4 to 6 numeric digits (e.g. 2026)." : "पासकोड 4 से 6 अंकों (0-9) का होना चाहिए (उदा. 2026)।", true);
-        return;
-      }
-
       const admins = getAdminUsers();
       if (editId) {
         const idx = admins.findIndex(a => a.id === editId);
-        if (idx !== -1) {
-          admins[idx] = { ...admins[idx], name, role, passcode };
+        if (idx === -1) return;
+        let nextHash = admins[idx].passcodeHash;
+        if (passcode) {
+          if (!isStrongPasscode(passcode)) {
+            showConfirmModal(
+              isEn
+                ? "Passcode must be 8–32 characters with at least 1 letter, 1 number, and 1 special character (e.g. @ # $ !)."
+                : "पासकोड 8–32 अक्षरों का होना चाहिए जिसमें कम से कम 1 अक्षर, 1 अंक और 1 विशेष चिह्न (@ # $ !) हो।",
+              true
+            );
+            return;
+          }
+          nextHash = await toSha256Hash(passcode);
         }
+        admins[idx] = { id: admins[idx].id, name, role, passcodeHash: nextHash };
         saveAdminUsers(admins);
-        showToast(isEn ? `Admin "${name}" updated!` : `एडमिन "${name}" अपडेट हो गया!`, "🔐");
+        await syncAdminsToSheet(admins, `Updated admin ${name} (${role})`);
+        showToast(isEn ? `Admin "${name}" updated (SHA-256)!` : `एडमिन "${name}" अपडेट हो गया (SHA-256)!`, "🔐");
         cancelAdminEdit();
       } else {
+        if (!isStrongPasscode(passcode)) {
+          showConfirmModal(
+            isEn
+              ? "Passcode must be 8–32 characters with at least 1 letter, 1 number, and 1 special character (e.g. @ # $ !)."
+              : "पासकोड 8–32 अक्षरों का होना चाहिए जिसमें कम से कम 1 अक्षर, 1 अंक और 1 विशेष चिह्न (@ # $ !) हो।",
+            true
+          );
+          return;
+        }
+        const passcodeHash = await toSha256Hash(passcode);
         admins.push({
           id: "ADM-" + Date.now().toString().slice(-4),
           name,
           role,
-          passcode
+          passcodeHash
         });
         saveAdminUsers(admins);
-        showToast(isEn ? `Admin "${name}" added!` : `एडमिन "${name}" जोड़ा गया!`, "🔐");
+        await syncAdminsToSheet(admins, `Added admin ${name} (${role})`);
+        showToast(isEn ? `Admin "${name}" added (SHA-256)!` : `एडमिन "${name}" जोड़ा गया (SHA-256)!`, "🔐");
         document.getElementById("adminPasscodeForm").reset();
       }
       renderSettingsTab();
@@ -2904,7 +3256,10 @@
       document.getElementById("editAdminId").value = a.id;
       document.getElementById("adminNameInput").value = a.name || "";
       document.getElementById("adminRoleInput").value = a.role || "Owner / Admin";
-      document.getElementById("adminPasscodeInput").value = a.passcode || "";
+      const passInp = document.getElementById("adminPasscodeInput");
+      passInp.value = "";
+      passInp.required = false;
+      passInp.placeholder = "Leave blank to keep existing passcode";
 
       const dict = i18n[getCurrentLang()] || i18n.en;
       document.getElementById("adminFormTitle").innerText = dict.adminMgrEditTitle;
@@ -2916,6 +3271,11 @@
     function cancelAdminEdit() {
       document.getElementById("adminPasscodeForm").reset();
       document.getElementById("editAdminId").value = "";
+      const passInp = document.getElementById("adminPasscodeInput");
+      if (passInp) {
+        passInp.required = true;
+        passInp.placeholder = "e.g. Milk@2027";
+      }
       const dict = i18n[getCurrentLang()] || i18n.en;
       document.getElementById("adminFormTitle").innerText = dict.adminMgrTitle;
       document.getElementById("saveAdminBtn").innerText = dict.btnSaveAdmin;
@@ -2930,9 +3290,12 @@
         return;
       }
       if (await showConfirmModal(isEn ? "Delete this admin passcode?" : "क्या आप इस एडमिन पासकोड को हटाना चाहते हैं?")) {
-        saveAdminUsers(admins.filter(a => a.id !== adminId));
+        const target = admins.find(a => a.id === adminId);
+        const updated = admins.filter(a => a.id !== adminId);
+        saveAdminUsers(updated);
+        await syncAdminsToSheet(updated, `Deleted admin ${(target && target.name) || adminId}`);
+        showToast(isEn ? "Admin passcode deleted." : "एडमिन पासकोड हटा दिया गया।", "🗑️");
         renderSettingsTab();
-        showToast(isEn ? "Admin passcode deleted" : "एडमिन पासकोड हटाया गया", "🗑️");
       }
     }
 
@@ -3161,7 +3524,7 @@
 
 
     // ============================================================================
-    // V31.17: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
+    // V31.18: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
     // ============================================================================
     const BUYER_THEME_PRESETS = {
       "royal-blue":      { primary: "#1e40af", secondary: "#059669", bg: "#f8fafc", headerBg: "#ffffff" },
@@ -3623,7 +3986,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.17: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.18: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -3661,7 +4024,7 @@
       renderAccountsTab();
     }
 
-    // V31.17: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.18: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4632,7 +4995,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.17: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.18: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -4743,7 +5106,7 @@
       return lines.join("\n");
     }
 
-    // V31.17: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    // V31.18: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
     async function requestSlipPdfLinkAsync(slipPayload) {
       try {
         const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
@@ -5008,7 +5371,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.17: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.18: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -5043,7 +5406,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.17 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.18 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5550,7 +5913,7 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.17 WhatsApp + Drive PDF Bill
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.18 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
@@ -5596,7 +5959,7 @@ handleProductSaleSubmit = function(e) {
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.17: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
+    // V31.18: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
     const latestSale = data.productSales[0];
     const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
@@ -5769,7 +6132,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.17 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.18 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -6805,7 +7168,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.17 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.18 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -6828,7 +7191,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.17: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.18: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -7435,7 +7798,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.17 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.18 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7457,7 +7820,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.17: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.18: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
@@ -7555,7 +7918,7 @@ function closeAdminOkPopup() {
 
 
 // ============================================================================
-// V31.17: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.18: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -7632,7 +7995,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.17: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.18: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([

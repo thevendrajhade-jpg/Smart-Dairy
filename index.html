@@ -16,11 +16,14 @@
     <div class="passcode-card">
       <div class="passcode-logo">🥛</div>
       <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text);" data-i18n="welcomeTitle">Welcome to Dairy Mitra ERP</h2>
-      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;" data-i18n="welcomeSub">Enter 4 to 6 digit passcode to continue</p>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;" data-i18n="welcomeSub">Enter 8+ char strong passcode (letters, numbers &amp; symbol)</p>
       <form id="passcodeUnlockForm" onsubmit="handlePasscodeUnlock(event)">
-        <input type="password" id="unlockPasscodeInput" class="form-control passcode-input" inputmode="numeric" minlength="4" maxlength="6" placeholder="••••" autocomplete="off" required>
+        <div class="passcode-input-wrap">
+          <input type="password" id="unlockPasscodeInput" class="form-control passcode-input" inputmode="text" minlength="8" maxlength="32" placeholder="••••••••" autocomplete="current-password" required>
+          <button type="button" id="toggleUnlockPassBtn" class="passcode-eye-btn" onclick="togglePasscodeVisibility('unlockPasscodeInput', this)" title="Show / Hide Passcode" aria-label="Show or hide passcode">👁️</button>
+        </div>
         <div id="passcodeErrorMsg" class="passcode-err"></div>
-        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;" data-i18n="btnUnlock">🔓 Unlock &amp; Enter</button>
+        <button type="submit" id="unlockSubmitBtn" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;" data-i18n="btnUnlock">🔓 Unlock &amp; Enter</button>
       </form>
     </div>
   </div>
@@ -90,7 +93,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.17 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.18 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1317,7 +1320,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.17 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.18 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -1813,8 +1816,12 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Passcode (4 to 6 Digits)</label>
-                  <input type="text" id="adminPasscodeInput" class="form-control" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" placeholder="e.g. 2026" required>
+                  <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Strong Passcode (8+ chars: Letter + Number + Symbol)</label>
+                  <div class="passcode-input-wrap" style="margin:0;">
+                    <input type="password" id="adminPasscodeInput" class="form-control" style="padding-right:42px;" inputmode="text" minlength="8" maxlength="32" placeholder="e.g. Milk@2027" autocomplete="new-password" required>
+                    <button type="button" id="toggleAdminPassBtn" class="passcode-eye-btn" onclick="togglePasscodeVisibility('adminPasscodeInput', this)" title="Show / Hide Passcode" aria-label="Show or hide passcode">👁️</button>
+                  </div>
+                  <small style="color:var(--text-muted); font-size:0.75rem;">Stored securely as SHA-256 hash only (never plaintext). 5 wrong tries = 15-min lock.</small>
                 </div>
               </div>
               <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -1841,6 +1848,33 @@
                   </tr>
                 </thead>
                 <tbody id="adminPasscodesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 18px;">
+          <div class="card-header">
+            <h3><span>🛡️</span> <span>Security Audit Log (Admin &amp; Rider Logins)</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadSecurityAuditLog()">🔄 Refresh Log</button>
+          </div>
+          <div class="card-body">
+            <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Role</th>
+                    <th>Actor ID</th>
+                    <th>Name</th>
+                    <th>Action</th>
+                    <th>Status</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="securityAuditLogTbody">
+                  <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:18px;">Click 🔄 Refresh Log to load recent Admin &amp; Rider security events from Google Sheet.</td></tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -2022,7 +2056,7 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
-              <!-- V31.17: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <!-- V31.18: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
               <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
@@ -2466,7 +2500,7 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.17: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.18: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
@@ -2481,7 +2515,7 @@
     </div>
   </div>
 
-  <!-- V31.17: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.18: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>

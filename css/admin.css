@@ -1510,3 +1510,36 @@
   font-weight: 700;
   color: #ffffff;
 }
+
+/* V31.18: Strong Passcode Input Wrap & Eye Toggle */
+.passcode-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 14px 0 8px;
+}
+.passcode-input-wrap .passcode-input {
+  margin: 0 !important;
+  padding-right: 44px !important;
+  letter-spacing: 0.08em !important;
+  font-size: 1.05rem !important;
+  text-align: center;
+}
+.passcode-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1.05rem;
+  padding: 4px 6px;
+  line-height: 1;
+  opacity: 0.72;
+  border-radius: 6px;
+}
+.passcode-eye-btn:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+}
