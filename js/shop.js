@@ -555,14 +555,14 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         const inStk = it.inStock !== false;
         const imgHtml = it.imageUrl ? `<img src="${it.imageUrl}" alt="${it.name}">` : (it.icon || "🥛");
         return `
-          <div class="prod-card">
-            <div class="prod-img-box">${imgHtml}</div>
+          <div class="prod-card" data-product-id="${it.id}">
+            <div class="prod-img-box" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')" title="View product details">${imgHtml}</div>
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                 <small style="color:var(--muted);">${it.category || "Dairy"}</small>
                 <span class="stock-badge ${inStk?'in-stock':'out-stock'}">${inStk?'In Stock':'Out of Stock'}</span>
               </div>
-              <div class="prod-title">${it.name}</div>
+              <div class="prod-title" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')">${it.name}</div>
               <div class="prod-desc">${it.description || ""}</div>
             </div>
             <div>
@@ -570,9 +570,12 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
                 <span class="prod-price">₹${parseFloat(it.rate||0).toFixed(2)}</span>
                 <small style="color:var(--muted);">/ ${it.unit || "Unit"}</small>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" style="width:100%;margin-top:8px;" ${inStk?'':'disabled'} onclick="addToCart('${it.id}')">
-                ${inStk ? '🛒 Add to Cart' : 'Unavailable'}
-              </button>
+              <div class="prod-card-actions">
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" ${inStk?'':'disabled'} onclick="addToCart('${it.id}')">
+                  ${inStk ? '🛒 Add to Cart' : 'Unavailable'}
+                </button>
+                <button type="button" class="btn btn-outline btn-sm prod-share-btn" onclick="shareProductLink('${it.id}')" title="Share product link" aria-label="Share ${it.name}">🔗</button>
+              </div>
             </div>
           </div>
         `;
@@ -1527,7 +1530,11 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       initShopLottieLoader();
       applyStoreBranding();
       renderAllShopViews();
-      Promise.resolve(syncShopData(true)).finally(() => hideShopLottieLoader(false));
+      checkDeepLinkProduct();
+      Promise.resolve(syncShopData(true)).finally(() => {
+        hideShopLottieLoader(false);
+        checkDeepLinkProduct();
+      });
     });
 
 
@@ -1547,7 +1554,7 @@ function isShopUserBusy() {
       return true;
     }
   }
-  const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal"];
+  const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal", "productDetailModal"];
   return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
 }
 
@@ -2103,4 +2110,181 @@ function closeBuyerOkPopup() {
   if (_buyerOkTimer) { clearTimeout(_buyerOkTimer); _buyerOkTimer = null; }
   const modal = document.getElementById("buyerOkModal");
   if (modal) modal.classList.remove("open");
+}
+
+
+// ============================================================================
+// V31.19 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// ============================================================================
+let _deepLinkHandledForId = "";
+
+function buildProductShareUrl(itemId) {
+  const encoded = encodeURIComponent(String(itemId || "").trim());
+  try {
+    const loc = window.location;
+    if (loc && loc.hostname && loc.hostname.toLowerCase().includes("fastgrow.online")) {
+      return `https://fastgrow.online/shop?product=${encoded}`;
+    }
+    if (loc && loc.origin && loc.origin !== "null" && loc.protocol && loc.protocol.startsWith("http")) {
+      const cleanPath = (loc.pathname || "/shop").replace(/\/$|$/, "");
+      return `${loc.origin}${cleanPath}?product=${encoded}`;
+    }
+  } catch (e) {}
+  return `https://fastgrow.online/shop?product=${encoded}`;
+}
+
+function buildProductShareText(prod) {
+  const icon = prod.icon || "🥛";
+  const unit = prod.unit || "Unit";
+  const rate = parseFloat(prod.rate || 0).toFixed(2);
+  const url = buildProductShareUrl(prod.id);
+  return `${icon} ${prod.name} (${unit}) — ₹${rate} | Order karein: ${url}`;
+}
+
+async function copyShopTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function shareProductLink(itemId) {
+  const prod = catalogItems.find(p => String(p.id) === String(itemId));
+  if (!prod) return;
+  const url = buildProductShareUrl(prod.id);
+  const text = buildProductShareText(prod);
+
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({
+        title: prod.name,
+        text: text,
+        url: url
+      });
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  const ok = await copyShopTextToClipboard(url);
+  showToast(ok ? "📋 Product link copied! Share on WhatsApp." : url);
+}
+
+function shareProductOnWhatsApp(itemId) {
+  const prod = catalogItems.find(p => String(p.id) === String(itemId));
+  if (!prod) return;
+  const text = buildProductShareText(prod);
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener");
+}
+
+async function copyProductDirectLink(itemId) {
+  const prod = catalogItems.find(p => String(p.id) === String(itemId));
+  if (!prod) return;
+  const url = buildProductShareUrl(prod.id);
+  const ok = await copyShopTextToClipboard(url);
+  showToast(ok ? "📋 Product link copied!" : url);
+}
+
+function openProductDetailModal(itemId) {
+  const prod = catalogItems.find(p => String(p.id).toLowerCase() === String(itemId || "").toLowerCase());
+  const modal = document.getElementById("productDetailModal");
+  if (!prod || !modal) return false;
+
+  const inStk = prod.inStock !== false;
+  const imgBox = document.getElementById("pdImgBox");
+  if (imgBox) {
+    if (prod.imageUrl) {
+      imgBox.innerHTML = typeof buildShopFitImg === "function"
+        ? buildShopFitImg(prod.imageUrl, prod.icon || "🥛")
+        : `<img src="${prod.imageUrl}" alt="${prod.name}">`;
+    } else {
+      imgBox.innerHTML = `<span style="font-size:3.5rem;">${prod.icon || "🥛"}</span>`;
+    }
+  }
+  const catEl = document.getElementById("pdCategory");
+  if (catEl) catEl.textContent = prod.category || "Dairy";
+  const stkEl = document.getElementById("pdStockBadge");
+  if (stkEl) {
+    stkEl.className = `stock-badge ${inStk ? "in-stock" : "out-stock"}`;
+    stkEl.textContent = inStk ? "In Stock" : "Out of Stock";
+  }
+  const titleEl = document.getElementById("pdTitle");
+  if (titleEl) titleEl.textContent = prod.name || "";
+  const descEl = document.getElementById("pdDesc");
+  if (descEl) descEl.textContent = prod.description || "";
+  const priceEl = document.getElementById("pdPrice");
+  if (priceEl) priceEl.textContent = `₹${parseFloat(prod.rate || 0).toFixed(2)}`;
+  const unitEl = document.getElementById("pdUnit");
+  if (unitEl) unitEl.textContent = `/ ${prod.unit || "Unit"}`;
+
+  const addBtn = document.getElementById("pdAddCartBtn");
+  if (addBtn) {
+    addBtn.disabled = !inStk;
+    addBtn.textContent = inStk ? "🛒 Add to Cart" : "Unavailable";
+    addBtn.onclick = () => {
+      addToCart(prod.id);
+      closeProductDetailModal();
+    };
+  }
+  const waBtn = document.getElementById("pdWhatsappBtn");
+  if (waBtn) waBtn.onclick = () => shareProductOnWhatsApp(prod.id);
+  const copyBtn = document.getElementById("pdCopyLinkBtn");
+  if (copyBtn) copyBtn.onclick = () => copyProductDirectLink(prod.id);
+
+  modal.classList.add("open");
+  return true;
+}
+
+function closeProductDetailModal() {
+  const modal = document.getElementById("productDetailModal");
+  if (modal) modal.classList.remove("open");
+}
+
+function checkDeepLinkProduct(searchOverride) {
+  let rawSearch = typeof searchOverride === "string" ? searchOverride : "";
+  if (!rawSearch) {
+    try { rawSearch = window.location ? (window.location.search || "") : ""; } catch (e) {}
+  }
+  if (!rawSearch) return null;
+  const params = new URLSearchParams(rawSearch);
+  const pid = (params.get("product") || params.get("pid") || "").trim();
+  if (!pid) return null;
+  if (_deepLinkHandledForId && _deepLinkHandledForId.toLowerCase() === pid.toLowerCase()) {
+    return null;
+  }
+  const matched = catalogItems.find(p => String(p.id).toLowerCase() === pid.toLowerCase());
+  if (!matched) return null;
+
+  _deepLinkHandledForId = String(matched.id);
+  openProductDetailModal(matched.id);
+
+  try {
+    const cards = document.querySelectorAll(".prod-card");
+    cards.forEach(card => {
+      if (String(card.getAttribute("data-product-id") || "").toLowerCase() === String(matched.id).toLowerCase()) {
+        card.classList.add("prod-card-highlight");
+        if (typeof card.scrollIntoView === "function") {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        setTimeout(() => card.classList.remove("prod-card-highlight"), 4500);
+      }
+    });
+  } catch (e) {}
+  return matched;
 }

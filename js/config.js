@@ -1,7 +1,7 @@
 // ============================================================================
 // SHARED CONFIG & HELPERS (Used by both index.html Admin & shop.html Buyer)
 // ============================================================================
-const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxdmejBezgwOd36LLI74ouzg-nAP813HBfiPGKZobjTB3qWt0nIZePdHD6gDWDtX90D/exec";
+const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbw-j4ze5bThL-9084nGw3d0AltVRXvzODy1eyM5phXFY0PZvwV23YwfiMlaLhilkcuI/exec";
 
 // --- SAFE STORAGE & MODAL HELPERS ---
     function safeGetStorage(key, fallback = null) {
@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxdmejBezgwOd36L
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.18 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.19 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -160,7 +160,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.18: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.19: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -179,7 +179,7 @@ var SEC_MAX_ATTEMPTS = 5;
 var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 // ============================================================================
-// V31.18: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// V31.19: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
 // ============================================================================
 function onOpen(e) {
   try {
@@ -415,7 +415,7 @@ function menuCleanLegacyCodDuplicatesWithBackup() {
 }
 
 // ============================================================================
-// V31.18: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// V31.19: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
 // ============================================================================
 function computeSha256Hex_(text) {
   var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
@@ -760,7 +760,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.18)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.19)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1907,7 +1907,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.18: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.19: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -2262,7 +2262,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.18: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.19: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -2503,7 +2503,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.18: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.19: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -2929,7 +2929,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.18: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.19: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2972,7 +2972,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.18: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.19: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";

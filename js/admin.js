@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.18 (Sheet Sync)",
+        footerVer: "संस्करण: v31.19 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.18 (Sheet Sync)",
+        footerVer: "Version: v31.19 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -1139,7 +1139,7 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.18: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
+      // V31.19: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
@@ -1483,6 +1483,7 @@
           <td><strong style="color: var(--secondary);">₹${parseFloat(p.rate || 0).toFixed(2)}</strong></td>
           <td><small style="color: var(--text-muted);">${p.description || "-"}</small></td>
           <td style="white-space: nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 8px;" title="${isEn ? "Copy Shop Product Link" : "प्रोडक्ट लिंक कॉपी करें"}" onclick="copyShopProductLink('${p.id}')">🔗</button>
             <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 8px;" onclick="editSalesItem('${p.id}')">✏️ ${isEn ? "Edit" : "बदलें"}</button>
             <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="deleteSalesItem('${p.id}')">🗑️</button>
           </td>
@@ -2759,7 +2760,7 @@
       showToast(getCurrentLang()==="en"?"Module CSV report downloaded!":"मॉड्यूल CSV रिपोर्ट डाउनलोड हो गई!", "📥");
     }
 
-    // --- V31.18: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
+    // --- V31.19: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
     const DEFAULT_ADMIN_SHA256 = "SHA256:d38a521a479b777cb7e2fd88ccd97b4bb6ef6d81a08988c9398175fe74635c55";
     const SEC_MAX_ATTEMPTS = 5;
     const SEC_LOCKOUT_MS = 15 * 60 * 1000;
@@ -2885,7 +2886,7 @@
             return { id: a.id, name: a.name, role: a.role, passcodeHash: "SHA256:" + a.passcodeHash.slice(7).toLowerCase() };
           }
           mutated = true;
-          // Migrate legacy 4-digit default "2026" to V31.18 strong default hash; hash any other custom legacy code
+          // Migrate legacy 4-digit default "2026" to V31.19 strong default hash; hash any other custom legacy code
           const hash = (String(a.passcode || "") === "2026" || !a.passcode)
             ? DEFAULT_ADMIN_SHA256
             : ("SHA256:" + sha256FallbackHex(String(a.passcode)));
@@ -2983,8 +2984,17 @@
             }, 100);
           }
         } else {
+          const idleMins = getIdleLockMinutes();
+          let lastAct = 0;
+          try { lastAct = parseInt(sessionStorage.getItem(IDLE_LAST_ACTIVITY_KEY) || "0", 10) || 0; } catch (e) {}
+          if (idleMins > 0 && lastAct > 0 && (Date.now() - lastAct) >= idleMins * 60 * 1000) {
+            lockAppNow("idle", idleMins);
+            return;
+          }
           stopPasscodeLockCountdown();
           overlay.classList.remove("open");
+          recordAdminActivity(true);
+          initAdminIdleAutoLock();
         }
       }
     }
@@ -3089,14 +3099,202 @@
         sessionStorage.setItem("dairy_erp_active_admin_id", matched.id || "ADM-1");
       } catch (err) {}
       document.getElementById("passcodeOverlay").classList.remove("open");
+      recordAdminActivity(true);
+      initAdminIdleAutoLock();
       showToast(isEn ? `Welcome, ${matched.name} (${matched.role})!` : `स्वागत है, ${matched.name} (${matched.role})!`, "👋");
     }
 
-    function lockAppNow() {
-      try { sessionStorage.removeItem("dairy_erp_unlocked"); } catch (e) {}
-      document.getElementById("passcodeErrorMsg").innerText = "";
-      document.getElementById("unlockPasscodeInput").value = "";
-      document.getElementById("passcodeOverlay").classList.add("open");
+    // --- V31.19: ADMIN IDLE AUTO-LOCK (SLEEP & TAB-SWITCH PROOF + 30S WARNING) ---
+    const IDLE_LOCK_MINUTES_KEY = "dairy_erp_idle_lock_min";
+    const IDLE_LAST_ACTIVITY_KEY = "dairy_erp_last_activity";
+    const IDLE_WARNING_MS = 30 * 1000;
+    let _lastAdminActivityAt = Date.now();
+    let _lastActivityThrottleAt = 0;
+    let _idleWarned30s = false;
+    let _idleLockInterval = null;
+    let _idleLockInitialized = false;
+
+    function getIdleLockMinutes() {
+      const raw = safeGetStorage(IDLE_LOCK_MINUTES_KEY, "10");
+      const n = parseInt(raw, 10);
+      if (isNaN(n) || n < 0) return 10;
+      return n;
+    }
+
+    function setIdleLockMinutes(mins) {
+      const n = parseInt(mins, 10);
+      const clean = (!isNaN(n) && n >= 0) ? n : 10;
+      safeSetStorage(IDLE_LOCK_MINUTES_KEY, String(clean));
+      _idleWarned30s = false;
+      recordAdminActivity(true);
+      const sel = document.getElementById("adminIdleLockMinutes");
+      if (sel) sel.value = String(clean);
+      return clean;
+    }
+
+    function handleIdleLockMinutesChange(val) {
+      const mins = setIdleLockMinutes(val);
+      const isEn = getCurrentLang() === "en";
+      if (mins === 0) {
+        showToast(isEn ? "Idle Auto-Lock disabled." : "आइडल ऑटो-लॉक बंद कर दिया गया।", "🔓");
+      } else {
+        showToast(isEn ? `Idle Auto-Lock set to ${mins} min.` : `आइडल ऑटो-लॉक ${mins} मिनट पर सेट किया गया।`, "⏱️");
+      }
+    }
+
+    function isAdminCurrentlyUnlocked() {
+      try {
+        if (sessionStorage.getItem("dairy_erp_unlocked") !== "true") return false;
+      } catch (e) {
+        return false;
+      }
+      const overlay = document.getElementById("passcodeOverlay");
+      if (overlay && overlay.classList && overlay.classList.contains("open")) return false;
+      return true;
+    }
+
+    function recordAdminActivity(force = false) {
+      const now = Date.now();
+      if (!force && (now - _lastActivityThrottleAt) < 1000) return;
+      _lastActivityThrottleAt = now;
+      _lastAdminActivityAt = now;
+      _idleWarned30s = false;
+      try { sessionStorage.setItem(IDLE_LAST_ACTIVITY_KEY, String(now)); } catch (e) {}
+    }
+
+    function checkAdminIdleTimeout(nowOverride) {
+      const mins = getIdleLockMinutes();
+      if (mins <= 0 || !isAdminCurrentlyUnlocked()) {
+        return { locked: false, warned: false, remainingMs: null };
+      }
+      const now = typeof nowOverride === "number" ? nowOverride : Date.now();
+      let lastTs = _lastAdminActivityAt;
+      try {
+        const stored = parseInt(sessionStorage.getItem(IDLE_LAST_ACTIVITY_KEY) || "0", 10);
+        if (stored > lastTs) lastTs = stored;
+      } catch (e) {}
+      if (!lastTs) {
+        lastTs = now;
+        _lastAdminActivityAt = now;
+      }
+      const limitMs = mins * 60 * 1000;
+      const elapsed = now - lastTs;
+      const remaining = limitMs - elapsed;
+
+      if (remaining <= 0) {
+        lockAppNow("idle", mins);
+        return { locked: true, warned: false, remainingMs: 0 };
+      }
+      if (remaining <= IDLE_WARNING_MS && !_idleWarned30s) {
+        _idleWarned30s = true;
+        const isEn = typeof getCurrentLang === "function" ? getCurrentLang() === "en" : true;
+        if (typeof showToast === "function") {
+          showToast(
+            isEn
+              ? "No activity — auto-locking in 30s (click anywhere to stay logged in)"
+              : "कोई गतिविधि नहीं — 30 सेकंड में ऑटो-लॉक हो जाएगा (लॉगिन रहने के लिए कहीं भी क्लिक करें)",
+            "⏳"
+          );
+        }
+        return { locked: false, warned: true, remainingMs: remaining };
+      }
+      return { locked: false, warned: false, remainingMs: remaining };
+    }
+
+    function initAdminIdleAutoLock() {
+      if (_idleLockInitialized) return;
+      _idleLockInitialized = true;
+      const onActivity = () => {
+        if (isAdminCurrentlyUnlocked()) recordAdminActivity(false);
+      };
+      ["mousedown", "keydown", "touchstart", "scroll", "pointerdown"].forEach(ev => {
+        try { window.addEventListener(ev, onActivity, { passive: true }); } catch (e) {}
+      });
+      try {
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) checkAdminIdleTimeout();
+        });
+      } catch (e) {}
+      try {
+        window.addEventListener("focus", () => { checkAdminIdleTimeout(); });
+      } catch (e) {}
+      if (_idleLockInterval) clearInterval(_idleLockInterval);
+      _idleLockInterval = setInterval(() => { checkAdminIdleTimeout(); }, 1000);
+    }
+
+    function lockAppNow(reason = "manual", idleMins = null) {
+      try {
+        sessionStorage.removeItem("dairy_erp_unlocked");
+        sessionStorage.removeItem(IDLE_LAST_ACTIVITY_KEY);
+      } catch (e) {}
+      _idleWarned30s = false;
+      const errEl = document.getElementById("passcodeErrorMsg");
+      if (errEl) {
+        if (reason === "idle") {
+          const mins = idleMins || getIdleLockMinutes() || 10;
+          const isEn = typeof getCurrentLang === "function" ? getCurrentLang() === "en" : true;
+          errEl.innerText = isEn
+            ? `🔒 Auto-locked after ${mins} min of inactivity.`
+            : `🔒 ${mins} मिनट की निष्क्रियता के बाद ऑटो-लॉक हो गया।`;
+        } else {
+          errEl.innerText = "";
+        }
+      }
+      const inp = document.getElementById("unlockPasscodeInput");
+      if (inp) inp.value = "";
+      const overlay = document.getElementById("passcodeOverlay");
+      if (overlay) overlay.classList.add("open");
+    }
+
+    // --- V31.19: ADMIN DIRECT SHOP PRODUCT LINK HELPER ---
+    function buildAdminShopProductUrl(itemId) {
+      const encoded = encodeURIComponent(String(itemId || "").trim());
+      try {
+        const loc = window.location;
+        if (loc && loc.hostname && loc.hostname.toLowerCase().includes("fastgrow.online")) {
+          return `https://fastgrow.online/shop?product=${encoded}`;
+        }
+        if (loc && loc.origin && loc.origin !== "null" && loc.protocol && loc.protocol.startsWith("http")) {
+          const basePath = (loc.pathname || "/").replace(/index\.html$/i, "");
+          const sep = basePath.endsWith("/") ? "" : "/";
+          return `${loc.origin}${basePath}${sep}shop.html?product=${encoded}`;
+        }
+      } catch (e) {}
+      return `https://fastgrow.online/shop?product=${encoded}`;
+    }
+
+    async function copyShopProductLink(itemId) {
+      const data = getAppData();
+      const prod = (data.products || []).find(p => String(p.id) === String(itemId));
+      const url = buildAdminShopProductUrl(itemId);
+      const isEn = getCurrentLang() === "en";
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch (e) {}
+      if (!copied) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          copied = true;
+        } catch (e) {}
+      }
+      const label = prod ? prod.name : itemId;
+      if (copied) {
+        showToast(isEn ? `Product link copied for ${label}!` : `${label} का शॉप लिंक कॉपी हो गया!`, "🔗");
+      } else {
+        showConfirmModal((isEn ? "Copy this product link:\n" : "यह प्रोडक्ट लिंक कॉपी करें:\n") + url, true);
+      }
+      return url;
     }
 
     async function syncAdminsToSheet(admins, detail) {
@@ -3150,6 +3348,8 @@
         `;
         tbody.appendChild(tr);
       });
+      const idleSel = document.getElementById("adminIdleLockMinutes");
+      if (idleSel) idleSel.value = String(getIdleLockMinutes());
       loadSecurityAuditLog();
     }
 
@@ -3524,7 +3724,7 @@
 
 
     // ============================================================================
-    // V31.18: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
+    // V31.19: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
     // ============================================================================
     const BUYER_THEME_PRESETS = {
       "royal-blue":      { primary: "#1e40af", secondary: "#059669", bg: "#f8fafc", headerBg: "#ffffff" },
@@ -3986,7 +4186,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.18: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.19: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -4024,7 +4224,7 @@
       renderAccountsTab();
     }
 
-    // V31.18: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.19: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -4995,7 +5195,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.18: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.19: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -5106,7 +5306,7 @@
       return lines.join("\n");
     }
 
-    // V31.18: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    // V31.19: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
     async function requestSlipPdfLinkAsync(slipPayload) {
       try {
         const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
@@ -5371,7 +5571,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.18: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.19: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -5406,7 +5606,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.18 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.19 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5913,7 +6113,7 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.18 WhatsApp + Drive PDF Bill
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.19 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
@@ -5959,7 +6159,7 @@ handleProductSaleSubmit = function(e) {
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.18: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
+    // V31.19: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
     const latestSale = data.productSales[0];
     const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
@@ -6132,7 +6332,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.18 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.19 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -7168,7 +7368,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.18 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.19 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7191,7 +7391,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.18: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.19: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -7798,7 +7998,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.18 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.19 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7820,7 +8020,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.18: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.19: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
@@ -7918,7 +8118,7 @@ function closeAdminOkPopup() {
 
 
 // ============================================================================
-// V31.18: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.19: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -7995,7 +8195,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.18: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.19: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([

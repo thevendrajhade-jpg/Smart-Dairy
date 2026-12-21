@@ -93,7 +93,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.18 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.19 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1320,7 +1320,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.18 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.19 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -1799,6 +1799,21 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="lockAppNow()">🔒 <span data-i18n="btnLockNow">Lock App Now</span></button>
           </div>
           <div class="card-body">
+            <div class="idle-lock-bar" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; margin-bottom:16px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+              <div>
+                <div style="font-weight:700; font-size:0.92rem; color:var(--text);">⏱️ Idle Auto-Lock (Inactivity Timeout)</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Automatically locks Admin ERP if there is no click, scroll, or keypress (sleep &amp; tab-switch proof, with 30s warning).</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <select id="adminIdleLockMinutes" class="form-control" style="width:auto; min-width:170px; padding:7px 10px; font-weight:600;" onchange="handleIdleLockMinutesChange(this.value)" aria-label="Idle Auto-Lock Timeout">
+                  <option value="0">Off (Disabled)</option>
+                  <option value="5">5 Minutes</option>
+                  <option value="10" selected>10 Minutes (Default)</option>
+                  <option value="15">15 Minutes</option>
+                  <option value="30">30 Minutes</option>
+                </select>
+              </div>
+            </div>
             <form id="adminPasscodeForm" onsubmit="handleSaveAdminPasscode(event)">
               <input type="hidden" id="editAdminId" value="">
               <div class="form-grid">
@@ -2056,7 +2071,7 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
-              <!-- V31.18: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <!-- V31.19: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
               <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
@@ -2500,7 +2515,7 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.18: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.19: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
@@ -2515,7 +2530,7 @@
     </div>
   </div>
 
-  <!-- V31.18: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.19: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>

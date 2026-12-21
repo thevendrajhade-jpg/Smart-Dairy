@@ -489,6 +489,34 @@
   </div>
   <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
 
+  <!-- V31.19: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
+  <div id="productDetailModal" class="modal-backdrop" onclick="if(event.target===this) closeProductDetailModal()">
+    <div class="modal-card pd-modal-card">
+      <div class="modal-header">
+        <h3 id="pdModalHeaderTitle">🥛 Product Details</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeProductDetailModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pdImgBox" class="pd-img-box">🥛</div>
+        <div class="pd-meta-row">
+          <span id="pdCategory" class="pd-cat-pill">Dairy</span>
+          <span id="pdStockBadge" class="stock-badge in-stock">In Stock</span>
+        </div>
+        <h2 id="pdTitle" class="pd-title">Product Name</h2>
+        <p id="pdDesc" class="pd-desc"></p>
+        <div class="pd-price-box">
+          <span id="pdPrice" class="prod-price">₹0.00</span>
+          <small id="pdUnit" style="color:var(--muted);">/ Unit</small>
+        </div>
+        <div class="pd-actions-grid">
+          <button type="button" id="pdAddCartBtn" class="btn btn-primary" style="grid-column: 1 / -1;">🛒 Add to Cart</button>
+          <button type="button" id="pdWhatsappBtn" class="btn btn-secondary">💬 WhatsApp Share</button>
+          <button type="button" id="pdCopyLinkBtn" class="btn btn-outline">📋 Copy Link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="shopToast" class="toast"></div>
 
   <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
