@@ -39,9 +39,10 @@
     <div class="header-actions">
       <a id="headerCallLink" href="#" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📞 Call Us</a>
       <a id="headerMapLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📍 Location</a>
+      <button type="button" id="shopThemeToggle" class="btn btn-outline btn-sm hdr-icon-btn" onclick="toggleShopDarkMode()" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">🌙</button>
       <button type="button" id="shopLangToggle" class="btn btn-outline btn-sm lang-toggle-btn" onclick="toggleShopLang()" title="Switch Hindi / English" aria-label="Switch Language">हिं</button>
-      <button type="button" id="authBtn" class="btn btn-outline btn-sm" onclick="openAuthModal()">👤 Login / Signup</button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openCartDrawer()">🛒 Cart (<span id="cartCountBadge">0</span>)</button>
+      <button type="button" id="authBtn" class="btn btn-outline btn-sm hdr-auth-btn" onclick="openAuthModal('login')" title="Buyer Account / Login" aria-label="Account or Login"><span class="hdr-icon" aria-hidden="true">👤</span><span class="hdr-label">Login / Signup</span><span id="authOnlineDot" class="auth-online-dot" style="display:none;" aria-hidden="true"></span></button>
+      <button type="button" id="headerCartBtn" class="btn btn-primary btn-sm hdr-cart-btn" onclick="openCartDrawer()" title="Open Cart" aria-label="Open Cart"><span class="hdr-icon" aria-hidden="true">🛒</span><span class="hdr-cart-label"> Cart (</span><span id="cartCountBadge" class="hdr-cart-badge">0</span><span class="hdr-cart-label">)</span></button>
     </div>
   </header>
 
@@ -93,7 +94,7 @@
         <div class="trust-item"><span>🧪</span><div><strong>Daily Fat &amp; SNF Test</strong><small>Lab-checked purity every batch</small></div></div>
       </div>
 
-      <!-- V31.21: PWA INSTALL BANNER -->
+      <!-- V31.22: PWA INSTALL BANNER -->
       <div id="pwaInstallBanner" class="pwa-install-banner" style="display:none;">
         <div class="pwa-install-copy">
           <span class="pwa-install-icon">📲</span>
@@ -108,16 +109,25 @@
         </div>
       </div>
 
-      <!-- V31.21: SWIPEABLE OFFER BANNER CAROUSEL -->
+      <!-- V31.22: SWIPEABLE OFFER BANNER CAROUSEL -->
       <section id="shopOfferCarousel" class="offer-carousel" aria-label="Featured Dairy Offers"></section>
 
-      <!-- V31.21: ORDER AGAIN QUICK STRIP (LOGGED-IN BUYERS) -->
+      <!-- V31.22: ORDER AGAIN QUICK STRIP (LOGGED-IN BUYERS) -->
       <section id="orderAgainSection" class="order-again-section" style="display:none;">
         <div class="order-again-head">
           <h3 id="orderAgainHeading">🔁 Order Again</h3>
           <small id="orderAgainSub">Your recent favourites — 1 tap to add</small>
         </div>
         <div id="orderAgainStrip" class="order-again-strip"></div>
+      </section>
+
+      <!-- V31.22: RECENTLY VIEWED QUICK STRIP -->
+      <section id="recentlyViewedSection" class="recent-viewed-section" style="display:none;">
+        <div class="order-again-head">
+          <h3 id="recentViewedHeading">👀 Recently Viewed</h3>
+          <small id="recentViewedSub">Products you just checked</small>
+        </div>
+        <div id="recentlyViewedStrip" class="order-again-strip"></div>
       </section>
 
       <div id="shopCatalogAnchor" class="toolbar sticky-search-bar">
@@ -127,6 +137,7 @@
           <button type="button" id="shopSearchClearBtn" class="search-clear-btn" onclick="clearShopSearch()" aria-label="Clear search" style="display:none;">✕</button>
         </div>
         <div class="cat-pills" id="categoryPills"></div>
+        <div class="sort-filter-bar" id="catalogSortFilterBar" aria-label="Sort and filter products"></div>
       </div>
       <div class="product-grid" id="shopProductGrid"></div>
 
@@ -238,6 +249,39 @@
 
             <button type="submit" id="subSubmitBtn" class="btn btn-secondary">🛒 Add Subscription to Cart &amp; Pay Pre-Paid</button>
           </form>
+        </div>
+      </div>
+
+      <!-- V31.22: VISUAL MONTHLY MILK CALENDAR & VACATION PAUSE -->
+      <div class="card" id="milkCalendarCard" style="display:none; margin-bottom:16px;">
+        <div class="card-header milk-cal-header">
+          <h3><span>🗓️</span> <span id="milkCalHeading">Monthly Milk Calendar</span></h3>
+          <div class="milk-cal-nav">
+            <button type="button" class="btn btn-outline btn-sm" onclick="changeMilkCalendarMonth(-1)" aria-label="Previous month">◀</button>
+            <span id="milkCalMonthLabel" class="milk-cal-month-lbl"></span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="changeMilkCalendarMonth(1)" aria-label="Next month">▶</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="milkCalendarSubSelectWrap" style="margin-bottom:10px; display:none;">
+            <select id="milkCalSubSelect" class="form-control" onchange="renderMilkCalendar()"></select>
+          </div>
+          <div class="milk-cal-legend">
+            <span><i class="cal-dot cal-dot-delivered"></i> Delivered</span>
+            <span><i class="cal-dot cal-dot-paused"></i> Paused</span>
+            <span><i class="cal-dot cal-dot-upcoming"></i> Upcoming</span>
+          </div>
+          <div id="milkCalendarGrid" class="milk-cal-grid"></div>
+          <div class="vacation-pause-box">
+            <div class="vacation-pause-title">✈️ Quick Vacation Pause (Date Range)</div>
+            <div class="vacation-pause-row">
+              <input type="date" id="vacPauseStart" class="form-control" aria-label="Vacation start date">
+              <span class="vac-sep">to</span>
+              <input type="date" id="vacPauseEnd" class="form-control" aria-label="Vacation end date">
+              <button type="button" class="btn btn-outline btn-sm" onclick="applyVacationPauseRange()">⏸️ Pause Dates</button>
+            </div>
+            <small class="vacation-pause-hint">Tip: Tap any upcoming date on the calendar to pause or resume that day.</small>
+          </div>
         </div>
       </div>
 
@@ -388,9 +432,10 @@
         <button type="button" class="btn btn-outline btn-sm" onclick="closeCartDrawer()">✕</button>
       </div>
       <div class="cart-body">
-        <!-- V31.21: FREE DELIVERY PROGRESS BAR -->
+        <!-- V31.22: FREE DELIVERY PROGRESS BAR -->
         <div id="freeDeliveryBar" class="free-delivery-bar" style="display:none;"></div>
         <div id="cartItemsList"></div>
+        <div id="cartUpsellSection" class="cart-upsell-section" style="display:none;"></div>
 
         <div id="couponSection" style="margin-top:14px; display:flex; gap:8px;">
           <input type="text" id="couponInput" class="form-control" placeholder="Coupon Code (e.g. MILK10)">
@@ -442,31 +487,44 @@
         <button type="button" class="btn btn-outline btn-sm" onclick="closeAuthModal()">✕</button>
       </div>
       <div class="modal-body">
+        <div id="authModeTabs" class="auth-seg-tabs" role="tablist" aria-label="Login or Sign Up">
+          <button type="button" id="authTabLogin" class="auth-seg-tab active" role="tab" aria-selected="true" onclick="switchAuthMode('login')">🔐 Login</button>
+          <button type="button" id="authTabSignup" class="auth-seg-tab" role="tab" aria-selected="false" onclick="switchAuthMode('signup')">✨ Sign Up</button>
+        </div>
+
         <form id="buyerAuthForm" onsubmit="handleBuyerAuth(event)">
-          <div class="form-group">
-            <label for="authPhone">Mobile Number (10 Digits)</label>
-            <input type="tel" id="authPhone" class="form-control" pattern="[0-9]{10}" placeholder="e.g. 9876543210" required>
-          </div>
-          <div class="form-group">
-            <label for="authPin">4-Digit PIN</label>
-            <input type="password" id="authPin" class="form-control" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" placeholder="e.g. 1234" required>
-          </div>
-          <div class="form-group">
-            <label for="authName">Full Name (Required for New Buyers)</label>
+          <div id="authNameGroup" class="form-group" style="display:none;">
+            <label for="authName">Full Name</label>
             <input type="text" id="authName" class="form-control" placeholder="e.g. Amit Sharma">
           </div>
           <div class="form-group">
+            <label for="authPhone">Mobile Number (10 Digits)</label>
+            <input type="tel" id="authPhone" class="form-control" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="e.g. 9876543210" required>
+          </div>
+          <div class="form-group">
+            <label for="authPin">4-Digit PIN</label>
+            <div class="pin-input-wrap">
+              <input type="password" id="authPin" class="form-control" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" placeholder="e.g. 1234" required>
+              <button type="button" class="pin-eye-btn" onclick="togglePinVisibility('authPin', this)" aria-label="Show or hide PIN">👁️</button>
+            </div>
+          </div>
+          <div id="authEmailGroup" class="form-group" style="display:none;">
             <label for="authEmail">Gmail Address (For PIN Reset &amp; PDF Receipt)</label>
             <input type="email" id="authEmail" class="form-control" placeholder="e.g. name@gmail.com">
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;">Continue</button>
-          <div class="auth-link-row">
+          <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width:100%;">🔐 Login to Shop</button>
+          <div class="auth-link-row" id="authForgotRow">
             <span style="font-size:0.78rem;color:var(--muted);">Forgot your 4-digit PIN?</span>
             <button type="button" class="auth-text-btn" onclick="toggleForgotPinMode(true)">🔑 Forgot PIN?</button>
           </div>
         </form>
 
         <div id="forgotPinPanel" style="display:none;">
+          <div class="otp-stepper" aria-label="PIN reset steps">
+            <span id="otpStepPill1" class="otp-step-pill active">1. Send OTP</span>
+            <span class="otp-step-arrow">→</span>
+            <span id="otpStepPill2" class="otp-step-pill">2. Verify &amp; New PIN</span>
+          </div>
           <div id="otpStatusBox" class="otp-status-box"></div>
           <div id="otpStep1">
             <div class="form-group">
@@ -486,11 +544,15 @@
             </div>
             <div class="form-group">
               <label for="resetNewPin">New 4-Digit PIN</label>
-              <input type="password" id="resetNewPin" class="form-control" inputmode="numeric" maxlength="4" placeholder="e.g. 1234">
+              <div class="pin-input-wrap">
+                <input type="password" id="resetNewPin" class="form-control" inputmode="numeric" maxlength="4" placeholder="e.g. 1234">
+                <button type="button" class="pin-eye-btn" onclick="togglePinVisibility('resetNewPin', this)" aria-label="Show or hide new PIN">👁️</button>
+              </div>
             </div>
             <button type="button" id="verifyOtpBtn" class="btn btn-secondary" style="width:100%;" onclick="verifyAndResetBuyerPin()">✅ Verify OTP &amp; Reset PIN</button>
             <div class="auth-link-row">
-              <button type="button" class="auth-text-btn" onclick="resetOtpStepBack()">↻ Resend / Change Details</button>
+              <span id="otpResendTimer" style="font-size:0.78rem;color:var(--muted);"></span>
+              <button type="button" id="resendOtpBtn" class="auth-text-btn" onclick="resetOtpStepBack()">↻ Resend / Change Details</button>
             </div>
           </div>
           <div class="auth-link-row" style="margin-top:12px;">
@@ -508,7 +570,9 @@
         <h3>🎉 Order Placed Successfully!</h3>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeSuccessModal()">✕</button>
       </div>
-      <div class="modal-body" style="text-align:center;">
+      <div class="modal-body" style="text-align:center; position:relative; overflow:hidden;">
+        <div id="orderConfettiLayer" class="order-confetti-layer" aria-hidden="true"></div>
+        <div id="successOrderEta" class="success-order-eta" style="display:none;"></div>
         <p id="successOrderSummary" style="margin-bottom:16px; color:#334155;"></p>
         <a id="successWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width:100%; margin-bottom:10px;">💬 Send Order on WhatsApp</a>
         <button type="button" class="btn btn-outline" style="width:100%;" onclick="closeSuccessModal()">Track in My Orders</button>
@@ -536,7 +600,7 @@
   </div>
   <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
 
-  <!-- V31.21: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
+  <!-- V31.22: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
   <div id="productDetailModal" class="modal-backdrop" onclick="if(event.target===this) closeProductDetailModal()">
     <div class="modal-card pd-modal-card">
       <div class="modal-header">
@@ -564,13 +628,13 @@
     </div>
   </div>
 
-  <!-- V31.21: FLOATING CART INDICATOR BAR -->
+  <!-- V31.22: FLOATING CART INDICATOR BAR -->
   <button type="button" id="floatingCartBar" class="floating-cart-bar" onclick="openCartDrawer()" style="display:none;" aria-label="View Cart and Checkout">
     <span class="floating-cart-meta" id="floatingCartMeta">🛒 0 Items • ₹0.00</span>
     <span class="floating-cart-cta">View Cart →</span>
   </button>
 
-  <!-- V31.21: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
+  <!-- V31.22: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button type="button" class="mob-nav-btn active" data-mob-view="catalog" onclick="switchShopView('catalog')">
       <span class="mob-nav-icon">🏠</span>
@@ -594,7 +658,7 @@
     </button>
   </nav>
 
-  <!-- V31.21: MOBILE CATEGORIES BOTTOM SHEET -->
+  <!-- V31.22: MOBILE CATEGORIES BOTTOM SHEET -->
   <div id="mobileCategoriesSheet" class="modal-backdrop mobile-sheet-backdrop" onclick="if(event.target===this) closeCategoriesSheet()">
     <div class="mobile-sheet-card">
       <div class="sheet-drag-handle" aria-hidden="true"></div>
@@ -605,6 +669,10 @@
       <div id="mobileCategoriesList" class="mob-cat-grid"></div>
     </div>
   </div>
+
+  <!-- V31.22: FLOATING WHATSAPP HELP & BACK TO TOP -->
+  <a id="floatingWaHelpBtn" class="floating-wa-btn" href="#" target="_blank" rel="noopener noreferrer" title="Chat on WhatsApp" aria-label="WhatsApp Help" style="display:none;">💬</a>
+  <button type="button" id="shopBackToTopBtn" class="back-to-top-btn" onclick="scrollShopToTop()" aria-label="Back to top">↑ Top</button>
 
   <div id="shopToast" class="toast"></div>
 

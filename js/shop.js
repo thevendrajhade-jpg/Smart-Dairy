@@ -361,6 +361,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
     function applyStoreBranding() {
       applyBuyerThemeColors(storeSettings);
+      if (typeof updateFloatingWaHelpBtn === "function") updateFloatingWaHelpBtn();
       const sName = storeSettings.dairyName || "Dairy Mitra Fresh";
       document.title = sName + " - Online Store";
       document.getElementById("brandTitleText").innerText = sName;
@@ -543,10 +544,23 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
     function renderHeaderBuyer() {
       const b = getCurrentBuyer();
-      document.getElementById("buyerGreetingText").innerText = b ? `${b.name} (${b.phone})` : "Guest Buyer";
-      document.getElementById("authBtn").innerText = b ? "👤 Account" : "👤 Login / Signup";
-      document.getElementById("authBtn").onclick = b ? () => switchShopView("account") : openAuthModal;
-      document.getElementById("logoutBtn").style.display = b ? "inline-flex" : "none";
+      const greetEl = document.getElementById("buyerGreetingText");
+      if (greetEl) greetEl.innerText = b ? `${b.name} (${b.phone})` : (typeof tShop === "function" ? tShop("Guest Buyer", "गेस्ट ग्राहक") : "Guest Buyer");
+      const authBtn = document.getElementById("authBtn");
+      if (authBtn) {
+        const lbl = authBtn.querySelector(".hdr-label");
+        const dot = document.getElementById("authOnlineDot");
+        const accTxt = typeof tShop === "function" ? tShop("Account", "खाता") : "Account";
+        const loginTxt = typeof tShop === "function" ? tShop("Login / Signup", "लॉगिन / साइनअप") : "Login / Signup";
+        if (lbl) lbl.textContent = b ? accTxt : loginTxt;
+        else authBtn.innerText = b ? ("👤 " + accTxt) : ("👤 " + loginTxt);
+        if (dot) dot.style.display = b ? "inline-block" : "none";
+        authBtn.classList.toggle("is-logged-in", !!b);
+        authBtn.title = b ? `${b.name} (${b.phone})` : loginTxt;
+        authBtn.onclick = b ? () => switchShopView("account") : () => openAuthModal("login");
+      }
+      const logoutBtn = document.getElementById("logoutBtn");
+      if (logoutBtn) logoutBtn.style.display = b ? "inline-flex" : "none";
     }
 
     function renderCatalog() {
@@ -567,10 +581,23 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         return;
       }
 
-      const filtered = catalogItems.filter(it =>
+      if (typeof renderSortFilterBar === "function") renderSortFilterBar();
+      const wishList = (typeof getShopWishlist === "function") ? getShopWishlist() : [];
+      let filtered = catalogItems.filter(it =>
         (activeCategory === "All" || (it.category || "General") === activeCategory) &&
         ((it.name || "").toLowerCase().includes(q) || (it.description || "").toLowerCase().includes(q))
       );
+      if (typeof shopInStockOnly !== "undefined" && shopInStockOnly) {
+        filtered = filtered.filter(it => it.inStock !== false);
+      }
+      if (typeof shopWishlistOnly !== "undefined" && shopWishlistOnly) {
+        filtered = filtered.filter(it => wishList.includes(String(it.id)));
+      }
+      if (typeof shopSortMode !== "undefined" && shopSortMode === "price_asc") {
+        filtered = [...filtered].sort((a, b) => (parseFloat(a.rate) || 0) - (parseFloat(b.rate) || 0));
+      } else if (typeof shopSortMode !== "undefined" && shopSortMode === "price_desc") {
+        filtered = [...filtered].sort((a, b) => (parseFloat(b.rate) || 0) - (parseFloat(a.rate) || 0));
+      }
 
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="empty-catalog-msg">🔍 No matching products found. <button type="button" class="btn btn-outline btn-sm" style="margin-left:8px;" onclick="clearShopSearch()">Reset Filter</button></div>`;
@@ -602,12 +629,14 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
           : `<button type="button" class="btn btn-primary btn-sm" style="flex:1;" ${inStk?'':'disabled'} onclick="addToCart('${it.id}')">
               ${inStk ? addLabel : unavailLabel}
             </button>`;
+        const isWished = wishList.includes(String(it.id));
         return `
           <div class="prod-card" data-product-id="${it.id}">
             <div class="prod-img-wrap">
               <div class="prod-img-box" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')" title="View product details">${imgHtml}</div>
               ${badgeHtml}
               ${offBadgeHtml}
+              <button type="button" class="prod-wish-btn ${isWished ? 'active' : ''}" onclick="toggleWishlist('${it.id}', event)" title="${isWished ? 'Remove from Favourites' : 'Save to Favourites'}" aria-label="${isWished ? 'Remove from Favourites' : 'Save to Favourites'}">${isWished ? '❤️' : '🤍'}</button>
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
@@ -641,8 +670,10 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       else cart.push({ id: prod.id, name: prod.name, unit: prod.unit, rate: parseFloat(prod.rate)||0, qty: 1 });
       safeSet("dairy_shop_cart", JSON.stringify(cart));
       updateCartBadge();
+      if (typeof triggerCartBounce === "function") triggerCartBounce();
       renderCatalog();
       if (typeof renderOrderAgainStrip === "function") renderOrderAgainStrip();
+      if (typeof renderRecentlyViewedStrip === "function") renderRecentlyViewedStrip();
       showToast(`${prod.name} added to cart!`);
     }
 
@@ -716,7 +747,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.21: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.22: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -770,6 +801,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       document.getElementById("cartDiscountAmt").innerText = `-₹${disc.toFixed(2)}`;
       document.getElementById("cartGrandTotal").innerText = `₹${total.toFixed(2)}`;
       if (typeof updateFreeDeliveryBar === "function") updateFreeDeliveryBar(subtotal, freeLimit, onlySubs);
+      if (typeof renderCartUpsellStrip === "function") renderCartUpsellStrip();
     }
 
     function onCheckoutAddrChange() {
@@ -976,6 +1008,12 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
       const waMsg = encodeURIComponent(`New Order ${order.id}\nName: ${buyer.name} (${buyer.phone})\nItems: ${cart.map(c=>c.name+' x'+c.qty).join(', ')}\nTotal: ₹${order.total}\nSlot: ${slot}\nAddress: ${order.address}\n${capturedGpsLink ? 'Map: '+capturedGpsLink : ''}`);
       document.getElementById("successOrderSummary").innerText = `Order ${order.id} for ₹${order.total} (${slot}) has been placed!`;
+      const etaEl = document.getElementById("successOrderEta");
+      if (etaEl && typeof computeNextDeliveryEta === "function") {
+        etaEl.textContent = "🚚 Expected Delivery: " + computeNextDeliveryEta(slot);
+        etaEl.style.display = "inline-flex";
+      }
+      if (typeof launchOrderConfetti === "function") launchOrderConfetti();
       const waBtn = document.getElementById("successWaBtn");
       if (String(storeSettings.enableWhatsapp) !== "false" && storeSettings.whatsapp) {
         waBtn.style.display = "inline-flex";
@@ -1018,8 +1056,9 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       switchShopView("orders");
     }
 
-    function openAuthModal() {
+    function openAuthModal(mode) {
       toggleForgotPinMode(false);
+      if (typeof switchAuthMode === "function") switchAuthMode(mode === "signup" ? "signup" : "login");
       document.getElementById("authModal").classList.add("open");
     }
     function closeAuthModal() { document.getElementById("authModal").classList.remove("open"); }
@@ -1041,10 +1080,13 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const panel = document.getElementById("forgotPinPanel");
       const title = document.getElementById("authModalTitle");
       if (!form || !panel) return;
+      const segTabs = document.getElementById("authModeTabs");
       if (show) {
         form.style.display = "none";
         panel.style.display = "block";
+        if (segTabs) segTabs.style.display = "none";
         if (title) title.textContent = "🔑 Reset PIN via Gmail OTP";
+        if (typeof updateOtpStepIndicator === "function") updateOtpStepIndicator(1);
         const typedPhone = (document.getElementById("authPhone")?.value || "").trim();
         if (typedPhone && document.getElementById("resetPhone")) {
           document.getElementById("resetPhone").value = typedPhone;
@@ -1057,7 +1099,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       } else {
         form.style.display = "block";
         panel.style.display = "none";
-        if (title) title.textContent = "👤 Buyer Login / Quick Signup";
+        if (segTabs) segTabs.style.display = "grid";
+        if (title) title.textContent = _authMode === "signup" ? "✨ Create Buyer Account" : "🔐 Buyer Login";
         setOtpStatus("", "");
       }
     }
@@ -1067,6 +1110,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const s2 = document.getElementById("otpStep2");
       if (s1) s1.style.display = "block";
       if (s2) s2.style.display = "none";
+      if (typeof updateOtpStepIndicator === "function") updateOtpStepIndicator(1);
       setOtpStatus("", "");
     }
 
@@ -1096,6 +1140,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
           const s2 = document.getElementById("otpStep2");
           if (s1) s1.style.display = "none";
           if (s2) s2.style.display = "block";
+          if (typeof updateOtpStepIndicator === "function") updateOtpStepIndicator(2);
+          if (typeof startOtpResendCountdown === "function") startOtpResendCountdown(30);
         } else {
           setOtpStatus((json && json.message) || "Could not send OTP.", "error");
         }
@@ -1338,8 +1384,14 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
 
       const buyer = getCurrentBuyer();
       const box = document.getElementById("mySubsContainer");
-      if (!buyer) { box.innerHTML = '<p style="color:var(--muted);">Please login to manage subscriptions.</p>'; return; }
+      if (!buyer) {
+        const calCard = document.getElementById("milkCalendarCard");
+        if (calCard) calCard.style.display = "none";
+        box.innerHTML = '<p style="color:var(--muted);">Please login to manage subscriptions.</p>';
+        return;
+      }
       const mine = allSubs.filter(s => String(s.buyerId) === String(buyer.id) || String(s.buyerPhone) === String(buyer.phone));
+      if (typeof renderMilkCalendar === "function") renderMilkCalendar(mine);
       if (mine.length === 0) { box.innerHTML = '<p style="color:var(--muted);">No active subscriptions yet.</p>'; return; }
 
       const today = new Date().toISOString().slice(0, 10);
@@ -1425,7 +1477,22 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const prof = document.getElementById("profileBody");
       const addrBox = document.getElementById("savedAddressesList");
       if (!buyer) {
-        prof.innerHTML = '<button type="button" class="btn btn-primary" onclick="openAuthModal()">👤 Login / Signup with Phone</button>';
+        prof.innerHTML = `
+          <div class="profile-guest-card">
+            <div class="profile-guest-icon">🥛</div>
+            <h4>Welcome to ${storeSettings.dairyName || "Dairy Mitra Fresh"}</h4>
+            <p>Login or create your free buyer account to track live orders, manage your daily milk calendar, and save delivery addresses.</p>
+            <div class="profile-guest-perks">
+              <span>⚡ 1-Tap Repeat Orders</span>
+              <span>🗓️ Daily Milk Calendar</span>
+              <span>🧾 PDF Bills &amp; Offers</span>
+            </div>
+            <div class="profile-guest-actions">
+              <button type="button" class="btn btn-primary" onclick="openAuthModal('login')">🔐 Login</button>
+              <button type="button" class="btn btn-outline" onclick="openAuthModal('signup')">✨ Sign Up</button>
+            </div>
+          </div>
+        `;
         addrBox.innerHTML = "";
         return;
       }
@@ -2151,14 +2218,10 @@ renderCatalog = function() {
   _v23RenderCatalog();
   const grid = document.getElementById("shopProductGrid");
   if (!grid) return;
-  const q = (document.getElementById("shopSearchInput")?.value || "").toLowerCase();
-  const filtered = catalogItems.filter(it =>
-    (activeCategory === "All" || (it.category || "General") === activeCategory) &&
-    ((it.name || "").toLowerCase().includes(q) || (it.description || "").toLowerCase().includes(q))
-  );
   const cards = grid.querySelectorAll(".prod-card");
-  cards.forEach((card, idx) => {
-    const it = filtered[idx];
+  cards.forEach((card) => {
+    const pid = card.getAttribute("data-product-id");
+    const it = catalogItems.find(x => String(x.id) === String(pid));
     const box = card.querySelector(".prod-img-box");
     if (it && box && it.imageUrl) {
       box.innerHTML = buildShopFitImg(it.imageUrl, it.icon || "🥛");
@@ -2188,7 +2251,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.21 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.22 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2279,6 +2342,7 @@ function openProductDetailModal(itemId) {
   const prod = catalogItems.find(p => String(p.id).toLowerCase() === String(itemId || "").toLowerCase());
   const modal = document.getElementById("productDetailModal");
   if (!prod || !modal) return false;
+  if (typeof trackRecentlyViewed === "function") trackRecentlyViewed(prod.id);
 
   const inStk = prod.inStock !== false;
   const imgBox = document.getElementById("pdImgBox");
@@ -2365,7 +2429,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.21 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.22 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2525,7 +2589,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.21: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.22: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2874,3 +2938,526 @@ function dismissPwaInstallBanner() {
   const banner = document.getElementById("pwaInstallBanner");
   if (banner) banner.style.display = "none";
 }
+
+
+/* ============================================================================
+ * V31.22 BUYER PORTAL UI/UX ENGINE
+ * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
+ * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
+ * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
+ * ============================================================================ */
+
+let _authMode = "login";
+let _otpCountdownTimer = null;
+let shopSortMode = "default";
+let shopInStockOnly = false;
+let shopWishlistOnly = false;
+let _milkCalYear = new Date().getFullYear();
+let _milkCalMonth = new Date().getMonth();
+
+// --- 1. MODERN 2-TAB AUTH, PIN EYE TOGGLE & OTP RESEND TIMER ---
+function switchAuthMode(mode) {
+  _authMode = mode === "signup" ? "signup" : "login";
+  const tabLogin = document.getElementById("authTabLogin");
+  const tabSignup = document.getElementById("authTabSignup");
+  const nameGrp = document.getElementById("authNameGroup");
+  const emailGrp = document.getElementById("authEmailGroup");
+  const nameInp = document.getElementById("authName");
+  const submitBtn = document.getElementById("authSubmitBtn");
+  const forgotRow = document.getElementById("authForgotRow");
+  const title = document.getElementById("authModalTitle");
+
+  const isSignup = _authMode === "signup";
+  if (tabLogin) {
+    tabLogin.classList.toggle("active", !isSignup);
+    tabLogin.setAttribute("aria-selected", String(!isSignup));
+  }
+  if (tabSignup) {
+    tabSignup.classList.toggle("active", isSignup);
+    tabSignup.setAttribute("aria-selected", String(isSignup));
+  }
+  if (nameGrp) nameGrp.style.display = isSignup ? "block" : "none";
+  if (emailGrp) emailGrp.style.display = isSignup ? "block" : "none";
+  if (nameInp) nameInp.required = isSignup;
+  if (forgotRow) forgotRow.style.display = isSignup ? "none" : "flex";
+  if (submitBtn) {
+    submitBtn.textContent = isSignup
+      ? (typeof tShop === "function" ? tShop("✨ Create Account", "✨ नया खाता बनाएं") : "✨ Create Account")
+      : (typeof tShop === "function" ? tShop("🔐 Login to Shop", "🔐 लॉगिन करें") : "🔐 Login to Shop");
+  }
+  if (title) {
+    title.textContent = isSignup ? "✨ Create Buyer Account" : "🔐 Buyer Login";
+  }
+}
+
+function togglePinVisibility(inputId, btnEl) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const isPwd = inp.type === "password";
+  inp.type = isPwd ? "text" : "password";
+  if (btnEl) btnEl.textContent = isPwd ? "🙈" : "👁️";
+}
+
+function updateOtpStepIndicator(step) {
+  const p1 = document.getElementById("otpStepPill1");
+  const p2 = document.getElementById("otpStepPill2");
+  if (p1) {
+    p1.classList.toggle("active", step === 1);
+    p1.classList.toggle("done", step === 2);
+  }
+  if (p2) {
+    p2.classList.toggle("active", step === 2);
+  }
+}
+
+function startOtpResendCountdown(seconds) {
+  if (_otpCountdownTimer) clearInterval(_otpCountdownTimer);
+  let left = Number(seconds) || 30;
+  const timerEl = document.getElementById("otpResendTimer");
+  const btn = document.getElementById("resendOtpBtn");
+  if (btn) btn.disabled = true;
+  if (timerEl) timerEl.textContent = `Resend in ${left}s`;
+  _otpCountdownTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(_otpCountdownTimer);
+      _otpCountdownTimer = null;
+      if (timerEl) timerEl.textContent = "";
+      if (btn) btn.disabled = false;
+    } else if (timerEl) {
+      timerEl.textContent = `Resend in ${left}s`;
+    }
+  }, 1000);
+}
+
+// --- 2. SMART SORT, FILTER, WISHLIST & RECENTLY VIEWED ---
+function getShopWishlist() {
+  try {
+    const raw = JSON.parse(safeGet("dairy_shop_wishlist") || "[]");
+    return Array.isArray(raw) ? raw.map(String) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function toggleWishlist(itemId, evt) {
+  if (evt && typeof evt.stopPropagation === "function") evt.stopPropagation();
+  const idStr = String(itemId);
+  const list = getShopWishlist();
+  const idx = list.indexOf(idStr);
+  let added = false;
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    list.unshift(idStr);
+    added = true;
+  }
+  safeSet("dairy_shop_wishlist", JSON.stringify(list));
+  renderCatalog();
+  showToast(added
+    ? (typeof tShop === "function" ? tShop("❤️ Saved to Favourites", "❤️ पसंदीदा में जोड़ा गया") : "❤️ Saved to Favourites")
+    : (typeof tShop === "function" ? tShop("Removed from Favourites", "पसंदीदा से हटाया गया") : "Removed from Favourites"));
+}
+
+function setShopSortMode(mode) {
+  shopSortMode = mode || "default";
+  renderCatalog();
+}
+
+function toggleInStockFilter() {
+  shopInStockOnly = !shopInStockOnly;
+  renderCatalog();
+}
+
+function toggleWishlistFilter() {
+  shopWishlistOnly = !shopWishlistOnly;
+  renderCatalog();
+}
+
+function renderSortFilterBar() {
+  const bar = document.getElementById("catalogSortFilterBar");
+  if (!bar) return;
+  const wishCount = getShopWishlist().length;
+  const chips = [
+    { key: "default", label: typeof tShop === "function" ? tShop("✨ Default", "✨ डिफ़ॉल्ट") : "✨ Default", active: shopSortMode === "default" && !shopInStockOnly && !shopWishlistOnly, onclick: "shopSortMode='default';shopInStockOnly=false;shopWishlistOnly=false;renderCatalog()" },
+    { key: "price_asc", label: typeof tShop === "function" ? tShop("⬆️ Price: Low→High", "⬆️ दाम: कम→ज्यादा") : "⬆️ Price: Low→High", active: shopSortMode === "price_asc", onclick: "setShopSortMode('price_asc')" },
+    { key: "price_desc", label: typeof tShop === "function" ? tShop("⬇️ Price: High→Low", "⬇️ दाम: ज्यादा→कम") : "⬇️ Price: High→Low", active: shopSortMode === "price_desc", onclick: "setShopSortMode('price_desc')" },
+    { key: "instock", label: typeof tShop === "function" ? tShop("✅ In Stock", "✅ उपलब्ध") : "✅ In Stock", active: shopInStockOnly, onclick: "toggleInStockFilter()" },
+    { key: "wishlist", label: `${typeof tShop === "function" ? tShop("❤️ Saved", "❤️ पसंदीदा") : "❤️ Saved"} (${wishCount})`, active: shopWishlistOnly, onclick: "toggleWishlistFilter()" },
+  ];
+  bar.innerHTML = chips.map(c =>
+    `<button type="button" class="sf-chip ${c.active ? 'active' : ''}" onclick="${c.onclick}">${c.label}</button>`
+  ).join("");
+}
+
+const _v3122OrigClearSearch = typeof clearShopSearch === "function" ? clearShopSearch : null;
+clearShopSearch = function() {
+  shopSortMode = "default";
+  shopInStockOnly = false;
+  shopWishlistOnly = false;
+  if (_v3122OrigClearSearch) {
+    _v3122OrigClearSearch();
+  } else {
+    const inp = document.getElementById("shopSearchInput");
+    if (inp) inp.value = "";
+    activeCategory = "All";
+    renderCatalog();
+  }
+};
+
+function trackRecentlyViewed(itemId) {
+  if (!itemId) return;
+  const idStr = String(itemId);
+  let rec = [];
+  try {
+    rec = JSON.parse(safeGet("dairy_shop_recent") || "[]");
+    if (!Array.isArray(rec)) rec = [];
+  } catch (e) { rec = []; }
+  rec = [idStr, ...rec.map(String).filter(x => x !== idStr)].slice(0, 6);
+  safeSet("dairy_shop_recent", JSON.stringify(rec));
+  renderRecentlyViewedStrip();
+}
+
+function renderRecentlyViewedStrip() {
+  const sec = document.getElementById("recentlyViewedSection");
+  const strip = document.getElementById("recentlyViewedStrip");
+  if (!sec || !strip) return;
+  let rec = [];
+  try {
+    rec = JSON.parse(safeGet("dairy_shop_recent") || "[]");
+  } catch (e) { rec = []; }
+  if (!Array.isArray(rec) || rec.length === 0 || !Array.isArray(catalogItems) || catalogItems.length === 0) {
+    sec.style.display = "none";
+    return;
+  }
+  const items = rec.map(id => catalogItems.find(p => String(p.id) === String(id))).filter(Boolean);
+  if (items.length === 0) {
+    sec.style.display = "none";
+    return;
+  }
+  sec.style.display = "block";
+  strip.innerHTML = items.map(it => {
+    const imgHtml = it.imageUrl
+      ? `<img src="${it.imageUrl}" alt="${it.name}" loading="lazy" decoding="async">`
+      : `<span class="oa-emoji">${it.icon || "🥛"}</span>`;
+    return `
+      <div class="oa-card" onclick="openProductDetailModal('${it.id}')" style="cursor:pointer;">
+        <div class="oa-img">${imgHtml}</div>
+        <div class="oa-info">
+          <div class="oa-name">${it.name}</div>
+          <div class="oa-meta">₹${parseFloat(it.rate || 0).toFixed(0)} / ${it.unit}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm oa-add-btn" onclick="event.stopPropagation(); addToCart('${it.id}')">+ Add</button>
+      </div>
+    `;
+  }).join("");
+}
+
+// --- 3. VISUAL MONTHLY MILK CALENDAR & QUICK VACATION PAUSE ---
+function getBuyerActiveSubs() {
+  const buyer = getCurrentBuyer();
+  if (!buyer || !Array.isArray(allSubs)) return [];
+  return allSubs.filter(s =>
+    (String(s.buyerId) === String(buyer.id) || String(s.buyerPhone) === String(buyer.phone)) &&
+    String(s.status || "Active").toLowerCase() !== "cancelled"
+  );
+}
+
+function changeMilkCalendarMonth(delta) {
+  _milkCalMonth += Number(delta) || 0;
+  if (_milkCalMonth < 0) { _milkCalMonth = 11; _milkCalYear -= 1; }
+  if (_milkCalMonth > 11) { _milkCalMonth = 0; _milkCalYear += 1; }
+  renderMilkCalendar();
+}
+
+function renderMilkCalendar(subsOverride) {
+  const card = document.getElementById("milkCalendarCard");
+  const grid = document.getElementById("milkCalendarGrid");
+  const monthLbl = document.getElementById("milkCalMonthLabel");
+  const selWrap = document.getElementById("milkCalendarSubSelectWrap");
+  const sel = document.getElementById("milkCalSubSelect");
+  if (!card || !grid) return;
+
+  const subs = Array.isArray(subsOverride) ? subsOverride : getBuyerActiveSubs();
+  if (!subs || subs.length === 0) {
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "block";
+
+  if (sel && selWrap) {
+    if (subs.length > 1) {
+      selWrap.style.display = "block";
+      const prevVal = sel.value;
+      sel.innerHTML = subs.map(s => `<option value="${s.id}">${s.productName} • ${s.qty} ${s.unit || ""} (${s.slot || ""})</option>`).join("");
+      if (prevVal && subs.some(s => String(s.id) === String(prevVal))) sel.value = prevVal;
+    } else {
+      selWrap.style.display = "none";
+      sel.innerHTML = `<option value="${subs[0].id}">${subs[0].productName}</option>`;
+      sel.value = subs[0].id;
+    }
+  }
+
+  const activeSub = (sel && sel.value)
+    ? (subs.find(s => String(s.id) === String(sel.value)) || subs[0])
+    : subs[0];
+
+  let pausedDates = [];
+  try {
+    pausedDates = typeof activeSub.pausedDatesJson === "string"
+      ? JSON.parse(activeSub.pausedDatesJson)
+      : (activeSub.pausedDatesJson || []);
+  } catch (e) { pausedDates = []; }
+  const pausedSet = new Set(pausedDates.map(String));
+
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (monthLbl) monthLbl.textContent = `${monthNames[_milkCalMonth]} ${_milkCalYear}`;
+
+  const firstDay = new Date(_milkCalYear, _milkCalMonth, 1).getDay();
+  const daysInMonth = new Date(_milkCalYear, _milkCalMonth + 1, 0).getDate();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const startStr = (activeSub.startDate || (activeSub.createdAt || "").slice(0, 10) || todayStr).slice(0, 10);
+
+  const dayHeaders = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    .map(d => `<div class="cal-dow">${d}</div>`).join("");
+
+  let cellsHtml = "";
+  for (let b = 0; b < firstDay; b++) {
+    cellsHtml += `<div class="cal-cell cal-empty"></div>`;
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const mm = String(_milkCalMonth + 1).padStart(2, "0");
+    const dd = String(d).padStart(2, "0");
+    const iso = `${_milkCalYear}-${mm}-${dd}`;
+    const isToday = iso === todayStr;
+    const isPaused = pausedSet.has(iso);
+    let statusClass = "";
+    let dotHtml = "";
+    if (iso >= startStr) {
+      if (isPaused) {
+        statusClass = "cal-paused";
+        dotHtml = '<span class="cal-dot cal-dot-paused"></span>';
+      } else if (iso < todayStr) {
+        statusClass = "cal-delivered";
+        dotHtml = '<span class="cal-dot cal-dot-delivered"></span>';
+      } else {
+        statusClass = "cal-upcoming";
+        dotHtml = '<span class="cal-dot cal-dot-upcoming"></span>';
+      }
+    }
+    const canToggle = iso >= todayStr;
+    cellsHtml += `
+      <button type="button" class="cal-cell ${statusClass} ${isToday ? 'cal-today' : ''}" ${canToggle ? `onclick="toggleCalendarPauseDate('${activeSub.id}','${iso}')"` : 'disabled'} title="${iso}${isPaused ? ' (Paused)' : ''}">
+        <span class="cal-day-num">${d}</span>
+        ${dotHtml}
+      </button>
+    `;
+  }
+  grid.innerHTML = dayHeaders + cellsHtml;
+}
+
+function toggleCalendarPauseDate(subId, isoDate) {
+  const sub = allSubs.find(s => String(s.id) === String(subId));
+  if (!sub || !isoDate) return;
+  let paused = [];
+  try {
+    paused = typeof sub.pausedDatesJson === "string" ? JSON.parse(sub.pausedDatesJson) : (sub.pausedDatesJson || []);
+  } catch (e) { paused = []; }
+  const idx = paused.indexOf(isoDate);
+  let msg = "";
+  if (idx >= 0) {
+    paused.splice(idx, 1);
+    msg = `▶️ Resumed milk delivery for ${isoDate}`;
+  } else {
+    paused.push(isoDate);
+    paused.sort();
+    msg = `⏸️ Paused milk delivery for ${isoDate}`;
+  }
+  sub.pausedDatesJson = JSON.stringify(paused);
+  if (typeof syncSubToLocalErp === "function") syncSubToLocalErp(sub);
+  postToSheet({ action: "upsertSubscription", subscription: sub });
+  renderMilkCalendar();
+  if (typeof renderSubscriptionsView === "function") renderSubscriptionsView();
+  showToast(msg);
+}
+
+function applyVacationPauseRange() {
+  const subs = getBuyerActiveSubs();
+  if (!subs.length) { showToast("No active subscription found."); return; }
+  const sel = document.getElementById("milkCalSubSelect");
+  const sub = (sel && sel.value) ? (subs.find(s => String(s.id) === String(sel.value)) || subs[0]) : subs[0];
+  const startVal = (document.getElementById("vacPauseStart")?.value || "").trim();
+  const endVal = (document.getElementById("vacPauseEnd")?.value || "").trim();
+  if (!startVal || !endVal) { showToast("Please select both Start and End dates."); return; }
+  if (endVal < startVal) { showToast("End date must be on or after Start date."); return; }
+
+  const dates = [];
+  const cur = new Date(startVal + "T00:00:00");
+  const end = new Date(endVal + "T00:00:00");
+  let guard = 0;
+  while (cur <= end && guard < 90) {
+    dates.push(cur.toISOString().slice(0, 10));
+    cur.setDate(cur.getDate() + 1);
+    guard += 1;
+  }
+
+  let paused = [];
+  try {
+    paused = typeof sub.pausedDatesJson === "string" ? JSON.parse(sub.pausedDatesJson) : (sub.pausedDatesJson || []);
+  } catch (e) { paused = []; }
+  const merged = Array.from(new Set([...paused, ...dates])).sort();
+  sub.pausedDatesJson = JSON.stringify(merged);
+  if (typeof syncSubToLocalErp === "function") syncSubToLocalErp(sub);
+  postToSheet({ action: "upsertSubscription", subscription: sub });
+  renderMilkCalendar();
+  if (typeof renderSubscriptionsView === "function") renderSubscriptionsView();
+  showToast(`✈️ Paused ${dates.length} day(s) (${startVal} → ${endVal})`);
+}
+
+// --- 4. DARK MODE TOGGLE ---
+function initShopDarkMode() {
+  const saved = safeGet("dairy_shop_dark_mode");
+  const isDark = saved === "1";
+  if (document.body) document.body.classList.toggle("dark-mode", isDark);
+  const btn = document.getElementById("shopThemeToggle");
+  if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+}
+
+function toggleShopDarkMode() {
+  if (!document.body) return;
+  const isDark = !document.body.classList.contains("dark-mode");
+  document.body.classList.toggle("dark-mode", isDark);
+  safeSet("dairy_shop_dark_mode", isDark ? "1" : "0");
+  const btn = document.getElementById("shopThemeToggle");
+  if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+  showToast(isDark
+    ? (typeof tShop === "function" ? tShop("🌙 Dark Mode On", "🌙 डार्क मोड चालू") : "🌙 Dark Mode On")
+    : (typeof tShop === "function" ? tShop("☀️ Light Mode On", "☀️ लाइट मोड चालू") : "☀️ Light Mode On"));
+}
+
+// --- 5. FLOATING WHATSAPP HELP BUTTON ---
+function updateFloatingWaHelpBtn() {
+  const btn = document.getElementById("floatingWaHelpBtn");
+  if (!btn) return;
+  const rawPhone = (storeSettings && (storeSettings.whatsapp || storeSettings.contactPhone)) || "";
+  const digits = String(rawPhone).replace(/\D/g, "");
+  if (!digits || String(storeSettings.enableWhatsapp) === "false") {
+    btn.style.display = "none";
+    return;
+  }
+  const msg = encodeURIComponent(`Hi ${storeSettings.dairyName || "Dairy Mitra Fresh"}, I need help with my order.`);
+  btn.href = `https://wa.me/${digits}?text=${msg}`;
+  btn.style.display = "inline-flex";
+  const cartBar = document.getElementById("floatingCartBar");
+  const hasCartBar = cartBar && cartBar.style.display !== "none";
+  btn.classList.toggle("cart-bar-visible", !!hasCartBar);
+}
+
+// Sync floating WA & Back-to-Top offset whenever floating cart bar updates
+const _v3122OrigUpdateFloatingCart = typeof updateFloatingCartBar === "function" ? updateFloatingCartBar : null;
+if (_v3122OrigUpdateFloatingCart) {
+  updateFloatingCartBar = function() {
+    _v3122OrigUpdateFloatingCart();
+    const cartBar = document.getElementById("floatingCartBar");
+    const hasCartBar = cartBar && cartBar.style.display !== "none";
+    const waBtn = document.getElementById("floatingWaHelpBtn");
+    const topBtn = document.getElementById("shopBackToTopBtn");
+    if (waBtn) waBtn.classList.toggle("cart-bar-visible", !!hasCartBar);
+    if (topBtn) topBtn.classList.toggle("cart-bar-visible", !!hasCartBar);
+  };
+}
+
+// --- 6. CART BOUNCE, CART UPSELL, ORDER CONFETTI & BACK-TO-TOP ---
+function triggerCartBounce() {
+  ["floatingCartBar", "headerCartBtn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("cart-bounce");
+    void el.offsetWidth;
+    el.classList.add("cart-bounce");
+  });
+}
+
+function renderCartUpsellStrip() {
+  const sec = document.getElementById("cartUpsellSection");
+  if (!sec) return;
+  if (!Array.isArray(cart) || cart.length === 0 || !Array.isArray(catalogItems) || catalogItems.length === 0) {
+    sec.style.display = "none";
+    sec.innerHTML = "";
+    return;
+  }
+  const inCartIds = new Set(cart.map(c => String(c.id)));
+  const suggestions = catalogItems
+    .filter(p => p.inStock !== false && !inCartIds.has(String(p.id)))
+    .slice(0, 3);
+  if (suggestions.length === 0) {
+    sec.style.display = "none";
+    sec.innerHTML = "";
+    return;
+  }
+  sec.style.display = "block";
+  const heading = typeof tShop === "function" ? tShop("✨ You Might Also Need", "✨ यह भी जोड़ें") : "✨ You Might Also Need";
+  sec.innerHTML = `
+    <div class="cart-upsell-head">${heading}</div>
+    <div class="cart-upsell-row">
+      ${suggestions.map(p => `
+        <div class="cart-upsell-card">
+          <div class="cart-upsell-name">${p.icon || "🥛"} ${p.name}</div>
+          <div class="cart-upsell-meta">₹${parseFloat(p.rate || 0).toFixed(0)} / ${p.unit}</div>
+          <button type="button" class="btn btn-outline btn-sm cart-upsell-btn" onclick="addToCart('${p.id}'); renderCartDrawer();">+ Add</button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function computeNextDeliveryEta(slotText) {
+  const s = String(slotText || "");
+  const now = new Date();
+  const hr = now.getHours();
+  if (/morning|6|7|8|am/i.test(s)) {
+    return (hr < 5 ? "Today" : "Tomorrow") + " • " + s;
+  }
+  if (/evening|5|6|7|pm/i.test(s)) {
+    return (hr < 15 ? "Today" : "Tomorrow") + " • " + s;
+  }
+  return s || "Next Available Slot";
+}
+
+function launchOrderConfetti() {
+  const layer = document.getElementById("orderConfettiLayer");
+  if (!layer) return;
+  const colors = ["#16a34a", "#0284c7", "#f59e0b", "#ec4899", "#8b5cf6", "#10b981"];
+  let pieces = "";
+  for (let i = 0; i < 24; i++) {
+    const left = Math.round((i * 4.2 + (i % 3) * 2) % 98);
+    const delay = ((i % 6) * 0.08).toFixed(2);
+    const color = colors[i % colors.length];
+    pieces += `<span class="confetti-piece" style="left:${left}%;background:${color};animation-delay:${delay}s;"></span>`;
+  }
+  layer.innerHTML = pieces;
+  setTimeout(() => { if (layer) layer.innerHTML = ""; }, 2600);
+}
+
+function initShopBackToTop() {
+  const btn = document.getElementById("shopBackToTopBtn");
+  if (!btn || typeof window === "undefined") return;
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY || window.pageYOffset || 0;
+    btn.classList.toggle("visible", y > 320);
+  }, { passive: true });
+}
+
+function scrollShopToTop() {
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initShopDarkMode();
+  initShopBackToTop();
+  renderSortFilterBar();
+  renderRecentlyViewedStrip();
+  updateFloatingWaHelpBtn();
+});
