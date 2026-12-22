@@ -87,11 +87,13 @@
         <div class="trust-item"><span>🧪</span><div><strong>Daily Fat &amp; SNF Test</strong><small>Lab-checked purity every batch</small></div></div>
       </div>
 
-      <div id="shopCatalogAnchor" class="toolbar">
-        <div class="cat-pills" id="categoryPills"></div>
-        <div style="width: 240px; max-width: 100%;">
-          <input type="text" id="shopSearchInput" class="form-control" placeholder="Search milk, ghee, paneer..." oninput="renderCatalog()">
+      <div id="shopCatalogAnchor" class="toolbar sticky-search-bar">
+        <div class="search-input-wrap">
+          <span class="search-input-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="shopSearchInput" class="form-control" placeholder="Search milk, ghee, paneer..." oninput="renderCatalog()" autocomplete="off">
+          <button type="button" id="shopSearchClearBtn" class="search-clear-btn" onclick="clearShopSearch()" aria-label="Clear search" style="display:none;">✕</button>
         </div>
+        <div class="cat-pills" id="categoryPills"></div>
       </div>
       <div class="product-grid" id="shopProductGrid"></div>
 
@@ -138,8 +140,16 @@
       </div>
     </section>
 
-    <!-- VIEW 3: DAILY MILK SUBSCRIPTIONS -->
+    <!-- VIEW 3: OFFERS & DAILY MILK SUBSCRIPTIONS -->
     <section id="view-subscriptions" class="view-pane">
+      <div id="shopOffersCard" class="card offers-card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h3><span>🎁</span> <span>Active Offers &amp; Discount Coupons</span></h3>
+        </div>
+        <div class="card-body">
+          <div id="shopOffersGrid" class="offers-grid"></div>
+        </div>
+      </div>
       <div class="card">
         <div class="card-header">
           <h3><span>🥛</span> <span>New Daily Milk / Dairy Subscription</span></h3>
@@ -339,6 +349,7 @@
   <!-- CART & CHECKOUT DRAWER -->
   <div id="cartBackdrop" class="drawer-backdrop" onclick="if(event.target===this) closeCartDrawer()">
     <div class="cart-drawer">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
       <div class="cart-head">
         <h3>🛒 Your Cart &amp; Checkout</h3>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeCartDrawer()">✕</button>
@@ -489,7 +500,7 @@
   </div>
   <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
 
-  <!-- V31.19: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
+  <!-- V31.20: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
   <div id="productDetailModal" class="modal-backdrop" onclick="if(event.target===this) closeProductDetailModal()">
     <div class="modal-card pd-modal-card">
       <div class="modal-header">
@@ -514,6 +525,48 @@
           <button type="button" id="pdCopyLinkBtn" class="btn btn-outline">📋 Copy Link</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- V31.20: FLOATING CART INDICATOR BAR -->
+  <button type="button" id="floatingCartBar" class="floating-cart-bar" onclick="openCartDrawer()" style="display:none;" aria-label="View Cart and Checkout">
+    <span class="floating-cart-meta" id="floatingCartMeta">🛒 0 Items • ₹0.00</span>
+    <span class="floating-cart-cta">View Cart →</span>
+  </button>
+
+  <!-- V31.20: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" class="mob-nav-btn active" data-mob-view="catalog" onclick="switchShopView('catalog')">
+      <span class="mob-nav-icon">🏠</span>
+      <span class="mob-nav-label">Home</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="categories" onclick="openCategoriesSheet()">
+      <span class="mob-nav-icon">📂</span>
+      <span class="mob-nav-label">Categories</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="orders" onclick="switchShopView('orders')">
+      <span class="mob-nav-icon">📦</span>
+      <span class="mob-nav-label">Orders</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="subscriptions" onclick="switchShopView('subscriptions')">
+      <span class="mob-nav-icon">🎁</span>
+      <span class="mob-nav-label">Offers</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="account" onclick="switchShopView('account')">
+      <span class="mob-nav-icon">👤</span>
+      <span class="mob-nav-label">Profile</span>
+    </button>
+  </nav>
+
+  <!-- V31.20: MOBILE CATEGORIES BOTTOM SHEET -->
+  <div id="mobileCategoriesSheet" class="modal-backdrop mobile-sheet-backdrop" onclick="if(event.target===this) closeCategoriesSheet()">
+    <div class="mobile-sheet-card">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="modal-header" style="padding: 8px 16px 12px;">
+        <h3 style="margin:0; font-size:1.05rem;">📂 Browse Categories</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeCategoriesSheet()">✕</button>
+      </div>
+      <div id="mobileCategoriesList" class="mob-cat-grid"></div>
     </div>
   </div>
 

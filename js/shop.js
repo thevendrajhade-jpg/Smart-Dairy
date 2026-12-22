@@ -523,11 +523,22 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
     }
 
     function switchShopView(viewId) {
+      const targetPane = document.getElementById("view-" + viewId);
+      if (!targetPane) return;
       document.querySelectorAll(".view-pane").forEach(v => v.classList.remove("active"));
-      document.getElementById("view-" + viewId).classList.add("active");
+      targetPane.classList.add("active");
       const map = { catalog: 0, orders: 1, subscriptions: 2, account: 3 };
       document.querySelectorAll(".nav-pill").forEach((p, idx) => p.classList.toggle("active", idx === map[viewId]));
+      document.querySelectorAll("#mobileBottomNav .mob-nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-mob-view") === viewId);
+      });
+      if (typeof closeCategoriesSheet === "function") closeCategoriesSheet();
       renderAllShopViews();
+      try {
+        if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } catch (e) {}
     }
 
     function renderHeaderBuyer() {
@@ -544,16 +555,31 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `<button type="button" class="cat-pill ${activeCategory===c?'active':''}" onclick="activeCategory='${c}';renderCatalog()">${c}</button>`
       ).join("");
 
-      const q = (document.getElementById("shopSearchInput").value || "").toLowerCase();
+      const searchEl = document.getElementById("shopSearchInput");
+      const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const clearBtn = document.getElementById("shopSearchClearBtn");
+      if (clearBtn) clearBtn.style.display = q.length > 0 ? "inline-flex" : "none";
+
+      const grid = document.getElementById("shopProductGrid");
+      if (!grid) return;
+      if (!Array.isArray(catalogItems) || catalogItems.length === 0) {
+        if (typeof renderCatalogSkeleton === "function") renderCatalogSkeleton();
+        return;
+      }
+
       const filtered = catalogItems.filter(it =>
         (activeCategory === "All" || (it.category || "General") === activeCategory) &&
         ((it.name || "").toLowerCase().includes(q) || (it.description || "").toLowerCase().includes(q))
       );
 
-      const grid = document.getElementById("shopProductGrid");
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-catalog-msg">🔍 No matching products found. <button type="button" class="btn btn-outline btn-sm" style="margin-left:8px;" onclick="clearShopSearch()">Reset Filter</button></div>`;
+        return;
+      }
+
       grid.innerHTML = filtered.map(it => {
         const inStk = it.inStock !== false;
-        const imgHtml = it.imageUrl ? `<img src="${it.imageUrl}" alt="${it.name}">` : (it.icon || "🥛");
+        const imgHtml = it.imageUrl ? `<img src="${it.imageUrl}" alt="${it.name}" loading="lazy" decoding="async">` : (it.icon || "🥛");
         return `
           <div class="prod-card" data-product-id="${it.id}">
             <div class="prod-img-box" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')" title="View product details">${imgHtml}</div>
@@ -594,16 +620,22 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
     }
 
     function updateCartBadge() {
-      const count = cart.reduce((s, c) => s + c.qty, 0);
-      document.getElementById("cartCountBadge").innerText = count;
+      const count = cart.reduce((s, c) => s + (Number(c.qty) || 0), 0);
+      const badge = document.getElementById("cartCountBadge");
+      if (badge) badge.innerText = count;
+      if (typeof updateFloatingCartBar === "function") updateFloatingCartBar();
     }
 
     function openCartDrawer() {
       renderCartDrawer();
-      document.getElementById("cartBackdrop").classList.add("open");
+      const bd = document.getElementById("cartBackdrop");
+      if (bd) bd.classList.add("open");
+      if (typeof updateFloatingCartBar === "function") updateFloatingCartBar();
     }
     function closeCartDrawer() {
-      document.getElementById("cartBackdrop").classList.remove("open");
+      const bd = document.getElementById("cartBackdrop");
+      if (bd) bd.classList.remove("open");
+      if (typeof updateFloatingCartBar === "function") updateFloatingCartBar();
     }
 
     function changeCartQty(itemId, delta) {
@@ -1518,6 +1550,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       renderHeaderBuyer();
       renderCatalog();
       renderMyOrders();
+      if (typeof renderOffersStrip === "function") renderOffersStrip();
       renderSubscriptionsView();
       renderAccountView();
       if (typeof renderBuyerSupportTickets === 'function') renderBuyerSupportTickets();
@@ -1554,7 +1587,7 @@ function isShopUserBusy() {
       return true;
     }
   }
-  const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal", "productDetailModal"];
+  const openDrawers = ["cartBackdrop", "authModal", "policyModal", "orderSuccessModal", "productDetailModal", "mobileCategoriesSheet"];
   return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
 }
 
@@ -2060,7 +2093,7 @@ function buildShopFitImg(rawUrl, fallbackEmoji = "🥛") {
   const safeNorm = norm.replace(/"/g, "&quot;");
   const safeFb = fb.replace(/"/g, "&quot;");
   const safeEmoji = String(fallbackEmoji || "🥛").replace(/'/g, "");
-  return `<img src="${safeNorm}" data-fb="${safeFb}" alt="Product" onerror="if(this.dataset.fb && !this.dataset.tried){this.dataset.tried='1';this.src=this.dataset.fb;}else{this.parentNode.innerHTML='${safeEmoji}';}">`;
+  return `<img src="${safeNorm}" data-fb="${safeFb}" alt="Product" loading="lazy" decoding="async" onerror="if(this.dataset.fb && !this.dataset.tried){this.dataset.tried='1';this.src=this.dataset.fb;}else{this.parentNode.innerHTML='${safeEmoji}';}">`;
 }
 
 const _v23ApplyStoreBranding = applyStoreBranding;
@@ -2114,7 +2147,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.19 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.20 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2287,4 +2320,164 @@ function checkDeepLinkProduct(searchOverride) {
     });
   } catch (e) {}
   return matched;
+}
+
+
+// ============================================================================
+// V31.20 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
+// ============================================================================
+function updateFloatingCartBar() {
+  const bar = document.getElementById("floatingCartBar");
+  const meta = document.getElementById("floatingCartMeta");
+  const drawerOpen = document.getElementById("cartBackdrop")?.classList.contains("open");
+  const count = cart.reduce((s, c) => s + (Number(c.qty) || 0), 0);
+  const subtotal = cart.reduce((s, c) => s + (Number(c.rate) || 0) * (Number(c.qty) || 0), 0);
+  const shouldShow = count > 0 && !drawerOpen;
+
+  if (meta) {
+    meta.textContent = `🛒 ${count} ${count === 1 ? "Item" : "Items"} • ₹${subtotal.toFixed(2)}`;
+  }
+  if (bar) {
+    bar.style.display = shouldShow ? "flex" : "none";
+  }
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle("has-floating-cart", shouldShow);
+  }
+  return { count, subtotal, visible: shouldShow };
+}
+
+function clearShopSearch() {
+  const inp = document.getElementById("shopSearchInput");
+  if (inp) inp.value = "";
+  activeCategory = "All";
+  const clearBtn = document.getElementById("shopSearchClearBtn");
+  if (clearBtn) clearBtn.style.display = "none";
+  renderCatalog();
+}
+
+function renderCatalogSkeleton() {
+  const grid = document.getElementById("shopProductGrid");
+  if (!grid) return;
+  grid.innerHTML = Array.from({ length: 4 }).map(() => `
+    <div class="prod-skeleton-card" aria-hidden="true">
+      <div class="skel-box skel-img"></div>
+      <div class="skel-box skel-line-sm"></div>
+      <div class="skel-box skel-line-lg"></div>
+      <div class="skel-box skel-btn"></div>
+    </div>
+  `).join("");
+}
+
+function openCategoriesSheet() {
+  const sheet = document.getElementById("mobileCategoriesSheet");
+  const listEl = document.getElementById("mobileCategoriesList");
+  if (!sheet || !listEl) return;
+
+  const counts = {};
+  (catalogItems || []).forEach(it => {
+    const c = it.category || "General";
+    counts[c] = (counts[c] || 0) + 1;
+  });
+  const cats = ["All", ...Object.keys(counts)];
+  const iconMap = { All: "🛒", Milk: "🥛", Ghee: "🧈", Paneer: "🧀", Curd: "🥣", Sweets: "🍮", Butter: "🧈" };
+
+  listEl.innerHTML = cats.map(c => {
+    const cnt = c === "All" ? (catalogItems || []).length : (counts[c] || 0);
+    const ico = iconMap[c] || "🥛";
+    const safeCat = String(c).replace(/'/g, "\\'");
+    return `
+      <button type="button" class="mob-cat-tile ${activeCategory === c ? "active" : ""}" onclick="selectMobileCategory('${safeCat}')">
+        <span class="mob-cat-ico">${ico}</span>
+        <span class="mob-cat-name">${typeof escHtml === "function" ? escHtml(c) : c}</span>
+        <span class="mob-cat-cnt">${cnt} items</span>
+      </button>
+    `;
+  }).join("");
+
+  sheet.classList.add("open");
+}
+
+function closeCategoriesSheet() {
+  const sheet = document.getElementById("mobileCategoriesSheet");
+  if (sheet) sheet.classList.remove("open");
+}
+
+function selectMobileCategory(cat) {
+  activeCategory = cat || "All";
+  closeCategoriesSheet();
+  switchShopView("catalog");
+  renderCatalog();
+  try {
+    const anchor = document.getElementById("shopCatalogAnchor");
+    if (anchor && typeof anchor.scrollIntoView === "function") {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  } catch (e) {}
+}
+
+function parseActiveStoreCoupons() {
+  const raw = String((storeSettings && storeSettings.coupons) || "");
+  return raw.split(",").map(s => s.trim()).filter(Boolean).map(pair => {
+    const parts = pair.split(":");
+    const code = (parts[0] || "").trim().toUpperCase();
+    const pct = parseFloat(parts[1]) || 0;
+    return code && pct > 0 ? { code, pct } : null;
+  }).filter(Boolean);
+}
+
+function renderOffersStrip() {
+  const grid = document.getElementById("shopOffersGrid");
+  const card = document.getElementById("shopOffersCard");
+  if (!grid) return;
+
+  const couponsEnabled = String(storeSettings && storeSettings.enableCoupons) !== "false";
+  const coupons = couponsEnabled ? parseActiveStoreCoupons() : [];
+  const subDailyDisc = parseFloat(storeSettings && storeSettings.subDailyDisc) || 0;
+  const subDailyDays = parseInt(storeSettings && storeSettings.subDailyDays, 10) || 30;
+
+  const tiles = coupons.map(c => {
+    const safeCode = c.code.replace(/'/g, "");
+    return `
+      <div class="offer-tile">
+        <div class="offer-tile-top">
+          <span class="offer-code-pill">🏷️ ${c.code}</span>
+          <strong class="offer-pct">${c.pct}% OFF</strong>
+        </div>
+        <p class="offer-desc">Instant ${c.pct}% discount on your dairy cart checkout.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="applyOfferCouponAndShop('${safeCode}')">Apply &amp; Shop</button>
+      </div>
+    `;
+  });
+
+  if (subDailyDisc > 0) {
+    tiles.push(`
+      <div class="offer-tile offer-tile-plan">
+        <div class="offer-tile-top">
+          <span class="offer-code-pill">📅 DAILY PLAN</span>
+          <strong class="offer-pct">${subDailyDisc}% OFF</strong>
+        </div>
+        <p class="offer-desc">Save ${subDailyDisc}% automatically on ${subDailyDays}-day pre-paid daily milk plans below.</p>
+      </div>
+    `);
+  }
+
+  if (tiles.length === 0) {
+    if (card) card.style.display = "none";
+    grid.innerHTML = "";
+    return;
+  }
+  if (card) card.style.display = "";
+  grid.innerHTML = tiles.join("");
+}
+
+function applyOfferCouponAndShop(code) {
+  const inp = document.getElementById("couponInput");
+  if (inp) inp.value = code;
+  applyCoupon();
+  if (cart.length > 0) {
+    openCartDrawer();
+  } else {
+    switchShopView("catalog");
+  }
 }
