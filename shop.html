@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dairy Mitra Fresh - Online Dairy Store</title>
+  <meta name="theme-color" content="#1e40af">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dairy Mitra">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="images/app-icon.svg">
   <link rel="stylesheet" href="css/shop.css">
   <link rel="stylesheet" href="modules/support/support.css">
   <link rel="stylesheet" href="modules/payment/payment.css">
@@ -34,6 +39,7 @@
     <div class="header-actions">
       <a id="headerCallLink" href="#" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📞 Call Us</a>
       <a id="headerMapLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📍 Location</a>
+      <button type="button" id="shopLangToggle" class="btn btn-outline btn-sm lang-toggle-btn" onclick="toggleShopLang()" title="Switch Hindi / English" aria-label="Switch Language">हिं</button>
       <button type="button" id="authBtn" class="btn btn-outline btn-sm" onclick="openAuthModal()">👤 Login / Signup</button>
       <button type="button" class="btn btn-primary btn-sm" onclick="openCartDrawer()">🛒 Cart (<span id="cartCountBadge">0</span>)</button>
     </div>
@@ -86,6 +92,33 @@
         <div class="trust-item"><span>🌅</span><div><strong>Morning &amp; Evening</strong><small>Doorstep delivery in 12 hrs</small></div></div>
         <div class="trust-item"><span>🧪</span><div><strong>Daily Fat &amp; SNF Test</strong><small>Lab-checked purity every batch</small></div></div>
       </div>
+
+      <!-- V31.21: PWA INSTALL BANNER -->
+      <div id="pwaInstallBanner" class="pwa-install-banner" style="display:none;">
+        <div class="pwa-install-copy">
+          <span class="pwa-install-icon">📲</span>
+          <div>
+            <strong id="pwaInstallTitle">Install Dairy Mitra App</strong>
+            <small id="pwaInstallSub">1-tap home screen access for faster daily milk orders</small>
+          </div>
+        </div>
+        <div class="pwa-install-actions">
+          <button type="button" id="pwaInstallBtn" class="btn btn-primary btn-sm" onclick="promptPwaInstall()">Install</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="dismissPwaInstallBanner()" aria-label="Dismiss install banner">✕</button>
+        </div>
+      </div>
+
+      <!-- V31.21: SWIPEABLE OFFER BANNER CAROUSEL -->
+      <section id="shopOfferCarousel" class="offer-carousel" aria-label="Featured Dairy Offers"></section>
+
+      <!-- V31.21: ORDER AGAIN QUICK STRIP (LOGGED-IN BUYERS) -->
+      <section id="orderAgainSection" class="order-again-section" style="display:none;">
+        <div class="order-again-head">
+          <h3 id="orderAgainHeading">🔁 Order Again</h3>
+          <small id="orderAgainSub">Your recent favourites — 1 tap to add</small>
+        </div>
+        <div id="orderAgainStrip" class="order-again-strip"></div>
+      </section>
 
       <div id="shopCatalogAnchor" class="toolbar sticky-search-bar">
         <div class="search-input-wrap">
@@ -355,6 +388,8 @@
         <button type="button" class="btn btn-outline btn-sm" onclick="closeCartDrawer()">✕</button>
       </div>
       <div class="cart-body">
+        <!-- V31.21: FREE DELIVERY PROGRESS BAR -->
+        <div id="freeDeliveryBar" class="free-delivery-bar" style="display:none;"></div>
         <div id="cartItemsList"></div>
 
         <div id="couponSection" style="margin-top:14px; display:flex; gap:8px;">
@@ -374,6 +409,7 @@
           </div>
           <div class="form-group">
             <label for="checkoutSlot">Delivery Slot</label>
+            <div id="checkoutSlotChips" class="slot-chips" role="group" aria-label="Delivery Slot Options"></div>
             <select id="checkoutSlot" class="form-control"></select>
           </div>
           <div class="form-group">
@@ -500,7 +536,7 @@
   </div>
   <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
 
-  <!-- V31.20: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
+  <!-- V31.21: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
   <div id="productDetailModal" class="modal-backdrop" onclick="if(event.target===this) closeProductDetailModal()">
     <div class="modal-card pd-modal-card">
       <div class="modal-header">
@@ -528,13 +564,13 @@
     </div>
   </div>
 
-  <!-- V31.20: FLOATING CART INDICATOR BAR -->
+  <!-- V31.21: FLOATING CART INDICATOR BAR -->
   <button type="button" id="floatingCartBar" class="floating-cart-bar" onclick="openCartDrawer()" style="display:none;" aria-label="View Cart and Checkout">
     <span class="floating-cart-meta" id="floatingCartMeta">🛒 0 Items • ₹0.00</span>
     <span class="floating-cart-cta">View Cart →</span>
   </button>
 
-  <!-- V31.20: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
+  <!-- V31.21: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button type="button" class="mob-nav-btn active" data-mob-view="catalog" onclick="switchShopView('catalog')">
       <span class="mob-nav-icon">🏠</span>
@@ -558,7 +594,7 @@
     </button>
   </nav>
 
-  <!-- V31.20: MOBILE CATEGORIES BOTTOM SHEET -->
+  <!-- V31.21: MOBILE CATEGORIES BOTTOM SHEET -->
   <div id="mobileCategoriesSheet" class="modal-backdrop mobile-sheet-backdrop" onclick="if(event.target===this) closeCategoriesSheet()">
     <div class="mobile-sheet-card">
       <div class="sheet-drag-handle" aria-hidden="true"></div>

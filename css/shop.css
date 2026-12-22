@@ -1219,3 +1219,401 @@
     z-index: 5;
   }
 }
+
+
+/* ============================================================================
+   V31.21: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+           SLOT CHIPS, 4-STEP ORDER TRACKER, PWA BANNER & LANGUAGE TOGGLE
+   ============================================================================ */
+
+.lang-toggle-btn {
+  min-width: 44px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+/* Smart Product Card Image Wrapper + Badges */
+.prod-img-wrap {
+  position: relative;
+  width: 100%;
+}
+.prod-trust-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  z-index: 2;
+}
+.prod-off-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+}
+.prod-mrp {
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-decoration: line-through;
+  margin-left: 4px;
+}
+
+/* Inline - qty + Stepper */
+.inline-qty-stepper {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--primary, #1e40af);
+  color: #ffffff;
+  border-radius: 8px;
+  overflow: hidden;
+  min-height: 36px;
+  box-shadow: 0 2px 8px rgba(30, 64, 175, 0.22);
+}
+.inline-qty-stepper.compact {
+  width: 100%;
+  min-height: 32px;
+}
+.inline-qty-stepper .stepper-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  width: 34px;
+  height: 36px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+.inline-qty-stepper .stepper-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.inline-qty-stepper .stepper-val {
+  font-weight: 800;
+  font-size: 0.92rem;
+  min-width: 24px;
+  text-align: center;
+}
+
+/* PWA Install Banner */
+.pwa-install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 14px 0 10px;
+}
+.pwa-install-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pwa-install-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.pwa-install-copy strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+.pwa-install-copy small {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.pwa-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Swipeable Offer Banner Carousel */
+.offer-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 2px 10px;
+  margin: 10px 0 6px;
+  scrollbar-width: none;
+}
+.offer-carousel::-webkit-scrollbar {
+  display: none;
+}
+.offer-banner-card {
+  flex: 0 0 280px;
+  scroll-snap-align: start;
+  border-radius: 14px;
+  padding: 14px 16px;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  transition: transform 0.16s ease;
+}
+.offer-banner-card:hover {
+  transform: translateY(-2px);
+}
+.offer-card-blue {
+  background: linear-gradient(135deg, #1e40af 0%, #0284c7 100%);
+}
+.offer-card-green {
+  background: linear-gradient(135deg, #047857 0%, #16a34a 100%);
+}
+.offer-card-amber {
+  background: linear-gradient(135deg, #b45309 0%, #ea580c 100%);
+}
+.offer-banner-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  opacity: 0.9;
+}
+.offer-banner-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.offer-banner-sub {
+  font-size: 0.78rem;
+  opacity: 0.92;
+  line-height: 1.35;
+}
+.offer-banner-cta {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Order Again Quick Strip */
+.order-again-section {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 10px 0 12px;
+}
+.order-again-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.order-again-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+.order-again-head small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.order-again-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.order-again-strip::-webkit-scrollbar {
+  display: none;
+}
+.order-again-card {
+  flex: 0 0 156px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.oa-title {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.oa-meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.oa-add-btn {
+  width: 100%;
+  padding: 6px 8px;
+}
+
+/* Free Delivery Progress Bar */
+.free-delivery-bar {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.free-delivery-bar.unlocked {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.free-delivery-text {
+  font-size: 0.82rem;
+  color: #1e293b;
+  margin-bottom: 6px;
+}
+.free-delivery-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(15, 23, 42, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.free-delivery-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, #16a34a 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* Tappable Delivery Slot Chips */
+.slot-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.slot-chip {
+  border: 1.5px solid var(--border);
+  background: #f8fafc;
+  color: #1e293b;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.25;
+  transition: all 0.15s ease;
+}
+.slot-chip.active {
+  border-color: var(--primary, #1e40af);
+  background: #eff6ff;
+  color: var(--primary, #1e40af);
+  box-shadow: 0 2px 6px rgba(30, 64, 175, 0.14);
+}
+#checkoutSlot {
+  display: none;
+}
+
+/* 4-Step Live Order Progress Tracker */
+.order-tracker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 8px 0 10px;
+  padding: 10px 6px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.tracker-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  opacity: 0.45;
+}
+.tracker-step.done,
+.tracker-step.active {
+  opacity: 1;
+}
+.tracker-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.tracker-step.done .tracker-dot {
+  background: #dcfce7;
+  color: #15803d;
+}
+.tracker-step.active .tracker-dot {
+  background: var(--primary, #1e40af);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.18);
+}
+.tracker-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.15;
+}
+.order-tracker-cancelled {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 6px 0 8px;
+}
+
+@media (max-width: 768px) {
+  .offer-banner-card {
+    flex: 0 0 82vw;
+  }
+  .slot-chips {
+    grid-template-columns: 1fr;
+  }
+  .pwa-install-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pwa-install-actions {
+    justify-content: flex-end;
+  }
+}

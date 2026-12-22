@@ -580,26 +580,51 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       grid.innerHTML = filtered.map(it => {
         const inStk = it.inStock !== false;
         const imgHtml = it.imageUrl ? `<img src="${it.imageUrl}" alt="${it.name}" loading="lazy" decoding="async">` : (it.icon || "🥛");
+        const cartEntry = cart.find(c => String(c.id) === String(it.id));
+        const cartQty = cartEntry ? (Number(cartEntry.qty) || 0) : 0;
+        const rateNum = parseFloat(it.rate || 0);
+        const mrpNum = parseFloat(it.mrp || 0);
+        const hasMrpOffer = mrpNum > rateNum && rateNum > 0;
+        const offPct = hasMrpOffer ? Math.round(((mrpNum - rateNum) / mrpNum) * 100) : 0;
+        const badgeText = (typeof getProductTrustBadge === "function") ? getProductTrustBadge(it) : "";
+        const badgeHtml = badgeText ? `<span class="prod-trust-badge">${badgeText}</span>` : "";
+        const offBadgeHtml = (hasMrpOffer && offPct > 0) ? `<span class="prod-off-pill">${offPct}% OFF</span>` : "";
+        const addLabel = (typeof tShop === "function") ? tShop("🛒 Add to Cart", "🛒 कार्ट में जोड़ें") : "🛒 Add to Cart";
+        const unavailLabel = (typeof tShop === "function") ? tShop("Unavailable", "स्टॉक में नहीं") : "Unavailable";
+        const inStockLabel = (typeof tShop === "function") ? tShop("In Stock", "उपलब्ध") : "In Stock";
+        const outStockLabel = (typeof tShop === "function") ? tShop("Out of Stock", "खत्म") : "Out of Stock";
+        const primaryActionHtml = (inStk && cartQty > 0)
+          ? `<div class="inline-qty-stepper" data-qty-id="${it.id}">
+              <button type="button" class="stepper-btn" onclick="changeCartQty('${it.id}', -1)" aria-label="Decrease ${it.name} quantity">−</button>
+              <span class="stepper-val">${cartQty}</span>
+              <button type="button" class="stepper-btn" onclick="changeCartQty('${it.id}', 1)" aria-label="Increase ${it.name} quantity">+</button>
+            </div>`
+          : `<button type="button" class="btn btn-primary btn-sm" style="flex:1;" ${inStk?'':'disabled'} onclick="addToCart('${it.id}')">
+              ${inStk ? addLabel : unavailLabel}
+            </button>`;
         return `
           <div class="prod-card" data-product-id="${it.id}">
-            <div class="prod-img-box" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')" title="View product details">${imgHtml}</div>
+            <div class="prod-img-wrap">
+              <div class="prod-img-box" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')" title="View product details">${imgHtml}</div>
+              ${badgeHtml}
+              ${offBadgeHtml}
+            </div>
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                 <small style="color:var(--muted);">${it.category || "Dairy"}</small>
-                <span class="stock-badge ${inStk?'in-stock':'out-stock'}">${inStk?'In Stock':'Out of Stock'}</span>
+                <span class="stock-badge ${inStk?'in-stock':'out-stock'}">${inStk?inStockLabel:outStockLabel}</span>
               </div>
               <div class="prod-title" style="cursor:pointer;" onclick="openProductDetailModal('${it.id}')">${it.name}</div>
               <div class="prod-desc">${it.description || ""}</div>
             </div>
             <div>
               <div class="prod-price-row">
-                <span class="prod-price">₹${parseFloat(it.rate||0).toFixed(2)}</span>
+                <span class="prod-price">₹${rateNum.toFixed(2)}</span>
+                ${hasMrpOffer ? `<span class="prod-mrp">₹${mrpNum.toFixed(0)}</span>` : ""}
                 <small style="color:var(--muted);">/ ${it.unit || "Unit"}</small>
               </div>
               <div class="prod-card-actions">
-                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" ${inStk?'':'disabled'} onclick="addToCart('${it.id}')">
-                  ${inStk ? '🛒 Add to Cart' : 'Unavailable'}
-                </button>
+                ${primaryActionHtml}
                 <button type="button" class="btn btn-outline btn-sm prod-share-btn" onclick="shareProductLink('${it.id}')" title="Share product link" aria-label="Share ${it.name}">🔗</button>
               </div>
             </div>
@@ -616,6 +641,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       else cart.push({ id: prod.id, name: prod.name, unit: prod.unit, rate: parseFloat(prod.rate)||0, qty: 1 });
       safeSet("dairy_shop_cart", JSON.stringify(cart));
       updateCartBadge();
+      renderCatalog();
+      if (typeof renderOrderAgainStrip === "function") renderOrderAgainStrip();
       showToast(`${prod.name} added to cart!`);
     }
 
@@ -646,6 +673,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       safeSet("dairy_shop_cart", JSON.stringify(cart));
       updateCartBadge();
       renderCartDrawer();
+      renderCatalog();
+      if (typeof renderOrderAgainStrip === "function") renderOrderAgainStrip();
     }
 
     function applyCoupon() {
@@ -687,12 +716,19 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments
+      // Slots & Payments (V31.21: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
-      slotSel.innerHTML = `
-        <option value="${storeSettings.morningSlot}">${storeSettings.morningSlot}</option>
-        <option value="${storeSettings.eveningSlot}">${storeSettings.eveningSlot}</option>
-      `;
+      const prevSlot = slotSel ? slotSel.value : "";
+      if (slotSel) {
+        slotSel.innerHTML = `
+          <option value="${storeSettings.morningSlot}">${storeSettings.morningSlot}</option>
+          <option value="${storeSettings.eveningSlot}">${storeSettings.eveningSlot}</option>
+        `;
+        if (prevSlot && (prevSlot === storeSettings.morningSlot || prevSlot === storeSettings.eveningSlot)) {
+          slotSel.value = prevSlot;
+        }
+      }
+      if (typeof renderCheckoutSlotChips === "function") renderCheckoutSlotChips();
 
       const buyer = getCurrentBuyer();
       const hasSubInCart = cart.some(c => c.isSubscription);
@@ -733,6 +769,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       document.getElementById("cartDiscountRow").style.display = disc > 0 ? "flex" : "none";
       document.getElementById("cartDiscountAmt").innerText = `-₹${disc.toFixed(2)}`;
       document.getElementById("cartGrandTotal").innerText = `₹${total.toFixed(2)}`;
+      if (typeof updateFreeDeliveryBar === "function") updateFreeDeliveryBar(subtotal, freeLimit, onlySubs);
     }
 
     function onCheckoutAddrChange() {
@@ -1203,7 +1240,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
               <div><strong>${o.id}</strong> • <small style="color:var(--muted);">${formattedDt}</small></div>
               <span class="st-pill ${stCls}">${liveStatus}</span>
-            </div>${cancelReasonHtml}
+            </div>${cancelReasonHtml}${(typeof buildOrderProgressTracker === "function") ? buildOrderProgressTracker(liveStatus) : ""}
             <div style="font-size:0.88rem;margin-bottom:6px;">${items.map(i => `${i.name} x ${i.qty}`).join(", ")}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <strong style="color:var(--secondary);">Total: ₹${parseFloat(o.total||0).toFixed(2)} (${o.paymentMode})</strong>
@@ -1550,6 +1587,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       renderHeaderBuyer();
       renderCatalog();
       renderMyOrders();
+      if (typeof renderOfferCarousel === "function") renderOfferCarousel();
+      if (typeof renderOrderAgainStrip === "function") renderOrderAgainStrip();
       if (typeof renderOffersStrip === "function") renderOffersStrip();
       renderSubscriptionsView();
       renderAccountView();
@@ -1562,7 +1601,9 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       applyBuyerThemeColors(storeSettings);
       initShopLottieLoader();
       applyStoreBranding();
+      if (typeof applyShopLang === "function") applyShopLang(getShopLang(), true);
       renderAllShopViews();
+      if (typeof initShopPwa === "function") initShopPwa();
       checkDeepLinkProduct();
       Promise.resolve(syncShopData(true)).finally(() => {
         hideShopLottieLoader(false);
@@ -2147,7 +2188,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.20 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.21 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2324,7 +2365,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.20 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.21 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2480,4 +2521,356 @@ function applyOfferCouponAndShop(code) {
   } else {
     switchShopView("catalog");
   }
+}
+
+
+// ============================================================================
+// V31.21: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+//         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
+// ============================================================================
+
+const SHOP_LANG_KEY = "dairy_shop_lang";
+let _deferredPwaPrompt = null;
+
+function getShopLang() {
+  const saved = safeGet(SHOP_LANG_KEY, "en");
+  return saved === "hi" ? "hi" : "en";
+}
+
+function tShop(enText, hiText) {
+  return getShopLang() === "hi" ? hiText : enText;
+}
+
+function toggleShopLang() {
+  const next = getShopLang() === "hi" ? "en" : "hi";
+  setShopLang(next);
+}
+
+function setShopLang(lang) {
+  const normalized = lang === "hi" ? "hi" : "en";
+  safeSet(SHOP_LANG_KEY, normalized);
+  applyShopLang(normalized, false);
+}
+
+function applyShopLang(lang, silent = false) {
+  const isHi = (lang === "hi");
+  const btn = document.getElementById("shopLangToggle");
+  if (btn) {
+    btn.innerText = isHi ? "EN" : "हिं";
+    btn.title = isHi ? "Switch to English" : "हिंदी में देखें";
+  }
+
+  const searchInput = document.getElementById("shopSearchInput");
+  if (searchInput) {
+    searchInput.placeholder = isHi ? "दूध, घी, पनीर, दही खोजें..." : "Search milk, ghee, paneer...";
+  }
+
+  const navMap = {
+    catalog: isHi ? "🛍️ उत्पाद खरीदें" : "🛍️ Shop Products",
+    orders: isHi ? "📦 मेरे ऑर्डर" : "📦 My Orders",
+    subscriptions: isHi ? "🥛 डेली प्लान" : "🥛 Subscriptions",
+    account: isHi ? "👤 मेरा खाता" : "👤 My Account & Addresses",
+  };
+  document.querySelectorAll(".nav-strip .nav-pill").forEach(pill => {
+    const oc = pill.getAttribute("onclick") || "";
+    if (oc.includes("'catalog'")) pill.innerText = navMap.catalog;
+    else if (oc.includes("'orders'")) pill.innerText = navMap.orders;
+    else if (oc.includes("'subscriptions'")) pill.innerText = navMap.subscriptions;
+    else if (oc.includes("'account'")) pill.innerText = navMap.account;
+  });
+
+  const refreshBtn = document.getElementById("shopRefreshBtn");
+  if (refreshBtn) refreshBtn.innerText = isHi ? "🔄 रिफ्रेश" : "🔄 Refresh";
+
+  const mobLabels = {
+    catalog: isHi ? "होम" : "Home",
+    categories: isHi ? "श्रेणियाँ" : "Categories",
+    orders: isHi ? "ऑर्डर" : "Orders",
+    subscriptions: isHi ? "ऑफ़र" : "Offers",
+    account: isHi ? "प्रोफ़ाइल" : "Profile",
+  };
+  document.querySelectorAll("#mobileBottomNav .mob-nav-btn").forEach(b => {
+    const k = b.getAttribute("data-mob-view");
+    const lbl = b.querySelector(".mob-nav-label");
+    if (lbl && mobLabels[k]) lbl.innerText = mobLabels[k];
+  });
+
+  const oaHead = document.getElementById("orderAgainHeading");
+  const oaSub = document.getElementById("orderAgainSub");
+  if (oaHead) oaHead.innerText = isHi ? "🔁 फिर से ऑर्डर करें" : "🔁 Order Again";
+  if (oaSub) oaSub.innerText = isHi ? "आपके पसंदीदा उत्पाद — 1 टैप में जोड़ें" : "Your recent favourites — 1 tap to add";
+
+  const placeBtn = document.getElementById("placeOrderBtn");
+  if (placeBtn && !placeBtn.disabled) {
+    placeBtn.innerText = isHi ? "✅ ऑर्डर कन्फ़र्म करें" : "✅ Place Order";
+  }
+
+  const pwaTitle = document.getElementById("pwaInstallTitle");
+  const pwaSub = document.getElementById("pwaInstallSub");
+  const pwaBtn = document.getElementById("pwaInstallBtn");
+  if (pwaTitle) pwaTitle.innerText = isHi ? "Dairy Mitra ऐप इंस्टॉल करें" : "Install Dairy Mitra App";
+  if (pwaSub) pwaSub.innerText = isHi ? "होम स्क्रीन से 1 टैप में ताज़ा दूध ऑर्डर करें" : "1-tap home screen access for faster daily milk orders";
+  if (pwaBtn) pwaBtn.innerText = isHi ? "इंस्टॉल करें" : "Install";
+
+  if (!silent) {
+    renderCatalog();
+    renderOfferCarousel();
+    renderOrderAgainStrip();
+    renderMyOrders();
+    renderCartDrawer();
+    showToast(isHi ? "भाषा हिंदी में बदल गई है" : "Language switched to English");
+  }
+}
+
+function getProductTrustBadge(it) {
+  if (!it) return "";
+  const txt = `${it.category || ""} ${it.name || ""}`.toLowerCase();
+  if (txt.includes("milk") || txt.includes("दूध")) {
+    return tShop("🌅 Morning Fresh", "🌅 ताज़ा सुबह का");
+  }
+  if (txt.includes("ghee") || txt.includes("paneer") || txt.includes("घी") || txt.includes("पनीर")) {
+    return tShop("🔥 Bestseller", "🔥 बेस्टसेलर");
+  }
+  return tShop("❄️ Fresh Batch", "❄️ ताज़ा बैच");
+}
+
+function renderOfferCarousel() {
+  const wrap = document.getElementById("shopOfferCarousel");
+  if (!wrap) return;
+  const coupons = (typeof parseActiveStoreCoupons === "function") ? parseActiveStoreCoupons() : [];
+  const topCoupon = coupons.length > 0 ? coupons[0] : null;
+  const freeLimit = parseFloat(storeSettings.freeDeliveryAbove) || 300;
+  const subDisc = parseFloat(storeSettings.subMonthlyDisc || storeSettings.monthlyDiscount || 10) || 10;
+
+  const cards = [
+    {
+      cls: "offer-card-blue",
+      eyebrow: tShop("DAILY MILK PLAN", "डेली दूध प्लान"),
+      title: tShop(`Save up to ${subDisc}% on Daily Milk`, `डेली दूध पर ${subDisc}% तक बचत`),
+      sub: tShop("Auto-delivered every morning before 8 AM", "हर सुबह 8 बजे से पहले घर पर डिलीवरी"),
+      cta: tShop("Start Plan →", "प्लान शुरू करें →"),
+      onclick: "switchShopView('subscriptions')",
+    },
+    topCoupon
+      ? {
+          cls: "offer-card-green",
+          eyebrow: tShop("INSTANT COUPON", "तुरंत कूपन"),
+          title: tShop(`Flat ${topCoupon.pct}% OFF • ${topCoupon.code}`, `${topCoupon.pct}% छूट • ${topCoupon.code}`),
+          sub: tShop("Tap to apply coupon automatically at checkout", "चेकआउट पर ऑटो-अप्लाई करने के लिए टैप करें"),
+          cta: tShop(`Apply ${topCoupon.code} →`, `${topCoupon.code} लगाएं →`),
+          onclick: `applyOfferCouponAndShop('${topCoupon.code}')`,
+        }
+      : {
+          cls: "offer-card-green",
+          eyebrow: tShop("100% PURE FARM DAIRY", "100% शुद्ध फ़ार्म डेयरी"),
+          title: tShop("Fresh Bilona Ghee & Paneer", "ताज़ा बिलोना घी और पनीर"),
+          sub: tShop("Lab-tested daily for purity, zero preservatives", "रोज़ाना लैब-टेस्टेड शुद्धता, कोई मिलावट नहीं"),
+          cta: tShop("Explore Now →", "अभी देखें →"),
+          onclick: "document.getElementById('shopCatalogAnchor').scrollIntoView({behavior:'smooth'})",
+        },
+    {
+      cls: "offer-card-amber",
+      eyebrow: tShop("FREE DOORSTEP DELIVERY", "फ़्री होम डिलीवरी"),
+      title: tShop(`FREE Delivery above ₹${freeLimit}`, `₹${freeLimit} से ऊपर फ़्री डिलीवरी`),
+      sub: tShop("Chilled at 4°C • Morning & Evening slots", "4°C पर ठंडा • सुबह और शाम दोनों स्लॉट"),
+      cta: tShop("Shop Now →", "ऑर्डर करें →"),
+      onclick: "document.getElementById('shopCatalogAnchor').scrollIntoView({behavior:'smooth'})",
+    },
+  ];
+
+  wrap.innerHTML = cards.map(c => `
+    <div class="offer-banner-card ${c.cls}" role="button" tabindex="0" onclick="${c.onclick}">
+      <div class="offer-banner-eyebrow">${c.eyebrow}</div>
+      <div class="offer-banner-title">${c.title}</div>
+      <div class="offer-banner-sub">${c.sub}</div>
+      <span class="offer-banner-cta">${c.cta}</span>
+    </div>
+  `).join("");
+}
+
+function renderOrderAgainStrip() {
+  const sec = document.getElementById("orderAgainSection");
+  const strip = document.getElementById("orderAgainStrip");
+  if (!sec || !strip) return;
+  const buyer = getCurrentBuyer();
+  if (!buyer || !Array.isArray(allOrders) || allOrders.length === 0) {
+    sec.style.display = "none";
+    return;
+  }
+  const mine = allOrders.filter(o =>
+    String(o.buyerId) === String(buyer.id) || String(o.buyerPhone) === String(buyer.phone)
+  );
+  if (mine.length === 0) {
+    sec.style.display = "none";
+    return;
+  }
+
+  const seen = new Set();
+  const recentProds = [];
+  for (const o of mine) {
+    let items = [];
+    try { items = typeof o.itemsJson === "string" ? JSON.parse(o.itemsJson) : (o.itemsJson || []); } catch (e) {}
+    for (const it of items) {
+      const key = String(it.id || "");
+      if (!key || seen.has(key)) continue;
+      const liveProd = catalogItems.find(p => String(p.id) === key && p.inStock !== false);
+      if (liveProd) {
+        seen.add(key);
+        recentProds.push(liveProd);
+        if (recentProds.length >= 6) break;
+      }
+    }
+    if (recentProds.length >= 6) break;
+  }
+
+  if (recentProds.length === 0) {
+    sec.style.display = "none";
+    return;
+  }
+
+  sec.style.display = "block";
+  strip.innerHTML = recentProds.map(p => {
+    const cartEntry = cart.find(c => String(c.id) === String(p.id));
+    const qty = cartEntry ? (Number(cartEntry.qty) || 0) : 0;
+    const actionHtml = qty > 0
+      ? `<div class="inline-qty-stepper compact" data-qty-id="${p.id}">
+           <button type="button" class="stepper-btn" onclick="changeCartQty('${p.id}', -1)" aria-label="Decrease">−</button>
+           <span class="stepper-val">${qty}</span>
+           <button type="button" class="stepper-btn" onclick="changeCartQty('${p.id}', 1)" aria-label="Increase">+</button>
+         </div>`
+      : `<button type="button" class="btn btn-primary btn-sm oa-add-btn" onclick="addToCart('${p.id}')">${tShop("+ Add", "+ जोड़ें")}</button>`;
+    return `
+      <div class="order-again-card">
+        <div class="oa-title" onclick="openProductDetailModal('${p.id}')">${p.icon || "🥛"} ${p.name}</div>
+        <div class="oa-meta">₹${parseFloat(p.rate || 0).toFixed(0)} / ${p.unit || "Unit"}</div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join("");
+}
+
+function updateFreeDeliveryBar(subtotal, freeLimit, onlySubs) {
+  const bar = document.getElementById("freeDeliveryBar");
+  if (!bar) return;
+  const sub = Number(subtotal) || 0;
+  const limit = Number(freeLimit) || 300;
+  if (sub <= 0 || onlySubs || limit <= 0) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "block";
+  const pct = Math.min(100, Math.round((sub / limit) * 100));
+  const rem = Math.max(0, limit - sub);
+  if (rem > 0) {
+    bar.classList.remove("unlocked");
+    bar.innerHTML = `
+      <div class="free-delivery-text">
+        🚚 ${tShop(`Add <strong>₹${rem.toFixed(0)}</strong> more for <strong>FREE delivery</strong>!`, `<strong>FREE डिलीवरी</strong> के लिए <strong>₹${rem.toFixed(0)}</strong> और जोड़ें!`)}
+      </div>
+      <div class="free-delivery-track"><div class="free-delivery-fill" style="width:${pct}%;"></div></div>
+    `;
+  } else {
+    bar.classList.add("unlocked");
+    bar.innerHTML = `
+      <div class="free-delivery-text">
+        🎉 ${tShop("Yay! <strong>FREE delivery</strong> unlocked!", "बधाई! आपकी <strong>FREE डिलीवरी</strong> अनलॉक हो गई!")}
+      </div>
+      <div class="free-delivery-track"><div class="free-delivery-fill" style="width:100%;"></div></div>
+    `;
+  }
+}
+
+function renderCheckoutSlotChips() {
+  const box = document.getElementById("checkoutSlotChips");
+  const sel = document.getElementById("checkoutSlot");
+  if (!box || !sel) return;
+  const mSlot = storeSettings.morningSlot || "Morning (6:00 AM - 8:00 AM)";
+  const eSlot = storeSettings.eveningSlot || "Evening (5:00 PM - 7:00 PM)";
+  const current = sel.value || mSlot;
+  const escAttr = (s) => String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  box.innerHTML = `
+    <button type="button" class="slot-chip ${current === mSlot ? "active" : ""}" onclick="selectCheckoutSlotChip('${escAttr(mSlot)}')">
+      🌅 ${mSlot}
+    </button>
+    <button type="button" class="slot-chip ${current === eSlot ? "active" : ""}" onclick="selectCheckoutSlotChip('${escAttr(eSlot)}')">
+      🌇 ${eSlot}
+    </button>
+  `;
+}
+
+function selectCheckoutSlotChip(slotValue) {
+  const sel = document.getElementById("checkoutSlot");
+  if (sel) sel.value = slotValue;
+  renderCheckoutSlotChips();
+}
+
+function buildOrderProgressTracker(liveStatus) {
+  const s = String(liveStatus || "Pending").toLowerCase();
+  if (s.includes("cancel") || s.includes("not received") || s.includes("fail")) {
+    return `<div class="order-tracker-cancelled">❌ ${tShop("Order Cancelled / Closed", "ऑर्डर रद्द किया गया")}</div>`;
+  }
+  let stepIdx = 0; // 0=Placed, 1=Confirmed, 2=Out for Delivery, 3=Delivered
+  if (s.includes("deliver") && !s.includes("out")) stepIdx = 3;
+  else if (s.includes("out") || s.includes("dispatch") || s.includes("transit")) stepIdx = 2;
+  else if (s.includes("confirm") || s.includes("pack") || s.includes("accept") || s.includes("assign")) stepIdx = 1;
+
+  const steps = [
+    { icon: "📝", label: tShop("Placed", "ऑर्डर हुआ") },
+    { icon: "📦", label: tShop("Packed", "पैक हुआ") },
+    { icon: "🚚", label: tShop("On Way", "रास्ते में") },
+    { icon: "✅", label: tShop("Delivered", "पहुँच गया") },
+  ];
+
+  return `
+    <div class="order-tracker" aria-label="Order progress">
+      ${steps.map((st, idx) => {
+        const cls = idx < stepIdx ? "done" : (idx === stepIdx ? "active" : "");
+        return `
+          <div class="tracker-step ${cls}">
+            <div class="tracker-dot">${idx <= stepIdx ? st.icon : (idx + 1)}</div>
+            <div class="tracker-lbl">${st.label}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function initShopPwa() {
+  if ("serviceWorker" in navigator) {
+    try {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    } catch (e) {}
+  }
+  if (safeGet("dairy_pwa_dismissed") === "1") return;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    _deferredPwaPrompt = e;
+    const banner = document.getElementById("pwaInstallBanner");
+    if (banner) banner.style.display = "flex";
+  });
+  window.addEventListener("appinstalled", () => {
+    _deferredPwaPrompt = null;
+    const banner = document.getElementById("pwaInstallBanner");
+    if (banner) banner.style.display = "none";
+    showToast(tShop("Dairy Mitra App installed!", "Dairy Mitra ऐप इंस्टॉल हो गया!"));
+  });
+}
+
+async function promptPwaInstall() {
+  if (!_deferredPwaPrompt) {
+    showToast(tShop("Use browser menu → Add to Home Screen", "ब्राउज़र मेन्यू → Add to Home Screen चुनें"));
+    return;
+  }
+  _deferredPwaPrompt.prompt();
+  try { await _deferredPwaPrompt.userChoice; } catch (e) {}
+  _deferredPwaPrompt = null;
+  const banner = document.getElementById("pwaInstallBanner");
+  if (banner) banner.style.display = "none";
+}
+
+function dismissPwaInstallBanner() {
+  safeSet("dairy_pwa_dismissed", "1");
+  const banner = document.getElementById("pwaInstallBanner");
+  if (banner) banner.style.display = "none";
 }
