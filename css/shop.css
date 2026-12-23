@@ -229,7 +229,7 @@
       background: rgba(15, 23, 42, 0.55);
       display: none;
       justify-content: flex-end;
-      z-index: 50;
+      z-index: 2000;
     }
     .drawer-backdrop.open { display: flex; }
     .cart-drawer {
@@ -264,7 +264,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 60;
+      z-index: 2100;
       padding: 14px;
     }
     .modal-backdrop.open { display: flex; }
@@ -307,7 +307,7 @@
       color: #fff;
       padding: 12px 18px;
       border-radius: 8px;
-      z-index: 100;
+      z-index: 2200;
       display: none;
       font-size: 0.9rem;
       box-shadow: 0 10px 15px rgba(0,0,0,0.2);
@@ -869,7 +869,7 @@
 .toolbar.sticky-search-bar {
   position: sticky;
   top: 0;
-  z-index: 60;
+  z-index: 25;
   background: rgba(248, 250, 252, 0.96);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1193,14 +1193,25 @@
   #cartBackdrop.drawer-backdrop {
     align-items: flex-end !important;
     justify-content: center !important;
+    z-index: 2000 !important;
   }
   #cartBackdrop .cart-drawer {
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
-    max-height: 91vh !important;
+    max-height: 92vh !important;
+    max-height: 92dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
     border-radius: 20px 20px 0 0 !important;
     box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.28) !important;
+  }
+  #cartBackdrop .cart-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
   #cartBackdrop .sheet-drag-handle {
     display: block;
@@ -1212,10 +1223,11 @@
     border-radius: 10px !important;
   }
   #cartBackdrop .cart-foot {
-    position: sticky;
-    bottom: 0;
+    position: relative !important;
+    bottom: auto !important;
+    flex-shrink: 0 !important;
     background: #ffffff;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 5;
   }
 }
@@ -2224,4 +2236,24 @@ body.dark-mode .cal-cell.cal-paused {
 body.dark-mode .cal-cell.cal-delivered {
   background: #052e16 !important;
   border-color: #15803d !important;
+}
+
+body.dark-mode .cart-foot {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+/* V31.22.1: Checkout Scroll-Lock & Overlay Isolation (Never disturb Cart / Place Order) */
+body.cart-open {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+body.cart-open .sticky-search-bar,
+body.cart-open .mobile-bottom-nav,
+body.cart-open .floating-wa-btn,
+body.cart-open .back-to-top-btn,
+body.cart-open #floatingCartBar {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }

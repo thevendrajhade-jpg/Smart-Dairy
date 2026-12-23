@@ -688,11 +688,13 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       renderCartDrawer();
       const bd = document.getElementById("cartBackdrop");
       if (bd) bd.classList.add("open");
+      if (document.body) document.body.classList.add("cart-open");
       if (typeof updateFloatingCartBar === "function") updateFloatingCartBar();
     }
     function closeCartDrawer() {
       const bd = document.getElementById("cartBackdrop");
       if (bd) bd.classList.remove("open");
+      if (document.body) document.body.classList.remove("cart-open");
       if (typeof updateFloatingCartBar === "function") updateFloatingCartBar();
     }
 
