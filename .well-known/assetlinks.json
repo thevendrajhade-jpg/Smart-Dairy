@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "online.fastgrow.twa",
+        "sha256_cert_fingerprints": ["5D:65:EC:B8:FE:4E:61:F5:ED:0A:60:DB:71:FB:78:54:A9:5D:BD:76:EE:20:92:93:BC:9A:CD:93:CA:22:12:0B"]
+      }
+    }]
