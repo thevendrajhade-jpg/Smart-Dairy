@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
-  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/admin.css?v=31.23">
   <link rel="stylesheet" href="modules/hrm/hrm.css">
   <link rel="stylesheet" href="modules/support/support.css">
   <link rel="stylesheet" href="modules/payment/payment.css">
+  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192x192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
 </head>
 <body>
 
@@ -93,7 +95,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.22 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.23 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -1320,7 +1322,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.22 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.23 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -1833,7 +1835,7 @@
                 <div class="form-group">
                   <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Strong Passcode (8+ chars: Letter + Number + Symbol)</label>
                   <div class="passcode-input-wrap" style="margin:0;">
-                    <input type="password" id="adminPasscodeInput" class="form-control" style="padding-right:42px;" inputmode="text" minlength="8" maxlength="32" placeholder="e.g. Milk@2027" autocomplete="new-password" required>
+                    <input type="password" id="adminPasscodeInput" class="form-control" style="padding-right:42px;" inputmode="text" minlength="8" maxlength="32" placeholder="e.g. Strong@1234" autocomplete="new-password" required>
                     <button type="button" id="toggleAdminPassBtn" class="passcode-eye-btn" onclick="togglePasscodeVisibility('adminPasscodeInput', this)" title="Show / Hide Passcode" aria-label="Show or hide passcode">👁️</button>
                   </div>
                   <small style="color:var(--text-muted); font-size:0.75rem;">Stored securely as SHA-256 hash only (never plaintext). 5 wrong tries = 15-min lock.</small>
@@ -2071,7 +2073,7 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
-              <!-- V31.22: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <!-- V31.23: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
               <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
@@ -2452,8 +2454,8 @@
 
   <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js" defer></script>
-  <script src="js/config.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/config.js?v=31.23"></script>
+  <script src="js/admin.js?v=31.23"></script>
 
   <!-- SUPPORT TICKET DETAIL & REPLY MODAL -->
   <div id="supportDetailModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportDetailModal()">
@@ -2515,7 +2517,7 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.22: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.23: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
@@ -2530,7 +2532,7 @@
     </div>
   </div>
 
-  <!-- V31.22: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.23: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>

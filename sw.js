@@ -1,6 +1,6 @@
-// Dairy Mitra Fresh PWA Service Worker (V31.22)
+// Dairy Mitra Fresh PWA Service Worker (V31.23)
 // Network-first for static assets; never caches Google Apps Script API responses.
-const CACHE_NAME = "dairy-mitra-shop-v31.22.2";
+const CACHE_NAME = "dairy-mitra-shop-v31.23";
 const CORE_ASSETS = [
   "./shop.html",
   "./css/shop.css",
