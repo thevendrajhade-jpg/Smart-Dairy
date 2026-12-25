@@ -1,25 +1,102 @@
 {
-  "name": "Dairy Mitra Fresh - Online Dairy Store",
+  "id": "/shop",
+  "name": "Smart Dairy Mitra Milk - Fresh Dairy Store",
   "short_name": "Dairy Mitra",
   "description": "Order 100% pure farm-fresh A2 milk, desi ghee, curd, and paneer with daily doorstep delivery.",
   "start_url": "/shop",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f8fafc",
-  "theme_color": "#1e40af",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "background_color": "#ffffff",
+  "theme_color": "#0284c7",
+  "categories": [
+    "shopping",
+    "food"
+  ],
   "icons": [
     {
-      "src": "images/app-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "images/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "images/hero-milk-pour.jpg",
+      "src": "images/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "images/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "images/screenshots/screenshot-mobile-1.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Smart Dairy Mitra Milk Mobile Storefront"
+    },
+    {
+      "src": "images/screenshots/screenshot-desktop-1.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Smart Dairy Mitra Milk Online Dairy Store"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shop Fresh Dairy",
+      "short_name": "Shop",
+      "url": "/shop",
+      "icons": [
+        {
+          "src": "images/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My Orders",
+      "short_name": "Orders",
+      "url": "/shop#orders",
+      "icons": [
+        {
+          "src": "images/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Daily Milk Plan",
+      "short_name": "Milk Plan",
+      "url": "/shop#subscriptions",
+      "icons": [
+        {
+          "src": "images/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
