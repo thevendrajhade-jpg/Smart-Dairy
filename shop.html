@@ -703,5 +703,12 @@
       <button type="button" class="btn btn-primary" style="min-width:110px;font-weight:700;background:#16a34a;border-color:#16a34a;" onclick="closeBuyerOkPopup()">✓ OK</button>
     </div>
   </div>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
