@@ -245,19 +245,45 @@ function setOrderTypeFilter(type) {
   renderRiderDashboard();
 }
 
+function normalizeRiderOrderIsoDate(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  return "";
+}
+
+function getIstIsoOffset(daysOffset) {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(now);
+  const m = {};
+  parts.forEach(p => { m[p.type] = p.value; });
+  const d = new Date(parseInt(m.year, 10), parseInt(m.month, 10) - 1, parseInt(m.day, 10));
+  d.setDate(d.getDate() + (daysOffset || 0));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function setDatePreset(preset) {
   filterDatePreset = preset;
-  const today = new Date().toISOString().slice(0, 10);
   const fromEl = document.getElementById("filterFrom");
   const toEl = document.getElementById("filterTo");
   if (preset === "today") {
+    const today = getIstIsoOffset(0);
     if (fromEl) fromEl.value = today;
     if (toEl) toEl.value = today;
+  } else if (preset === "tomorrow") {
+    const tom = getIstIsoOffset(1);
+    if (fromEl) fromEl.value = tom;
+    if (toEl) toEl.value = tom;
   } else {
     if (fromEl) fromEl.value = "";
     if (toEl) toEl.value = "";
   }
   document.getElementById("btnToday")?.classList.toggle("active", preset === "today");
+  document.getElementById("btnTomorrow")?.classList.toggle("active", preset === "tomorrow");
   document.getElementById("btnAllDates")?.classList.toggle("active", preset === "all");
   renderRiderDashboard();
 }
@@ -265,6 +291,7 @@ function setDatePreset(preset) {
 function onCustomDateChange() {
   filterDatePreset = "custom";
   document.getElementById("btnToday")?.classList.remove("active");
+  document.getElementById("btnTomorrow")?.classList.remove("active");
   document.getElementById("btnAllDates")?.classList.remove("active");
   renderRiderDashboard();
 }
@@ -282,7 +309,7 @@ function getFilteredOrders() {
     if (filterOrderType === "COD" && !cod) return false;
     if (filterOrderType === "UPI" && cod) return false;
 
-    const d = String(o.date || "").slice(0, 10);
+    const d = normalizeRiderOrderIsoDate(o.deliveryDate) || normalizeRiderOrderIsoDate(o.date);
     if (fromVal && d && d < fromVal) return false;
     if (toVal && d && d > toVal) return false;
 
@@ -408,7 +435,7 @@ function renderOrdersList(list, depMap) {
       <article class="order-card ${delivered ? "delivered" : ""} ${isNr ? "not-received" : ""}">
         <div class="order-top">
           <div>
-            <div class="order-id">${escHtml(o.id)}</div>
+            <div class="order-id">${escHtml(o.id)}${o.deliveryDate ? ` <span class="mini-badge" style="background:#e0f2fe;color:#0369a1;margin-left:4px;">📅 Del: ${escHtml(String(o.deliveryDate).slice(0, 10))}</span>` : ""}</div>
             <div class="order-meta">${escHtml(typeof formatOrderDateTimeIST === "function" ? formatOrderDateTimeIST(o.date, o.time) : (o.date || ""))} • ${escHtml(o.slot || "Any Slot")}${o.routeName ? " • " + escHtml(o.routeName) : ""}</div>
           </div>
           <span class="pay-badge ${cod ? "pay-cod" : "pay-paid"}">${cod ? "COD ₹" + amt.toFixed(0) : "PAID ₹" + amt.toFixed(0)}</span>
@@ -947,3 +974,64 @@ if (typeof window !== "undefined") {
   window.buildRiderPageList = buildRiderPageList;
   window.scrollDeliveryPage = scrollDeliveryPage;
 }
+
+
+// ============================================================================
+// V31.24.3: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
+// ============================================================================
+let _riderPollTimer = null;
+let _riderLastVersion = "";
+let _riderLastFullSyncAt = Date.now();
+let _isRiderPolling = false;
+
+function isRiderModalOpen() {
+  const ids = ["notReceivedModal", "deliveryConfirmModal", "cashDepositModal", "routePrintModal"];
+  return ids.some(id => document.getElementById(id)?.classList.contains("open"));
+}
+
+async function checkRiderVersionAndSync() {
+  if (!riderSession || _isRiderPolling || document.hidden || isRiderModalOpen()) return;
+  _isRiderPolling = true;
+  try {
+    const apiUrl = getApiUrl();
+    if (!apiUrl) return;
+    const sep = apiUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${apiUrl}${sep}action=getVersion&_t=${Date.now()}`, { cache: "no-store" });
+    const json = await res.json();
+    const now = Date.now();
+    const periodicDue = (now - _riderLastFullSyncAt) >= 45000;
+    if (json && json.status === "success" && json.version) {
+      const srvVer = String(json.version);
+      if (!_riderLastVersion) {
+        _riderLastVersion = srvVer;
+        return;
+      }
+      if (srvVer !== _riderLastVersion || periodicDue) {
+        const prevCount = riderOrders.length;
+        _riderLastVersion = srvVer;
+        _riderLastFullSyncAt = now;
+        const fresh = await fetchRiderData(riderSession.phone, riderSession.pin);
+        applyRiderPayload(fresh);
+        if (riderOrders.length > prevCount) {
+          showRiderToast(`🆕 ${riderOrders.length - prevCount} new delivery order(s) assigned!`);
+        }
+      }
+    }
+  } catch (e) {} finally {
+    _isRiderPolling = false;
+  }
+}
+
+function scheduleRiderNextPoll() {
+  if (_riderPollTimer) clearTimeout(_riderPollTimer);
+  _riderPollTimer = setTimeout(async () => {
+    await checkRiderVersionAndSync();
+    scheduleRiderNextPoll();
+  }, 8000);
+}
+
+window.addEventListener("focus", checkRiderVersionAndSync);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkRiderVersionAndSync();
+});
+window.addEventListener("DOMContentLoaded", scheduleRiderNextPoll);

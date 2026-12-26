@@ -93,7 +93,79 @@ function toggleHrmPfEsicInputs() {
   if (esicFields) esicFields.style.display = esicOn ? "grid" : "none";
 }
 
+
+function getServiceLocationsForHrm() {
+  if (typeof window !== "undefined" && window.adminV3124 && Array.isArray(window.adminV3124.serviceLocations) && window.adminV3124.serviceLocations.length > 0) {
+    return window.adminV3124.serviceLocations;
+  }
+  return [
+    { city: "Bhubaneswar", hubName: "Bhubaneswar Central Hub", areasJson: JSON.stringify(["Patia", "Nayapalli", "Khandagiri", "Saheed Nagar", "Jaydev Vihar", "Chandrasekharpur"]) },
+    { city: "Cuttack", hubName: "Cuttack CDA Hub", areasJson: JSON.stringify(["CDA Sector 6-11", "Badambadi", "Link Road", "Buxi Bazar", "College Square"]) },
+    { city: "Rourkela", hubName: "Rourkela Steel Hub", areasJson: JSON.stringify(["Civil Township", "Chhend Colony", "Sector 19", "Udit Nagar", "Koel Nagar"]) },
+    { city: "Sambalpur", hubName: "Sambalpur Main Hub", areasJson: JSON.stringify(["Ainthapali", "Budharaja", "Dhanupali", "Modipara", "Burla"]) },
+    { city: "Puri", hubName: "Puri Coastal Hub", areasJson: JSON.stringify(["Grand Road", "Chakratirtha Road", "Swargadwar", "Balighat", "Kumbharapada"]) }
+  ];
+}
+
+function parseHrmAreasJson(v) {
+  if (Array.isArray(v)) return v;
+  try { const p = JSON.parse(v || "[]"); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+}
+
+function populateHrmStaffHubDropdown(preHubVal, preAreaVal) {
+  const hubSel = document.getElementById("hrmStaffHub");
+  if (!hubSel) return;
+  const locs = getServiceLocationsForHrm();
+  const currentHub = preHubVal !== undefined ? String(preHubVal || "").trim() : String(hubSel.value || "").trim();
+  let opts = '<option value="">-- Select City / Hub --</option>';
+  locs.forEach(l => {
+    const label = l.hubName ? `${l.city} — ${l.hubName}` : l.city;
+    const val = l.hubName || l.city;
+    const sel = (currentHub && (currentHub === val || currentHub.toLowerCase() === String(l.city || "").toLowerCase())) ? "selected" : "";
+    opts += `<option value="${escHrmHtml(val)}" data-city="${escHrmHtml(l.city)}" ${sel}>${escHrmHtml(label)}</option>`;
+  });
+  if (currentHub && !locs.some(l => (l.hubName || l.city) === currentHub || String(l.city || "").toLowerCase() === currentHub.toLowerCase())) {
+    opts += `<option value="${escHrmHtml(currentHub)}" selected>${escHrmHtml(currentHub)}</option>`;
+  }
+  hubSel.innerHTML = opts;
+  onHrmStaffHubChange(preAreaVal);
+}
+
+function onHrmStaffHubChange(preAreaVal) {
+  const hubSel = document.getElementById("hrmStaffHub");
+  const areaSel = document.getElementById("hrmStaffRoute");
+  if (!areaSel) return;
+  const locs = getServiceLocationsForHrm();
+  const chosenHub = hubSel ? String(hubSel.value || "").trim() : "";
+  const currentArea = preAreaVal !== undefined ? String(preAreaVal || "").trim() : String(areaSel.value || "").trim();
+
+  let areas = [];
+  if (chosenHub) {
+    const matched = locs.find(l => String(l.hubName || "") === chosenHub || String(l.city || "").toLowerCase() === chosenHub.toLowerCase());
+    if (matched) areas = parseHrmAreasJson(matched.areasJson);
+  }
+  if (areas.length === 0) {
+    const allSet = new Set();
+    locs.forEach(l => parseHrmAreasJson(l.areasJson).forEach(a => allSet.add(a)));
+    areas = Array.from(allSet);
+  }
+
+  let html = `<option value="All" ${(!currentArea || currentArea === "All") ? "selected" : ""}>All Areas</option>`;
+  areas.forEach(a => {
+    html += `<option value="${escHrmHtml(a)}" ${currentArea === a ? "selected" : ""}>${escHrmHtml(a)}</option>`;
+  });
+  if (currentArea && currentArea !== "All" && !areas.includes(currentArea)) {
+    html += `<option value="${escHrmHtml(currentArea)}" selected>${escHrmHtml(currentArea)}</option>`;
+  }
+  areaSel.innerHTML = html;
+}
+window.populateHrmStaffHubDropdown = populateHrmStaffHubDropdown;
+window.onHrmStaffHubChange = onHrmStaffHubChange;
+
 function renderHrmStaffPanel(data) {
+  if (document.getElementById("hrmStaffHub") && document.getElementById("hrmStaffHub").options.length <= 1) {
+    populateHrmStaffHubDropdown();
+  }
   const idInp = document.getElementById("hrmStaffId");
   const editOld = document.getElementById("hrmEditStaffOldId")?.value || "";
   if (idInp && !editOld && !idInp.value) {
@@ -130,7 +202,7 @@ function renderHrmStaffPanel(data) {
         <td><span class="badge badge-blue">${escHrmHtml(s.role || "-")}</span><br><small style="color:#64748b;">${escHrmHtml(s.shift || "Full Day")}</small></td>
         <td><strong>₹${parseFloat(s.basicSalary || 0).toFixed(0)}</strong><br><small style="color:#64748b;">${escHrmHtml(s.salaryType || "Monthly Fixed")}</small></td>
         <td>${pfBadge || esicBadge ? `${pfBadge} ${esicBadge}` : '<small style="color:#94a3b8;">None</small>'}</td>
-        <td><small>${escHrmHtml(s.routeName || "-")}</small></td>
+        <td><small>${s.hubName ? "<strong>" + escHrmHtml(s.hubName) + "</strong><br>" : ""}${escHrmHtml(s.routeName || "-")}</small></td>
         <td><small>${escHrmHtml(s.bankUpi || "-")}</small></td>
         <td><span class="badge ${statusCls}">${escHrmHtml(s.status || "Active")}</span>${String(s.role||"").toLowerCase().includes("delivery") ? `<br><small style="color:${s.riderStatus==="Silent"?"#64748b":"#166534"};">${s.riderStatus==="Silent"?"🌙 Silent":"🟢 Live"}${String(s.dpin || s.pin || "").replace(/^\x27/, "").trim() ? " • PIN: "+escHrmHtml(String(s.dpin || s.pin || "").replace(/^\x27/, "").trim()) : " • No PIN"}</small>` : ""}</td>
         <td style="white-space:nowrap;">
@@ -154,7 +226,8 @@ function handleSaveHrmStaff(e) {
   const basicSalary = parseFloat(document.getElementById("hrmStaffSalary")?.value || "0") || 0;
   const joiningDate = document.getElementById("hrmStaffJoinDate")?.value || new Date().toISOString().slice(0, 10);
   const bankUpi = (document.getElementById("hrmStaffBank")?.value || "").trim();
-  const routeName = (document.getElementById("hrmStaffRoute")?.value || "").trim();
+  const hubName = (document.getElementById("hrmStaffHub")?.value || "").trim();
+  const routeName = (document.getElementById("hrmStaffRoute")?.value || "All").trim();
   const status = document.getElementById("hrmStaffStatus")?.value || "Active";
   const rawPin = (document.getElementById("hrmStaffPin")?.value || "").replace(/\D/g, "").slice(0, 4);
   if (rawPin && rawPin.length !== 4) {
@@ -178,7 +251,7 @@ function handleSaveHrmStaff(e) {
   const data = getHrmData();
   const item = {
     id, name, phone, role, shift, parentLedgerId, codLedgerId, salaryType, basicSalary, joiningDate, bankUpi,
-    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, routeName, status, dpin: pin, pin, riderStatus
+    pfApplicable, pfPct, uanNo, esicApplicable, esicPct, esicNo, hubName, routeName, status, dpin: pin, pin, riderStatus
   };
 
   if (oldId) {
@@ -235,7 +308,7 @@ function editHrmStaff(staffId) {
   document.getElementById("hrmStaffSalary").value = s.basicSalary || 0;
   document.getElementById("hrmStaffJoinDate").value = s.joiningDate || "";
   document.getElementById("hrmStaffBank").value = s.bankUpi || "";
-  document.getElementById("hrmStaffRoute").value = s.routeName || "";
+  populateHrmStaffHubDropdown(s.hubName || "", s.routeName || "All");
   document.getElementById("hrmStaffStatus").value = s.status || "Active";
   if (document.getElementById("hrmStaffPin")) document.getElementById("hrmStaffPin").value = String(s.dpin || s.pin || "").replace(/^\x27/, "").trim();
 
@@ -265,6 +338,7 @@ function cancelHrmStaffEdit() {
   document.getElementById("hrmStaffFormTitle").innerText = "Add / Edit Staff Member";
   document.getElementById("hrmSaveStaffBtn").innerText = "➕ Save Staff Member";
   document.getElementById("hrmCancelStaffBtn").style.display = "none";
+  populateHrmStaffHubDropdown("", "All");
 }
 
 async function deleteHrmStaff(staffId) {
@@ -985,7 +1059,7 @@ function getDeliveryBoysList() {
   return boys.length > 0 ? boys : active;
 }
 
-function assignOrderDeliveryMeta(orderId, field, value) {
+async function assignOrderDeliveryMeta(orderId, field, value) {
   const data = getHrmData();
   const idx = (data.onlineOrders || []).findIndex(o => String(o.id) === String(orderId));
   if (idx === -1) return;
@@ -993,40 +1067,75 @@ function assignOrderDeliveryMeta(orderId, field, value) {
   if (tickEl) {
     tickEl.textContent = "⏳";
     tickEl.className = "assign-tick-badge is-saving";
-    tickEl.title = "Saving assignment...";
+    tickEl.title = "Saving to Google Sheet...";
   }
   data.onlineOrders[idx][field] = value;
-  if (field === "deliveryBoy" && !data.onlineOrders[idx].routeName) {
-    const staff = data.staffDirectory.find(s => `${s.name} (${s.id})` === value || s.name === value);
-    if (staff && staff.routeName) data.onlineOrders[idx].routeName = staff.routeName;
-  }
-  saveAppData(data);
+  let matchedStaff = null;
   if (field === "deliveryBoy") {
-    renderOnlineOrdersTab();
-  } else {
-    setTimeout(() => {
-      const t2 = document.getElementById("assignTick_" + orderId);
-      const ordNow = (getHrmData().onlineOrders || []).find(o => String(o.id) === String(orderId));
-      if (t2) {
-        if (ordNow && ordNow.deliveryBoy) {
-          t2.textContent = "✓";
-          t2.className = "assign-tick-badge is-assigned";
-          t2.title = "Assigned & Saved";
-        } else {
-          t2.textContent = "";
-          t2.className = "assign-tick-badge is-empty";
-        }
-      }
-    }, 250);
+    matchedStaff = data.staffDirectory.find(s => `${s.name} (${s.id})` === value || String(s.name) === String(value)) || null;
+    data.onlineOrders[idx].deliveryBoyId = matchedStaff ? String(matchedStaff.id || "") : "";
+    if (!data.onlineOrders[idx].routeName && matchedStaff && matchedStaff.routeName) {
+      data.onlineOrders[idx].routeName = matchedStaff.routeName;
+    }
+  } else if (data.onlineOrders[idx].deliveryBoy) {
+    matchedStaff = data.staffDirectory.find(s => String(s.name) === String(data.onlineOrders[idx].deliveryBoy)) || null;
   }
-  if (field === "deliveryBoy" && value) {
-    const pickedBoy = data.staffDirectory.find(s => String(s.name) === String(value));
-    if (pickedBoy && pickedBoy.riderStatus === "Silent") {
-      showToast(`⚠️ Note: ${pickedBoy.name} is in Silent (Break) mode!`, "🌙");
-      return;
+
+  // Persist locally without triggering full-sheet race; use instant single-row Apps Script POST
+  safeSetStorage("dairy_erp_data", JSON.stringify(data));
+  window._adminPushLockUntil = Date.now() + 4500;
+
+  const ord = data.onlineOrders[idx];
+  const cfg = typeof getSyncConfig === "function" ? getSyncConfig() : { url: "" };
+  let serverSaved = false;
+  if (cfg && cfg.url) {
+    try {
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "assignOrderRider",
+          orderId: String(orderId),
+          deliveryBoy: String(ord.deliveryBoy || ""),
+          deliveryBoyId: String(ord.deliveryBoyId || (matchedStaff && matchedStaff.id) || ""),
+          routeName: String(ord.routeName || "")
+        })
+      });
+      const json = await res.json();
+      if (json && json.status === "success") {
+        serverSaved = true;
+        if (json.version && typeof lastKnownAdminSheetVersion !== "undefined") {
+          lastKnownAdminSheetVersion = String(json.version);
+        }
+      } else {
+        // Fallback to full sync if older deployment lacks assignOrderRider
+        if (typeof triggerAutoSync === "function") triggerAutoSync(data);
+        showToast(`⚠️ Sheet assign warning: ${(json && json.message) || "retrying via full sync"}`, "⚠️");
+      }
+    } catch (err) {
+      if (typeof triggerAutoSync === "function") triggerAutoSync(data);
     }
   }
-  showToast(`Order ${orderId} route/boy updated!`, "🚚");
+
+  if (field === "deliveryBoy") {
+    renderOnlineOrdersTab();
+  }
+  const t2 = document.getElementById("assignTick_" + orderId);
+  if (t2) {
+    if (ord.deliveryBoy) {
+      t2.textContent = serverSaved ? "✓" : "!";
+      t2.className = "assign-tick-badge " + (serverSaved ? "is-assigned" : "is-saving");
+      t2.title = serverSaved ? "Assigned & Confirmed in Google Sheet" : "Saved locally — syncing...";
+    } else {
+      t2.textContent = "";
+      t2.className = "assign-tick-badge is-empty";
+    }
+  }
+  if (field === "deliveryBoy" && value && matchedStaff && matchedStaff.riderStatus === "Silent") {
+    showToast(`⚠️ Note: ${matchedStaff.name} is in Silent (Break) mode! (Saved to Sheet)`, "🌙");
+    return;
+  }
+  showToast(serverSaved ? `✅ Order ${orderId} assigned & synced to Rider Portal!` : `Order ${orderId} updated!`, "🚚");
 }
 
 function assignSubDeliveryMeta(subId, field, value) {

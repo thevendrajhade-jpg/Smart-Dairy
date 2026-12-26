@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.24.2: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.24.3: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -1701,31 +1701,49 @@ function isShopUserBusy() {
   return openDrawers.some(id => document.getElementById(id)?.classList.contains("open"));
 }
 
+let _shopLastFullSyncAt = Date.now();
+let _isShopVersionChecking = false;
+
 async function checkShopSheetVersionAndSync() {
-  if (isShopPulling || document.hidden || isShopUserBusy()) return;
+  if (isShopPulling || _isShopVersionChecking || document.hidden || isShopUserBusy()) return;
+  _isShopVersionChecking = true;
   try {
     const baseUrl = (getSyncConfig().url || DEFAULT_GS_URL);
     const sep = baseUrl.includes("?") ? "&" : "?";
     const res = await fetch(`${baseUrl}${sep}action=getVersion&_t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
+    const now = Date.now();
+    const periodicDue = (now - _shopLastFullSyncAt) >= 60000;
     if (json && json.status === "success" && json.version) {
       const srvVer = String(json.version);
       if (!lastKnownShopSheetVersion) {
         lastKnownShopSheetVersion = srvVer;
         return;
       }
-      if (srvVer !== lastKnownShopSheetVersion) {
+      if (srvVer !== lastKnownShopSheetVersion || periodicDue) {
+        const changed = srvVer !== lastKnownShopSheetVersion;
         lastKnownShopSheetVersion = srvVer;
+        _shopLastFullSyncAt = now;
         await syncShopData(true);
-        showToast("Store & support updates synced!");
+        if (changed) showToast("Store & support updates synced!");
       }
     }
-  } catch (e) {}
+  } catch (e) {} finally {
+    _isShopVersionChecking = false;
+  }
+}
+
+function scheduleShopNextPoll() {
+  if (shopPollTimer) clearTimeout(shopPollTimer);
+  const ms = typeof getShopSyncIntervalMs === "function" ? getShopSyncIntervalMs() : 10000;
+  shopPollTimer = setTimeout(async () => {
+    await checkShopSheetVersionAndSync();
+    scheduleShopNextPoll();
+  }, ms);
 }
 
 function startShopAutoPolling() {
-  if (shopPollTimer) clearInterval(shopPollTimer);
-  shopPollTimer = setInterval(checkShopSheetVersionAndSync, 5000);
+  scheduleShopNextPoll();
 }
 
 window.addEventListener("focus", checkShopSheetVersionAndSync);
@@ -1741,15 +1759,14 @@ window.addEventListener("DOMContentLoaded", startShopAutoPolling);
 // V19 UPGRADE: 4-SECOND SMART AUTO-SYNC (WITH TAB VISIBILITY AUTO-PAUSE)
 // ============================================================================
 function getShopSyncIntervalMs() {
-  const val = parseInt(storeSettings.syncIntervalMs || "4000", 10);
-  return [4000, 10000, 20000].includes(val) ? val : 4000;
+  const val = parseInt(storeSettings.syncIntervalMs || "10000", 10);
+  return [5000, 8000, 10000, 15000, 20000].includes(val) ? Math.max(8000, val) : 10000;
 }
 
-let activeShopPollMs = 4000;
+let activeShopPollMs = 10000;
 startShopAutoPolling = function() {
   activeShopPollMs = getShopSyncIntervalMs();
-  if (shopPollTimer) clearInterval(shopPollTimer);
-  shopPollTimer = setInterval(checkShopSheetVersionAndSync, activeShopPollMs);
+  scheduleShopNextPoll();
 };
 
 const _v18ApplyStoreBranding = applyStoreBranding;
@@ -2253,7 +2270,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.24.2 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.24.3 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2433,7 +2450,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.24.2 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.24.3 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2593,7 +2610,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.24.2: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.24.3: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2945,7 +2962,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.24.2 BUYER PORTAL UI/UX ENGINE
+ * V31.24.3 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3467,7 +3484,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================================================
-// DAIRY MITRA BUYER PORTAL — V31.24.2 ENGINE
+// DAIRY MITRA BUYER PORTAL — V31.24.3 ENGINE
 // Solid BookMyShow GPS + Manual Dropdown + 5 Odisha Cities + Paused City UX +
 // Clean 2-Row Mobile Header + Vedaaz 7-Day Rolling Cart Chips + Holiday Lock +
 // 9:00 PM IST Cutoff (No Same-Day) + Prepaid Wallet + Admin-Only Postpaid + delivery_calendar
@@ -3696,7 +3713,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="v3124-gps-ico">🎯</span>
             <div style="text-align:left;flex:1;">
               <strong>Use my current location (GPS)</strong>
-              <small style="display:block;color:#64748b;">Auto-detect nearest Odisha hub${info.gpsRadiusEnabled ? " (" + info.gpsRadiusKm + " km radius)" : ""}</small>
+              <small style="display:block;color:#64748b;">Auto-detect nearest delivery hub${info.gpsRadiusEnabled ? " (" + info.gpsRadiusKm + " km radius)" : ""}</small>
             </div>
             <span style="font-size:1.1rem;color:#f97316;">›</span>
           </button>
@@ -3707,12 +3724,12 @@ document.addEventListener("DOMContentLoaded", () => {
             <select id="v3124CityDropdown" class="form-control" onchange="window._v3124PickCity(this.value)">
               ${allLocs.map(l => {
                 const paused = !isLocationActive(l);
-                return `<option value="${l.city}" ${paused ? "disabled" : ""} ${!paused && String(l.city) === String(defaultActiveCity) ? "selected" : ""}>${l.city}${paused ? " — ⏸️ Paused" : " (Odisha)"}</option>`;
+                return `<option value="${l.city}" ${paused ? "disabled" : ""} ${!paused && String(l.city) === String(defaultActiveCity) ? "selected" : ""}>${l.city}${paused ? " — ⏸️ Paused" : ""}</option>`;
               }).join("")}
             </select>
           </div>
 
-          <div class="v3124-or-divider"><span>POPULAR CITIES (ODISHA)</span></div>
+          <div class="v3124-or-divider"><span>POPULAR CITIES</span></div>
           <div class="v3124-city-grid" id="v3124CityGrid">
             ${allLocs.map(l => {
               const paused = !isLocationActive(l);

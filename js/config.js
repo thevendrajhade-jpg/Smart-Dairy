@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxYnHpg8AegMEsFM
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.24.2 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.24.3 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -136,11 +136,11 @@ var SHEET_HEADERS = {
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
   buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "walletBalance", "creditLimit", "city", "area", "pincode", "createdAt"],
-  onlineOrders: ["id", "date", "deliveryDate", "time", "buyerId", "buyerName", "buyerPhone", "city", "area", "pincode", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "walletDeducted", "orderSource", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "orderMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
+  onlineOrders: ["id", "date", "deliveryDate", "time", "buyerId", "buyerName", "buyerPhone", "city", "area", "pincode", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "walletDeducted", "orderSource", "deliveryBoy", "deliveryBoyId", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "orderMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
   subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "city", "area", "pincode", "productId", "productName", "unit", "qty", "rate", "frequency", "skipSundays", "customDaysJson", "overridesJson", "startDate", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault", "closingBalance", "createdAt", "updatedAt"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration", "staffId"],
-  staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus", "codLedgerId"],
+  staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "hubName", "routeName", "status", "dpin", "riderStatus", "codLedgerId"],
   staffAttendance: ["id", "date", "staffId", "status", "overtimeHours", "note"],
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
@@ -164,7 +164,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.24.2: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.24.3: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -183,7 +183,7 @@ var SEC_MAX_ATTEMPTS = 5;
 var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 // ============================================================================
-// V31.24.2: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// V31.24.3: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
 // ============================================================================
 function onOpen(e) {
   try {
@@ -419,7 +419,7 @@ function menuCleanLegacyCodDuplicatesWithBackup() {
 }
 
 // ============================================================================
-// V31.24.2: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// V31.24.3: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
 // ============================================================================
 function computeSha256Hex_(text) {
   var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
@@ -518,12 +518,28 @@ function getSecurityAuditLog_(ss, params) {
   return { status: "success", logs: recent, total: rows.length };
 }
 
+function ensureAdminPasscodesInStoreSettings_(ss) {
+  var fallback = [{ id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcodeHash: DEFAULT_ADMIN_SHA256 }];
+  try {
+    var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+    var raw = settings.adminPasscodesJson;
+    if (!raw || String(raw).trim() === "" || String(raw).trim() === "[]") {
+      settings.adminPasscodesJson = JSON.stringify(fallback);
+      writeKeyValue(ss, "Store_Settings", settings, { allowReplaceProtected: true });
+    }
+  } catch (e) {}
+  return fallback;
+}
+
 function getStoredAdminList_(ss) {
   var fallback = [{ id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcodeHash: DEFAULT_ADMIN_SHA256 }];
   try {
     var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
     var raw = settings.adminPasscodesJson;
-    if (!raw) return fallback;
+    if (!raw) {
+      ensureAdminPasscodesInStoreSettings_(ss);
+      return fallback;
+    }
     var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (!Array.isArray(parsed) || parsed.length === 0) return fallback;
     var cleaned = parsed.map(function(a) {
@@ -645,7 +661,7 @@ function saveAdminPasscodes_(ss, payload) {
   }
   var currentSettings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
   currentSettings.adminPasscodesJson = JSON.stringify(sanitized);
-  writeKeyValue(ss, "Store_Settings", currentSettings);
+  writeKeyValue(ss, "Store_Settings", currentSettings, { allowReplaceProtected: true });
   bumpSheetVersion();
   var actorName = String((payload && payload.actorName) || "Admin");
   var actorId = String((payload && payload.actorId) || "ADM");
@@ -767,8 +783,10 @@ function setupAllSheetHeaders() {
       if (ci !== -1) sd.getRange(2, ci + 1, sd.getLastRow() - 1, 1).setNumberFormat("@");
     });
   }
+  ensureDefaultServiceLocations_(ss);
+  ensureAdminPasscodesInStoreSettings_(ss);
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.24.2)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.24.3)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1034,7 +1052,7 @@ function doPost(e) {
 
     if (action === "syncAll") {
       var data = payload.data || {};
-      // V31.24.2 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
+      // V31.24.3 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
       var coreIncomingCount =
         (Array.isArray(data.members) ? data.members.length : 0) +
         (Array.isArray(data.milkCollections) ? data.milkCollections.length : 0) +
@@ -1234,7 +1252,7 @@ function doPost(e) {
     }
 
     if (action === "placeOrder" && payload.order) {
-      // V31.24.2: Server-side Paused City Guard (Service_Locations)
+      // V31.24.3: Server-side Paused City Guard (Service_Locations)
       var reqCity = String(payload.order.city || "").trim();
       if (reqCity) {
         var allSvcLocs = ensureDefaultServiceLocations_(ss);
@@ -1251,7 +1269,7 @@ function doPost(e) {
           }
         }
       }
-      // V31.24.2: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
+      // V31.24.3: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
       var cutoffMeta = getCutoffMetaIst_(ss, payload.order.city || "");
       var reqDelDate = String(payload.order.deliveryDate || "").slice(0, 10);
       if (!reqDelDate || reqDelDate < cutoffMeta.earliestDeliveryDate) {
@@ -1483,9 +1501,10 @@ function doPost(e) {
     }
 
     // ========================================================================
-    // V31.24.2 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
+    // V31.24.3 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
     // ========================================================================
     if (action === "saveServiceLocation" && payload.location) {
+      ensureDefaultServiceLocations_(ss);
       var loc = payload.location;
       loc.id = loc.id || ("LOC-" + Date.now());
       loc.state = loc.state || "Odisha";
@@ -1496,7 +1515,39 @@ function doPost(e) {
       if (Array.isArray(loc.areasJson)) loc.areasJson = JSON.stringify(loc.areasJson);
       if (Array.isArray(loc.pincodesJson)) loc.pincodesJson = JSON.stringify(loc.pincodesJson);
       upsertRow(ss, "Service_Locations", SHEET_HEADERS.serviceLocations, "id", loc);
-      return jsonResponse({ status: "success", action: "saveServiceLocation", location: loc, version: bumpSheetVersion() });
+      return jsonResponse({
+        status: "success",
+        action: "saveServiceLocation",
+        location: loc,
+        serviceLocations: sheetToObjects(ss.getSheetByName("Service_Locations")),
+        version: bumpSheetVersion()
+      });
+    }
+
+    if (action === "assignOrderRider" && payload.orderId) {
+      var oidAssign = String(payload.orderId || "").trim();
+      var boyName = String(payload.deliveryBoy || "").trim();
+      var boyId = String(payload.deliveryBoyId || "").trim();
+      var rName = payload.routeName !== undefined ? String(payload.routeName || "").trim() : null;
+      ensureSheetHeader(ss, "Online_Orders", "deliveryBoy");
+      ensureSheetHeader(ss, "Online_Orders", "deliveryBoyId");
+      ensureSheetHeader(ss, "Online_Orders", "routeName");
+      ensureSheetHeader(ss, "Online_Orders", "updatedAt");
+      updateFieldById(ss, "Online_Orders", "id", oidAssign, "deliveryBoy", boyName);
+      updateFieldById(ss, "Online_Orders", "id", oidAssign, "deliveryBoyId", boyId);
+      if (rName !== null) {
+        updateFieldById(ss, "Online_Orders", "id", oidAssign, "routeName", rName);
+      }
+      updateFieldById(ss, "Online_Orders", "id", oidAssign, "updatedAt", getNowIstGs());
+      return jsonResponse({
+        status: "success",
+        action: "assignOrderRider",
+        orderId: oidAssign,
+        deliveryBoy: boyName,
+        deliveryBoyId: boyId,
+        routeName: rName,
+        version: bumpSheetVersion()
+      });
     }
 
     if (action === "deleteServiceLocation" && payload.locationId) {
@@ -1640,12 +1691,37 @@ function sheetToKeyValue(sheet) {
   return obj;
 }
 
-function writeKeyValue(ss, sheetName, obj) {
+function writeKeyValue(ss, sheetName, obj, opts) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  var allowReplaceProtected = Boolean(opts && opts.allowReplaceProtected === true);
+  var merged = {};
+  if (sheetName === "Store_Settings") {
+    var existing = sheetToKeyValue(sheet);
+    Object.keys(existing).forEach(function(ek) {
+      merged[ek] = existing[ek];
+    });
+  }
+  Object.keys(obj || {}).forEach(function(k) {
+    if (sheetName === "Store_Settings" && k === "adminPasscodesJson" && !allowReplaceProtected) {
+      var incomingRaw = String(obj[k] || "").trim();
+      var existingRaw = String(merged[k] || "").trim();
+      if (existingRaw && existingRaw !== "[]") {
+        return; // Keep existing protected adminPasscodesJson unless saved via saveAdminPasscodes
+      }
+      if (!incomingRaw || incomingRaw === "[]") return;
+    }
+    merged[k] = obj[k];
+  });
+  if (sheetName === "Store_Settings") {
+    var finalAdm = String(merged.adminPasscodesJson || "").trim();
+    if (!finalAdm || finalAdm === "[]") {
+      merged.adminPasscodesJson = JSON.stringify([{ id: "ADM-1", name: "Dairy Admin", role: "Owner / Admin", passcodeHash: DEFAULT_ADMIN_SHA256 }]);
+    }
+  }
   sheet.clearContents();
   var rows = [["key", "value"]];
-  Object.keys(obj).forEach(function(k) {
-    var val = obj[k];
+  Object.keys(merged).forEach(function(k) {
+    var val = merged[k];
     if (typeof val === "object" && val !== null) val = JSON.stringify(val);
     rows.push([k, (val !== undefined && val !== null) ? val : ""]);
   });
@@ -1654,12 +1730,12 @@ function writeKeyValue(ss, sheetName, obj) {
 
 function writeObjects(ss, sheetName, headers, list, opts) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
-  // V31.24.2 PERMANENT EMPTY-SHEET WIPE PROTECTION:
+  // V31.24.3 PERMANENT EMPTY-SHEET WIPE PROTECTION:
   // Never wipe a populated Google Sheet tab with an empty array [] unless opts.forceWipe === true
   var forceWipe = Boolean(opts && opts.forceWipe === true);
   if (!forceWipe && (!list || list.length === 0) && sheet.getLastRow() > 1) {
     try {
-      Logger.log("V31.24.2 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
+      Logger.log("V31.24.3 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
     } catch (logErr) {}
     return;
   }
@@ -2101,7 +2177,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.24.2: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.24.3: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -2456,7 +2532,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.24.2: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.24.3: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -2570,10 +2646,12 @@ function authenticateRider(ss, phone, pin) {
 
 function isOrderAssignedToRider(order, rider) {
   if (!order || !rider) return false;
-  var db = String(order.deliveryBoy || "").trim().toLowerCase();
-  if (!db) return false;
   var rName = String(rider.name || "").trim().toLowerCase();
   var rId = String(rider.id || "").trim().toLowerCase();
+  var dbId = String(order.deliveryBoyId || "").trim().toLowerCase();
+  if (rId && dbId && dbId === rId) return true;
+  var db = String(order.deliveryBoy || "").trim().toLowerCase();
+  if (!db) return false;
   if (rName && (db === rName || db.indexOf(rName) !== -1)) return true;
   if (rId && db.indexOf(rId) !== -1) return true;
   return false;
@@ -2697,7 +2775,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.24.2: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.24.3: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -3123,7 +3201,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.24.2: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.24.3: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -3166,7 +3244,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.24.2: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.24.3: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
@@ -3220,7 +3298,7 @@ function backfillMissingVerifiedDepositJes() {
 
 
 // ============================================================================
-// V31.24.2 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
+// V31.24.3 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
 // ============================================================================
 function getDefaultOdishaLocations_() {
   var nowIst = getNowIstGs();
@@ -3589,7 +3667,7 @@ function setupNightlySubscriptionTrigger() {
     .nearMinute(30)
     .inTimezone("Asia/Kolkata")
     .create();
-  Logger.log("V31.24.2 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
+  Logger.log("V31.24.3 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
 }
 
 function runNightlySubscriptionEngine() {

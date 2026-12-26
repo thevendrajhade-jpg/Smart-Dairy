@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Delivery Boy Portal — Dairy Mitra</title>
-  <link rel="stylesheet" href="../css/delivery.css">
+  <link rel="stylesheet" href="../css/delivery.css?v=31.24.3">
   <link rel="icon" type="image/png" sizes="192x192" href="../images/icon-192x192.png">
 </head>
 <body>
@@ -68,6 +68,7 @@
             </div>
             <div class="pill-group" role="group" aria-label="Date Range">
               <button type="button" class="pill" id="btnToday" onclick="setDatePreset('today')">Today</button>
+              <button type="button" class="pill" id="btnTomorrow" onclick="setDatePreset('tomorrow')">Tomorrow</button>
               <button type="button" class="pill active" id="btnAllDates" onclick="setDatePreset('all')">All Dates</button>
             </div>
           </div>
@@ -265,8 +266,8 @@
   <!-- TOAST -->
   <div id="riderToast" class="toast"></div>
 
-  <script src="../js/config.js"></script>
-  <script src="../js/delivery.js"></script>
+  <script src="../js/config.js?v=31.24.3"></script>
+  <script src="../js/delivery.js?v=31.24.3"></script>
 
   <!-- V31.14: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="deliveryScrollFloat" class="delivery-scroll-float no-print" aria-label="Quick scroll controls">
