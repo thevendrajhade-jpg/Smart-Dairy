@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.24.1: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.24.2: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -2253,7 +2253,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.24.1 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.24.2 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2388,12 +2388,14 @@ function openProductDetailModal(itemId) {
   if (copyBtn) copyBtn.onclick = () => copyProductDirectLink(prod.id);
 
   modal.classList.add("open");
+  if (document.body) document.body.classList.add("modal-scroll-lock");
   return true;
 }
 
 function closeProductDetailModal() {
   const modal = document.getElementById("productDetailModal");
   if (modal) modal.classList.remove("open");
+  if (document.body) document.body.classList.remove("modal-scroll-lock");
 }
 
 function checkDeepLinkProduct(searchOverride) {
@@ -2431,7 +2433,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.24.1 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.24.2 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2591,7 +2593,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.24.1: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.24.2: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2943,7 +2945,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.24.1 BUYER PORTAL UI/UX ENGINE
+ * V31.24.2 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3465,9 +3467,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================================================
-// DAIRY MITRA BUYER PORTAL — V31.24.1 ENGINE
-// BookMyShow-Style GPS + Manual Dropdown + 5 Odisha Cities +
-// Vedaaz-Style Cart Auto-Date Pill + 7-Day Rolling Date Chips + Holiday Lock +
+// DAIRY MITRA BUYER PORTAL — V31.24.2 ENGINE
+// Solid BookMyShow GPS + Manual Dropdown + 5 Odisha Cities + Paused City UX +
+// Clean 2-Row Mobile Header + Vedaaz 7-Day Rolling Cart Chips + Holiday Lock +
 // 9:00 PM IST Cutoff (No Same-Day) + Prepaid Wallet + Admin-Only Postpaid + delivery_calendar
 // ============================================================================
 (function () {
@@ -3556,11 +3558,25 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
-  function getActiveLocations() {
-    const list = (window.v3124State.serviceLocations && window.v3124State.serviceLocations.length)
+  function getAllLocations() {
+    return (window.v3124State.serviceLocations && window.v3124State.serviceLocations.length)
       ? window.v3124State.serviceLocations : DEFAULT_ODISHA_LOCATIONS;
-    return list.filter(l => String(l.status || "Active").toLowerCase() === "active");
   }
+
+  function isLocationActive(loc) {
+    return Boolean(loc && String(loc.status || "Active").trim().toLowerCase() === "active");
+  }
+
+  function getActiveLocations() {
+    return getAllLocations().filter(isLocationActive);
+  }
+
+  function isCityPaused(cityName) {
+    if (!cityName) return false;
+    const found = getAllLocations().find(l => String(l.city || "").trim().toLowerCase() === String(cityName).trim().toLowerCase());
+    return Boolean(found && !isLocationActive(found));
+  }
+  window.isDairyCityPaused = isCityPaused;
 
   function getSelectedLocation() {
     try {
@@ -3572,7 +3588,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setSelectedLocation(locObj) {
     try { localStorage.setItem("dairy_selected_location_v3124", JSON.stringify(locObj)); } catch (e) {}
-    updateLocationHeaderPill();
     renderCutoffBanner();
     renderVedaazCartDateStrip();
   }
@@ -3596,7 +3611,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let cutoffTime = (typeof storeSettings !== "undefined" && storeSettings && storeSettings.orderCutoffTime)
       ? String(storeSettings.orderCutoffTime).trim() : "21:00";
     if (sel && sel.city) {
-      const found = getActiveLocations().find(l => String(l.city).toLowerCase() === String(sel.city).toLowerCase());
+      const found = getAllLocations().find(l => String(l.city).toLowerCase() === String(sel.city).toLowerCase());
       if (found && found.cutoffTime) cutoffTime = String(found.cutoffTime).trim();
     }
     if (!/^\d{2}:\d{2}$/.test(cutoffTime)) cutoffTime = "21:00";
@@ -3649,26 +3664,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return window.v3124State.selectedDeliveryDate;
   }
 
-  // 1. BOOKMYSHOW + VEDAAZ HYBRID LOCATION MODAL (GPS + SEARCH/DROPDOWN + 5 ODISHA CITIES + CONFIRM)
-  function updateLocationHeaderPill() {
-    const sel = getSelectedLocation();
-    let pill = document.getElementById("v3124LocationPill");
-    const hdrActions = document.querySelector(".header-actions");
-    if (!pill && hdrActions) {
-      pill = document.createElement("button");
-      pill.id = "v3124LocationPill";
-      pill.type = "button";
-      pill.className = "btn btn-outline btn-sm v3124-loc-pill";
-      pill.onclick = () => openLocationGateModal(true);
-      hdrActions.insertBefore(pill, hdrActions.firstChild);
-    }
-    if (pill) {
-      pill.innerHTML = sel && sel.city
-        ? `📍 <span>${sel.city}${sel.area ? " • " + sel.area : ""}</span> ▾`
-        : `📍 <span>Set Location</span> ▾`;
-    }
-  }
-
+  // 1. BOOKMYSHOW + VEDAAZ HYBRID LOCATION MODAL (SOLID WHITE CARD + PAUSED CITY UX)
   function openLocationGateModal(allowClose) {
     let modal = document.getElementById("v3124LocationModal");
     if (!modal) {
@@ -3677,9 +3673,12 @@ document.addEventListener("DOMContentLoaded", () => {
       modal.className = "modal-backdrop v3124-loc-backdrop";
       document.body.appendChild(modal);
     }
-    const locs = getActiveLocations();
+    const allLocs = getAllLocations();
+    const activeLocs = getActiveLocations();
     const sel = getSelectedLocation() || {};
-    const selectedCity = sel.city || (locs[0] ? locs[0].city : "Bhubaneswar");
+    const defaultActiveCity = (sel.city && !isCityPaused(sel.city))
+      ? sel.city
+      : (activeLocs[0] ? activeLocs[0].city : "");
     const info = getCutoffInfo();
 
     modal.innerHTML = `
@@ -3706,18 +3705,25 @@ document.addEventListener("DOMContentLoaded", () => {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
             <input type="text" id="v3124CitySearchInp" class="form-control" placeholder="🔍 Search city or PIN..." oninput="window._v3124FilterCities(this.value)">
             <select id="v3124CityDropdown" class="form-control" onchange="window._v3124PickCity(this.value)">
-              ${locs.map(l => `<option value="${l.city}" ${String(l.city) === String(selectedCity) ? "selected" : ""}>${l.city} (Odisha)</option>`).join("")}
+              ${allLocs.map(l => {
+                const paused = !isLocationActive(l);
+                return `<option value="${l.city}" ${paused ? "disabled" : ""} ${!paused && String(l.city) === String(defaultActiveCity) ? "selected" : ""}>${l.city}${paused ? " — ⏸️ Paused" : " (Odisha)"}</option>`;
+              }).join("")}
             </select>
           </div>
 
           <div class="v3124-or-divider"><span>POPULAR CITIES (ODISHA)</span></div>
           <div class="v3124-city-grid" id="v3124CityGrid">
-            ${locs.map(l => `
-              <button type="button" class="v3124-city-chip ${String(l.city) === String(selectedCity) ? "active" : ""}" data-city="${l.city}" data-pins="${safeParseArr(l.pincodesJson).join(",")}" onclick="window._v3124PickCity('${String(l.city).replace(/'/g, "\\'")}')">
-                <span class="v3124-city-dot"></span>
-                <strong>${l.city}</strong>
-              </button>
-            `).join("")}
+            ${allLocs.map(l => {
+              const paused = !isLocationActive(l);
+              return `
+                <button type="button" class="v3124-city-chip ${!paused && String(l.city) === String(defaultActiveCity) ? "active" : ""} ${paused ? "paused" : ""}" data-city="${l.city}" data-paused="${paused ? "1" : "0"}" data-pins="${safeParseArr(l.pincodesJson).join(",")}" ${paused ? "disabled title='Delivery temporarily paused in " + l.city + "'" : ""} onclick="window._v3124PickCity('${String(l.city).replace(/'/g, "\\'")}')">
+                  <span class="v3124-city-dot"></span>
+                  <strong>${l.city}</strong>
+                  ${paused ? `<span class="v3124-paused-pill">⏸️ Paused</span>` : ""}
+                </button>
+              `;
+            }).join("")}
           </div>
 
           <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -3731,18 +3737,22 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
           </div>
 
-          <button type="button" class="v3124-confirm-cta" onclick="window._v3124ConfirmLocation()">📍 Confirm &amp; Continue</button>
+          <button type="button" id="v3124ConfirmLocBtn" class="v3124-confirm-cta" ${activeLocs.length === 0 ? "disabled" : ""} onclick="window._v3124ConfirmLocation()">
+            ${activeLocs.length === 0 ? "⏸️ All Cities Temporarily Paused" : "📍 Confirm &amp; Continue"}
+          </button>
         </div>
       </div>
     `;
     modal.style.display = "flex";
-    window._v3124PickCity(selectedCity, sel.area || "");
+    if (document.body) document.body.classList.add("modal-scroll-lock");
+    if (defaultActiveCity) window._v3124PickCity(defaultActiveCity, sel.area || "");
   }
   window.openLocationGateModal = openLocationGateModal;
 
   window.closeLocationGateModal = function () {
     const m = document.getElementById("v3124LocationModal");
     if (m) m.style.display = "none";
+    if (document.body) document.body.classList.remove("modal-scroll-lock");
   };
 
   window._v3124FilterCities = function (q) {
@@ -3766,22 +3776,30 @@ document.addEventListener("DOMContentLoaded", () => {
       pos => {
         const uLat = pos.coords.latitude;
         const uLng = pos.coords.longitude;
-        const locs = getActiveLocations();
-        let bestCity = null;
+        const allLocs = getAllLocations();
+        const activeLocs = getActiveLocations();
+        let bestLoc = null;
         let bestDist = Infinity;
-        locs.forEach(l => {
+        allLocs.forEach(l => {
           const coord = ODISHA_COORDS[l.city];
           if (!coord) return;
           const d = haversineKm(uLat, uLng, coord.lat, coord.lng);
-          if (d < bestDist) { bestDist = d; bestCity = l.city; }
+          if (d < bestDist) { bestDist = d; bestLoc = l; }
         });
-        if (bestCity && (!info.gpsRadiusEnabled || bestDist <= info.gpsRadiusKm)) {
-          window._v3124PickCity(bestCity);
-          if (msgEl) { msgEl.style.color = "#059669"; msgEl.textContent = `✅ Detected: ${bestCity} (${bestDist.toFixed(1)} km from hub)`; }
+        if (bestLoc && (!info.gpsRadiusEnabled || bestDist <= info.gpsRadiusKm)) {
+          if (!isLocationActive(bestLoc)) {
+            if (msgEl) {
+              msgEl.style.color = "#c2410c";
+              msgEl.textContent = `⏸️ ${bestLoc.city} me delivery abhi temporarily paused hai. Kripya koi active city chunein.`;
+            }
+            return;
+          }
+          window._v3124PickCity(bestLoc.city);
+          if (msgEl) { msgEl.style.color = "#059669"; msgEl.textContent = `✅ Detected: ${bestLoc.city} (${bestDist.toFixed(1)} km from hub)`; }
         } else {
           if (msgEl) {
             msgEl.style.color = "#b45309";
-            msgEl.textContent = `Abhi hum ${locs.map(x => x.city).join(", ")} (${info.gpsRadiusKm} km radius) me deliver karte hain — neeche se city select karein.`;
+            msgEl.textContent = `Abhi hum ${activeLocs.map(x => x.city).join(", ")} (${info.gpsRadiusKm} km radius) me deliver karte hain — neeche se city select karein.`;
           }
         }
       },
@@ -3793,9 +3811,8 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   window._v3124PickCity = function (cityName, preArea) {
-    const locs = getActiveLocations();
-    const loc = locs.find(l => String(l.city) === String(cityName)) || locs[0];
-    if (!loc) return;
+    const loc = getAllLocations().find(l => String(l.city) === String(cityName));
+    if (!loc || !isLocationActive(loc)) return;
     document.querySelectorAll("#v3124CityGrid .v3124-city-chip").forEach(btn => {
       btn.classList.toggle("active", btn.getAttribute("data-city") === loc.city);
     });
@@ -3814,7 +3831,11 @@ document.addEventListener("DOMContentLoaded", () => {
   window._v3124ConfirmLocation = function () {
     const activeBtn = document.querySelector("#v3124CityGrid .v3124-city-chip.active");
     const ddVal = document.getElementById("v3124CityDropdown")?.value;
-    const city = (activeBtn ? activeBtn.getAttribute("data-city") : ddVal) || "Bhubaneswar";
+    const city = (activeBtn ? activeBtn.getAttribute("data-city") : ddVal) || "";
+    if (!city || isCityPaused(city)) {
+      if (typeof showToast === "function") showToast("⏸️ Yeh city abhi paused hai — kripya koi active city chunein.");
+      return;
+    }
     const area = (document.getElementById("v3124AreaSelect")?.value || "").trim();
     const pincode = (document.getElementById("v3124PinInput")?.value || "").trim();
     setSelectedLocation({ state: "Odisha", city, area, pincode });
@@ -3822,8 +3843,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof showToast === "function") showToast(`📍 Location confirmed: ${city}${area ? " (" + area + ")" : ""}`);
   };
 
-  // 2. LIVE 9:00 PM IST CUTOFF BANNER (NO SAME-DAY)
+  // 2. CLEAN 2-ROW MOBILE HEADER: CLICKABLE LOCATION PILL + LIVE 9 PM IST CUTOFF BAR
   function renderCutoffBanner() {
+    // Ensure no legacy duplicate location pill remains inside Row 1 .header-actions
+    const legacyPill = document.getElementById("v3124LocationPill");
+    if (legacyPill) legacyPill.remove();
+
     let banner = document.getElementById("v3124CutoffBanner");
     const header = document.querySelector("header.header");
     if (!banner && header) {
@@ -3835,22 +3860,31 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!banner) return;
     const info = getCutoffInfo();
     const sel = getSelectedLocation();
-    const cityTag = sel && sel.city ? `<span>📍 <strong>${sel.city}</strong></span>` : "";
+    const cityLabel = sel && sel.city ? `${sel.city}${sel.area ? " • " + sel.area : ""}` : "Set Location";
+    const locBtnHtml = `<button type="button" id="v3124BannerLocBtn" class="v3124-banner-loc-btn" onclick="openLocationGateModal(true)">📍 <span>${cityLabel}</span> ▾</button>`;
+
+    if (sel && sel.city && isCityPaused(sel.city)) {
+      banner.className = "v3124-cutoff-banner paused-city";
+      banner.innerHTML = `${locBtnHtml} <span>⚠️ Delivery in <strong>${sel.city}</strong> is temporarily paused. <button type="button" class="v3124-inline-switch-btn" onclick="openLocationGateModal(true)">Change City</button></span>`;
+      return;
+    }
     if (!info.isPastCutoff) {
       const hrs = Math.floor(info.minsLeft / 60);
       const mins = info.minsLeft % 60;
       banner.className = "v3124-cutoff-banner open";
-      banner.innerHTML = `${cityTag} <span>⏰ Order before <strong>${info.cutoffLabel} IST</strong> for <strong>${formatLongDate(info.earliestDeliveryDate)}</strong> Morning Delivery <em>(${hrs}h ${mins}m left • No Same-Day)</em></span>`;
+      banner.innerHTML = `${locBtnHtml} <span>⏰ Order before <strong>${info.cutoffLabel} IST</strong> for <strong>${formatLongDate(info.earliestDeliveryDate)}</strong> <em>(${hrs}h ${mins}m left • No Same-Day)</em></span>`;
     } else {
       banner.className = "v3124-cutoff-banner locked";
-      banner.innerHTML = `${cityTag} <span>🔒 <strong>${info.cutoffLabel} Cutoff Passed</strong> — Orders open from <strong>${formatLongDate(info.earliestDeliveryDate)}</strong> onward (No Same-Day)</span>`;
+      banner.innerHTML = `${locBtnHtml} <span>🔒 <strong>${info.cutoffLabel} Cutoff Passed</strong> — Orders open from <strong>${formatLongDate(info.earliestDeliveryDate)}</strong> (No Same-Day)</span>`;
     }
   }
 
-  // 3. VEDAAZ-STYLE MY CART AUTO-DATE PILL + 7-DAY ROLLING CHIPS + PER-ITEM DATE SYNC
+  // 3. VEDAAZ-STYLE MY CART AUTO-DATE PILL + 7-DAY ROLLING CHIPS + PAUSED CITY CHECKOUT GUARD
   function renderVedaazCartDateStrip() {
     const cartList = document.getElementById("cartItemsList");
     if (!cartList) return;
+    const sel = getSelectedLocation();
+    const cityPaused = Boolean(sel && sel.city && isCityPaused(sel.city));
     const chosenIso = ensureSelectedDeliveryDate();
     const longLabel = formatLongDate(chosenIso);
     const dates = getRollingAdvanceDates();
@@ -3863,27 +3897,47 @@ document.addEventListener("DOMContentLoaded", () => {
       wrap.className = "v3124-cart-date-wrap";
       cartList.insertAdjacentElement("beforebegin", wrap);
     }
-    wrap.innerHTML = `
-      <div class="v3124-vedaaz-pill">
-        <span>📅 Delivering on <strong>${longLabel}</strong></span>
-        <small style="opacity:0.85;">(No Same-Day • ${info.advanceOrderDays}-Day Advance)</small>
-      </div>
-      <div class="v3124-date-chips-row" role="listbox" aria-label="Select Delivery Date">
-        ${dates.map(d => {
-          const p = formatChipDate(d.iso);
-          const isSel = d.iso === chosenIso;
-          return `
-            <button type="button" class="v3124-date-chip ${isSel ? "active" : ""} ${d.isHoliday ? "holiday" : ""}" ${d.isHoliday ? "disabled title='" + d.holidayTitle + "'" : ""} onclick="window._v3124SelectCartDate('${d.iso}')">
-              <span class="dc-dow">${p.dow}</span>
-              <strong class="dc-day">${p.day} ${p.mon}</strong>
-              ${d.isHoliday ? `<span class="dc-tag hol">Holiday</span>` : (d.isFirst ? `<span class="dc-tag">Earliest</span>` : "")}
-            </button>
-          `;
-        }).join("")}
-      </div>
-    `;
 
-    // Sync "📅 Delivering on <Long Date>" right under every cart item!
+    if (cityPaused) {
+      wrap.innerHTML = `
+        <div class="v3124-paused-cart-alert">
+          <div>⏸️ <strong>${sel.city}</strong> me delivery abhi temporarily paused hai. Order place karne ke liye active city chunein.</div>
+          <button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="closeCartDrawer(); openLocationGateModal(true);">📍 Change City</button>
+        </div>
+      `;
+    } else {
+      wrap.innerHTML = `
+        <div class="v3124-vedaaz-pill">
+          <span>📅 Delivering on <strong>${longLabel}</strong></span>
+          <small style="opacity:0.85;">(No Same-Day • ${info.advanceOrderDays}-Day Advance)</small>
+        </div>
+        <div class="v3124-date-chips-row" role="listbox" aria-label="Select Delivery Date">
+          ${dates.map(d => {
+            const p = formatChipDate(d.iso);
+            const isSel = d.iso === chosenIso;
+            return `
+              <button type="button" class="v3124-date-chip ${isSel ? "active" : ""} ${d.isHoliday ? "holiday" : ""}" ${d.isHoliday ? "disabled title='" + d.holidayTitle + "'" : ""} onclick="window._v3124SelectCartDate('${d.iso}')">
+                <span class="dc-dow">${p.dow}</span>
+                <strong class="dc-day">${p.day} ${p.mon}</strong>
+                ${d.isHoliday ? `<span class="dc-tag hol">Holiday</span>` : (d.isFirst ? `<span class="dc-tag">Earliest</span>` : "")}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    const placeBtn = document.getElementById("placeOrderBtn");
+    if (placeBtn) {
+      if (cityPaused) {
+        placeBtn.disabled = true;
+        placeBtn.textContent = `⏸️ Delivery Paused in ${sel.city} — Change City`;
+      } else {
+        placeBtn.disabled = false;
+        placeBtn.textContent = (typeof tShop === "function") ? tShop("✅ Place Order", "✅ ऑर्डर कन्फ़र्म करें") : "✅ Place Order";
+      }
+    }
+
     cartList.querySelectorAll(".cart-item").forEach(row => {
       let tag = row.querySelector(".v3124-item-del-date");
       if (!tag) {
@@ -3892,10 +3946,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const firstDiv = row.querySelector("div");
         if (firstDiv) firstDiv.appendChild(tag);
       }
-      if (tag) tag.innerHTML = `📅 Delivering on ${longLabel}`;
+      if (tag) tag.innerHTML = cityPaused ? `⏸️ Delivery paused in ${sel.city}` : `📅 Delivering on ${longLabel}`;
     });
 
-    // Enforce Prepaid Wallet (default) + Cashfree + Admin-Only Postpaid + COD switch on #checkoutPayment
     const paySel = document.getElementById("checkoutPayment") || document.getElementById("checkoutPaymentMode");
     if (paySel) enforceCheckoutPaymentOptions(paySel);
   }
@@ -4109,7 +4162,6 @@ document.addEventListener("DOMContentLoaded", () => {
       m = document.createElement("div");
       m.id = "v3124DayOverrideModal";
       m.className = "modal-backdrop";
-      m.style.zIndex = "2150";
       document.body.appendChild(m);
     }
     m.innerHTML = `
@@ -4174,41 +4226,54 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function installHooks() {
-    if (typeof renderAccountView === "function" && !renderAccountView._v31241Wrapped) {
+    if (typeof placeOnlineOrder === "function" && !placeOnlineOrder._v31242Wrapped) {
+      const basePlaceOrder = placeOnlineOrder;
+      window.placeOnlineOrder = function () {
+        const sel = getSelectedLocation();
+        if (sel && sel.city && isCityPaused(sel.city)) {
+          if (typeof showToast === "function") showToast(`⏸️ Delivery in ${sel.city} is temporarily paused. Please change city.`);
+          openLocationGateModal(true);
+          return;
+        }
+        return basePlaceOrder.apply(this, arguments);
+      };
+      window.placeOnlineOrder._v31242Wrapped = true;
+    }
+    if (typeof renderAccountView === "function" && !renderAccountView._v31242Wrapped) {
       const baseAcct = renderAccountView;
       window.renderAccountView = function () {
         baseAcct.apply(this, arguments);
         renderBuyerWalletBox();
       };
-      window.renderAccountView._v31241Wrapped = true;
+      window.renderAccountView._v31242Wrapped = true;
     }
-    if (typeof renderSubscriptionsView === "function" && !renderSubscriptionsView._v31241Wrapped) {
+    if (typeof renderSubscriptionsView === "function" && !renderSubscriptionsView._v31242Wrapped) {
       const baseSub = renderSubscriptionsView;
       window.renderSubscriptionsView = function () {
         baseSub.apply(this, arguments);
         renderSmartDeliveryCalendar();
       };
-      window.renderSubscriptionsView._v31241Wrapped = true;
+      window.renderSubscriptionsView._v31242Wrapped = true;
     }
-    if (typeof renderCartDrawer === "function" && !renderCartDrawer._v31241Wrapped) {
+    if (typeof renderCartDrawer === "function" && !renderCartDrawer._v31242Wrapped) {
       const baseCartRender = renderCartDrawer;
       window.renderCartDrawer = function () {
         baseCartRender.apply(this, arguments);
         renderVedaazCartDateStrip();
       };
-      window.renderCartDrawer._v31241Wrapped = true;
+      window.renderCartDrawer._v31242Wrapped = true;
     }
-    if (typeof openCartDrawer === "function" && !openCartDrawer._v31241Wrapped) {
+    if (typeof openCartDrawer === "function" && !openCartDrawer._v31242Wrapped) {
       const baseCartOpen = openCartDrawer;
       window.openCartDrawer = function () {
         baseCartOpen.apply(this, arguments);
         setTimeout(renderVedaazCartDateStrip, 25);
       };
-      window.openCartDrawer._v31241Wrapped = true;
+      window.openCartDrawer._v31242Wrapped = true;
     }
 
     const origFetch = window.fetch;
-    if (origFetch && !origFetch._v31241Wrapped) {
+    if (origFetch && !origFetch._v31242Wrapped) {
       window.fetch = async function (input, init) {
         try {
           if (init && typeof init.body === "string" && init.body.includes('"placeOrder"')) {
@@ -4246,13 +4311,12 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
         return res;
       };
-      window.fetch._v31241Wrapped = true;
+      window.fetch._v31242Wrapped = true;
     }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     installHooks();
-    updateLocationHeaderPill();
     renderCutoffBanner();
     setInterval(renderCutoffBanner, 60000);
     if (!getSelectedLocation()) {
