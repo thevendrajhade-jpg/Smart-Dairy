@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.24 (Sheet Sync)",
+        footerVer: "संस्करण: v31.24.1 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.24 (Sheet Sync)",
+        footerVer: "Version: v31.24.1 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -635,7 +635,7 @@
       safeSetStorage("dairy_erp_gs_auto", autoSync ? "true" : "false");
       updateSyncBadge();
       if (url) {
-        // V31.24 EMPTY-SHEET PROTECTION: Always PULL from Google Sheet first when saving URL!
+        // V31.24.1 EMPTY-SHEET PROTECTION: Always PULL from Google Sheet first when saving URL!
         pullFromGoogleSheet(false);
       } else {
         showToast(getCurrentLang() === "en" ? "Sync settings saved (Local mode)" : "सेटिंग्स सेव हो गईं (Local मोड)", "⚙️");
@@ -658,7 +658,7 @@
         return;
       }
       const raw = dataArg || getAppData();
-      // V31.24 PERMANENT EMPTY-SHEET PROTECTION: Never push blank/unhydrated local data over Google Sheet!
+      // V31.24.1 PERMANENT EMPTY-SHEET PROTECTION: Never push blank/unhydrated local data over Google Sheet!
       const coreCount =
         (Array.isArray(raw.members) ? raw.members.length : 0) +
         (Array.isArray(raw.milkCollections) ? raw.milkCollections.length : 0) +
@@ -666,7 +666,7 @@
         (Array.isArray(raw.buyers) ? raw.buyers.length : 0) +
         (Array.isArray(raw.onlineOrders) ? raw.onlineOrders.length : 0);
       if (coreCount === 0 || (silent && !window._dairyCloudHydrated)) {
-        console.warn("V31.24 Empty-Sync Guard: Blocked pushAllToGoogleSheet (coreCount=" + coreCount + ", hydrated=" + window._dairyCloudHydrated + "). Pull first!");
+        console.warn("V31.24.1 Empty-Sync Guard: Blocked pushAllToGoogleSheet (coreCount=" + coreCount + ", hydrated=" + window._dairyCloudHydrated + "). Pull first!");
         if (!silent && typeof showToast === "function") {
           showToast("🛡️ Empty-Sheet Guard: Pehle Pull from Google Sheet karein!", "🛡️");
         }
@@ -1162,7 +1162,7 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.24: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
+      // V31.24.1: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
@@ -2783,7 +2783,7 @@
       showToast(getCurrentLang()==="en"?"Module CSV report downloaded!":"मॉड्यूल CSV रिपोर्ट डाउनलोड हो गई!", "📥");
     }
 
-    // --- V31.24: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
+    // --- V31.24.1: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
     const DEFAULT_ADMIN_SHA256 = "SHA256:b388cb95df5d049f6da200a115b8ad7fb9499fe04a2a1ddc811e3a96bf86054a";
     const SEC_MAX_ATTEMPTS = 5;
     const SEC_LOCKOUT_MS = 15 * 60 * 1000;
@@ -2909,7 +2909,7 @@
             return { id: a.id, name: a.name, role: a.role, passcodeHash: "SHA256:" + a.passcodeHash.slice(7).toLowerCase() };
           }
           mutated = true;
-          // Migrate legacy 4-digit default "2026" to V31.24 strong default hash; hash any other custom legacy code
+          // Migrate legacy 4-digit default "2026" to V31.24.1 strong default hash; hash any other custom legacy code
           const hash = (String(a.passcode || "") === "2026" || !a.passcode)
             ? DEFAULT_ADMIN_SHA256
             : ("SHA256:" + sha256FallbackHex(String(a.passcode)));
@@ -3139,7 +3139,7 @@
       showToast(isEn ? `Welcome, ${matched.name} (${matched.role})!` : `स्वागत है, ${matched.name} (${matched.role})!`, "👋");
     }
 
-    // --- V31.24: ADMIN IDLE AUTO-LOCK (SLEEP & TAB-SWITCH PROOF + 30S WARNING) ---
+    // --- V31.24.1: ADMIN IDLE AUTO-LOCK (SLEEP & TAB-SWITCH PROOF + 30S WARNING) ---
     const IDLE_LOCK_MINUTES_KEY = "dairy_erp_idle_lock_min";
     const IDLE_LAST_ACTIVITY_KEY = "dairy_erp_last_activity";
     const IDLE_WARNING_MS = 30 * 1000;
@@ -3281,7 +3281,7 @@
       if (overlay) overlay.classList.add("open");
     }
 
-    // --- V31.24: ADMIN DIRECT SHOP PRODUCT LINK HELPER ---
+    // --- V31.24.1: ADMIN DIRECT SHOP PRODUCT LINK HELPER ---
     function buildAdminShopProductUrl(itemId) {
       const encoded = encodeURIComponent(String(itemId || "").trim());
       try {
@@ -3608,7 +3608,12 @@
       themePrimary: "#1e40af",
       themeSecondary: "#059669",
       themeBg: "#f8fafc",
-      themeHeaderBg: "#ffffff"
+      themeHeaderBg: "#ffffff",
+      orderCutoffTime: "21:00",
+      advanceOrderDays: "7",
+      gpsRadiusEnabled: "true",
+      gpsRadiusKm: "35",
+      enableCod: "false"
     };
 
     function setSettingsSubTab(tab) {
@@ -3688,6 +3693,11 @@
       setVal("sfThemeSecondary", normalizeAdminHex(sf.themeSecondary, "#059669"));
       setVal("sfThemeBg", normalizeAdminHex(sf.themeBg, "#f8fafc"));
       setVal("sfThemeHeaderBg", normalizeAdminHex(sf.themeHeaderBg, "#ffffff"));
+      setVal("sfOrderCutoffTime", sf.orderCutoffTime || "21:00");
+      setVal("sfAdvanceOrderDays", sf.advanceOrderDays || "7");
+      setVal("sfGpsRadiusKm", String(sf.gpsRadiusKm || "35"));
+      if (document.getElementById("sfGpsRadiusEnabled")) document.getElementById("sfGpsRadiusEnabled").checked = String(sf.gpsRadiusEnabled || "true").toLowerCase() !== "false";
+      if (document.getElementById("sfEnableCod")) document.getElementById("sfEnableCod").checked = String(sf.enableCod || "false").toLowerCase() === "true";
       updateAdminThemeLivePreview();
     }
 
@@ -3750,7 +3760,12 @@
         themePrimary: normalizeAdminHex(document.getElementById("sfThemePrimary")?.value, "#1e40af"),
         themeSecondary: normalizeAdminHex(document.getElementById("sfThemeSecondary")?.value, "#059669"),
         themeBg: normalizeAdminHex(document.getElementById("sfThemeBg")?.value, "#f8fafc"),
-        themeHeaderBg: normalizeAdminHex(document.getElementById("sfThemeHeaderBg")?.value, "#ffffff")
+        themeHeaderBg: normalizeAdminHex(document.getElementById("sfThemeHeaderBg")?.value, "#ffffff"),
+        orderCutoffTime: getVal("sfOrderCutoffTime", "21:00"),
+        advanceOrderDays: String(parseInt(document.getElementById("sfAdvanceOrderDays")?.value || "7", 10) || 7),
+        gpsRadiusEnabled: document.getElementById("sfGpsRadiusEnabled")?.checked ? "true" : "false",
+        gpsRadiusKm: getVal("sfGpsRadiusKm", "35"),
+        enableCod: document.getElementById("sfEnableCod")?.checked ? "true" : "false"
       };
       safeSetStorage("dairy_erp_store_settings", JSON.stringify(sf));
       triggerAutoSync(getAppData());
@@ -3759,7 +3774,7 @@
 
 
     // ============================================================================
-    // V31.24: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
+    // V31.24.1: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
     // ============================================================================
     const BUYER_THEME_PRESETS = {
       "royal-blue":      { primary: "#1e40af", secondary: "#059669", bg: "#f8fafc", headerBg: "#ffffff" },
@@ -3799,12 +3814,22 @@
       setV("sfThemeSecondary", p.secondary);
       setV("sfThemeBg", p.bg);
       setV("sfThemeHeaderBg", p.headerBg);
+      setVal("sfOrderCutoffTime", sf.orderCutoffTime || "21:00");
+      setVal("sfAdvanceOrderDays", sf.advanceOrderDays || "7");
+      setVal("sfGpsRadiusKm", String(sf.gpsRadiusKm || "35"));
+      if (document.getElementById("sfGpsRadiusEnabled")) document.getElementById("sfGpsRadiusEnabled").checked = String(sf.gpsRadiusEnabled || "true").toLowerCase() !== "false";
+      if (document.getElementById("sfEnableCod")) document.getElementById("sfEnableCod").checked = String(sf.enableCod || "false").toLowerCase() === "true";
       updateAdminThemeLivePreview();
     }
 
     function onAdminThemeColorInput() {
       const presetEl = document.getElementById("sfThemePreset");
       if (presetEl) presetEl.value = "custom";
+      setVal("sfOrderCutoffTime", sf.orderCutoffTime || "21:00");
+      setVal("sfAdvanceOrderDays", sf.advanceOrderDays || "7");
+      setVal("sfGpsRadiusKm", String(sf.gpsRadiusKm || "35"));
+      if (document.getElementById("sfGpsRadiusEnabled")) document.getElementById("sfGpsRadiusEnabled").checked = String(sf.gpsRadiusEnabled || "true").toLowerCase() !== "false";
+      if (document.getElementById("sfEnableCod")) document.getElementById("sfEnableCod").checked = String(sf.enableCod || "false").toLowerCase() === "true";
       updateAdminThemeLivePreview();
     }
 
@@ -4221,7 +4246,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.24: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.24.1: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -4259,7 +4284,7 @@
       renderAccountsTab();
     }
 
-    // V31.24: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.24.1: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -5230,7 +5255,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.24: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.24.1: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -5341,7 +5366,7 @@
       return lines.join("\n");
     }
 
-    // V31.24: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    // V31.24.1: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
     async function requestSlipPdfLinkAsync(slipPayload) {
       try {
         const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
@@ -5606,7 +5631,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.24: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.24.1: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -5641,7 +5666,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.24 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.24.1 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -6148,7 +6173,7 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.24 WhatsApp + Drive PDF Bill
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.24.1 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
@@ -6194,7 +6219,7 @@ handleProductSaleSubmit = function(e) {
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.24: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
+    // V31.24.1: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
     const latestSale = data.productSales[0];
     const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
@@ -6367,7 +6392,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.24 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.24.1 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -7403,7 +7428,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.24 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.24.1 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7426,7 +7451,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.24: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.24.1: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -8033,7 +8058,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.24 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.24.1 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -8055,7 +8080,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.24: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.24.1: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
@@ -8153,7 +8178,7 @@ function closeAdminOkPopup() {
 
 
 // ============================================================================
-// V31.24: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.24.1: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -8230,7 +8255,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.24: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.24.1: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([
@@ -8439,7 +8464,7 @@ if (typeof window !== "undefined") {
 }
 
 // ============================================================================
-// DAIRY MITRA ADMIN PANEL — V31.24 CONTROL CENTER
+// DAIRY MITRA ADMIN PANEL — V31.24.1 CONTROL CENTER
 // Odisha 5-City Service_Locations + Store_Holidays + Nightly Auto-Order Generator
 // + Tomorrow City-Wise Milk Forecast + Buyer Wallet & Admin-Only Postpaid Control
 // ============================================================================
@@ -8497,7 +8522,7 @@ if (typeof window !== "undefined") {
 
   function injectAdminLauncherButton() {
     if (document.getElementById("v3124AdminHubBtn")) return;
-    const topBtns = document.querySelector(".top-actions") || document.querySelector(".header-actions") || document.querySelector(".dashboard-header");
+    const topBtns = document.querySelector(".topbar-actions") || document.querySelector(".top-actions") || document.querySelector(".header-actions");
     if (!topBtns) return;
     const btn = document.createElement("button");
     btn.id = "v3124AdminHubBtn";
@@ -8523,7 +8548,7 @@ if (typeof window !== "undefined") {
       <div style="background:#fff;border-radius:16px;max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
         <div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;">
           <div>
-            <h3 style="margin:0;font-size:1.08rem;">🗺️ V31.24 Operations Hub — Odisha Cities, Smart Subscriptions &amp; Wallet</h3>
+            <h3 style="margin:0;font-size:1.08rem;">🗺️ V31.24.1 Operations Hub — Odisha Cities, Smart Subscriptions &amp; Wallet</h3>
             <div style="font-size:0.78rem;color:#64748b;">9:00 PM IST Cutoff (No Same-Day) • Prepaid Wallet Default • Admin-Only Postpaid • Empty-Sheet Guard Active 🛡️</div>
           </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('v3124AdminModal').style.display='none'">✕ Close</button>
@@ -8648,7 +8673,7 @@ if (typeof window !== "undefined") {
                   return `
                     <tr>
                       <td><strong>${b.name || b.id}</strong><br><small>${b.phone || ""}</small></td>
-                      <td>${b.city || "-"}</td>
+                      <td><select class="form-control" style="padding:3px 6px;font-size:0.8rem;min-width:115px;" onchange="window._adminAssignBuyerCity('${b.id}', this.value)">${["Bhubaneswar","Cuttack","Rourkela","Sambalpur","Puri"].map(ct => `<option value="${ct}" ${String(b.city||"")===ct?"selected":""}>${ct}</option>`).join("")}</select></td>
                       <td><strong style="color:${(parseFloat(b.walletBalance) || 0) < 200 ? "#dc2626" : "#059669"};">₹${(parseFloat(b.walletBalance) || 0).toFixed(2)}</strong></td>
                       <td>
                         <div style="display:flex;gap:4px;">
@@ -8729,7 +8754,7 @@ if (typeof window !== "undefined") {
         renderV3124AdminTab("engine");
       }
     } catch (e) {
-      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.24.txt first.</div>`;
+      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.24.1.txt first.</div>`;
     }
   };
 
@@ -8808,4 +8833,61 @@ if (typeof window !== "undefined") {
     setTimeout(injectAdminLauncherButton, 600);
     setTimeout(injectAdminLauncherButton, 2000);
   });
+})();
+
+// V31.24.1: Online Orders City Filter + DeliveryDate/City Badge + Buyer City Assign
+(function () {
+  const _origRenderOrders = typeof renderOnlineOrdersTab === "function" ? renderOnlineOrdersTab : null;
+  if (_origRenderOrders && !_origRenderOrders._v31241CityHooked) {
+    window.renderOnlineOrdersTab = function () {
+      _origRenderOrders.apply(this, arguments);
+      const cityFilter = (document.getElementById("onlineCityFilter")?.value || "all").toLowerCase();
+      const tbody = document.getElementById("onlineOrdersTbody");
+      const data = typeof getAppData === "function" ? getAppData() : { onlineOrders: [] };
+      const orderMap = {};
+      (data.onlineOrders || []).forEach(o => { if (o && o.id) orderMap[String(o.id)] = o; });
+      if (tbody) {
+        tbody.querySelectorAll("tr").forEach(tr => {
+          const oid = (tr.cells[0]?.querySelector("strong")?.innerText || "").trim();
+          const ord = orderMap[oid];
+          if (!ord) return;
+          const ordCity = String(ord.city || "").trim();
+          if (cityFilter !== "all" && ordCity.toLowerCase() !== cityFilter) {
+            tr.style.display = "none";
+          }
+          if (tr.cells[0] && !tr.cells[0].querySelector(".v31241-ord-badge")) {
+            const b = document.createElement("div");
+            b.className = "v31241-ord-badge";
+            b.style.cssText = "margin-top:3px;font-size:0.72rem;color:#0369a1;font-weight:700;";
+            const parts = [];
+            if (ordCity) parts.push("🏙️ " + ordCity + (ord.area ? " • " + ord.area : ""));
+            if (ord.deliveryDate) parts.push("📅 Del: " + String(ord.deliveryDate).slice(0, 10));
+            if (parts.length) {
+              b.textContent = parts.join(" | ");
+              tr.cells[0].appendChild(b);
+            }
+          }
+        });
+      }
+    };
+    window.renderOnlineOrdersTab._v31241CityHooked = true;
+  }
+
+  window._adminAssignBuyerCity = async function (buyerId, cityVal) {
+    const url = (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : (typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "");
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "updateBuyerBilling", buyerId, city: cityVal })
+      });
+      const data = typeof getAppData === "function" ? getAppData() : null;
+      if (data && Array.isArray(data.buyers)) {
+        const b = data.buyers.find(x => String(x.id) === String(buyerId));
+        if (b) b.city = cityVal;
+        if (typeof safeSetStorage === "function") safeSetStorage("dairy_erp_data", JSON.stringify(data));
+      }
+      if (typeof showToast === "function") showToast(`🏙️ City assigned: ${cityVal}`, "✅");
+    } catch (e) {}
+  };
 })();

@@ -2294,3 +2294,30 @@ body.cart-open #floatingCartBar {
 .v3124-cal-legend .dot.del { background: #10b981; }
 .v3124-cal-legend .dot.paused { background: #f59e0b; }
 .v3124-cal-legend .dot.hol { background: #ef4444; }
+
+/* === V31.24.1 BOOKMYSHOW LOCATION MODAL & VEDAAZ 7-DAY CART CHIPS === */
+.v3124-bms-head { padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #f1f5f9; }
+.v3124-bms-eyebrow { display: inline-block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; color: #ea580c; background: #fff7ed; padding: 3px 9px; border-radius: 999px; }
+.v3124-gps-card { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1.5px dashed #fb923c; background: #fff7ed; cursor: pointer; transition: all 0.15s; }
+.v3124-gps-card:hover { background: #ffedd5; }
+.v3124-gps-ico { width: 34px; height: 34px; border-radius: 9px; background: #f97316; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }
+.v3124-or-divider { display: flex; align-items: center; text-align: center; margin: 10px 0; color: #94a3b8; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; }
+.v3124-or-divider::before, .v3124-or-divider::after { content: ""; flex: 1; border-bottom: 1px solid #e2e8f0; }
+.v3124-or-divider span { padding: 0 10px; }
+.v3124-city-chip { flex-direction: row !important; justify-content: flex-start !important; gap: 8px !important; padding: 10px 12px !important; background: #f8fafc !important; }
+.v3124-city-dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
+.v3124-city-chip.active { border-color: #f97316 !important; background: #fff7ed !important; color: #c2410c !important; }
+.v3124-city-chip.active .v3124-city-dot { background: #f97316; }
+.v3124-confirm-cta { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 12px; background: linear-gradient(90deg, #f97316, #ea580c); color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer; box-shadow: 0 4px 12px rgba(234,88,12,0.28); }
+.v3124-cart-date-wrap { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+.v3124-vedaaz-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; font-size: 0.8rem; margin-bottom: 8px; }
+.v3124-date-chips-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.v3124-date-chip { flex: 0 0 auto; min-width: 78px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 9px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; cursor: pointer; transition: all 0.15s; }
+.v3124-date-chip .dc-dow { font-size: 0.68rem; color: #64748b; font-weight: 600; }
+.v3124-date-chip .dc-day { font-size: 0.78rem; color: #0f172a; }
+.v3124-date-chip .dc-tag { font-size: 0.62rem; font-weight: 700; color: #0284c7; }
+.v3124-date-chip .dc-tag.hol { color: #dc2626; }
+.v3124-date-chip.active { border-color: #e11d48; background: #fff1f2; box-shadow: 0 2px 6px rgba(225,29,72,0.18); }
+.v3124-date-chip.active .dc-day { color: #be123c; }
+.v3124-date-chip.holiday { opacity: 0.55; background: #fef2f2; border-color: #fecaca; cursor: not-allowed; }
+.v3124-item-del-date { font-size: 0.73rem; color: #64748b; margin-top: 2px; font-weight: 500; }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
-  <link rel="stylesheet" href="css/admin.css?v=31.24">
+  <link rel="stylesheet" href="css/admin.css?v=31.24.1">
   <link rel="stylesheet" href="modules/hrm/hrm.css">
   <link rel="stylesheet" href="modules/support/support.css">
   <link rel="stylesheet" href="modules/payment/payment.css">
@@ -95,7 +95,7 @@
       </li>
     </ul>
     <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.24 (Sheet Sync)</div>
+      <div data-i18n="footerVer">संस्करण: v31.24.1 (Sheet Sync)</div>
       <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
     </div>
   </aside>
@@ -970,6 +970,14 @@
                   <option value="all">All Delivery Boys</option>
                 </select>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="openRouteSheetModal()">🚚 Route Delivery Sheet</button>
+                <select id="onlineCityFilter" class="form-control" style="width: 155px;" onchange="renderOnlineOrdersTab()">
+                  <option value="all">🏙️ All Odisha Cities</option>
+                  <option value="Bhubaneswar">Bhubaneswar</option>
+                  <option value="Cuttack">Cuttack</option>
+                  <option value="Rourkela">Rourkela</option>
+                  <option value="Sambalpur">Sambalpur</option>
+                  <option value="Puri">Puri</option>
+                </select>
                 <select id="deliverySlotFilter" class="form-control" style="width: 160px;" onchange="renderOnlineOrdersTab()">
                   <option value="all">All Slots</option>
                   <option value="Morning">Morning Slot</option>
@@ -1322,7 +1330,7 @@
             </div>
           </div>
         </div>
-        <!-- V31.24 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
+        <!-- V31.24.1 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
         <div id="accCodCollectionPanel" style="display:none;">
           <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
           <div class="card" style="margin-bottom:14px;">
@@ -2073,7 +2081,7 @@
                 <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
                 <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
               </div>
-              <!-- V31.24: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
+              <!-- V31.24.1: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
               <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
@@ -2213,6 +2221,38 @@
                       <span id="adminThemePrevBtn" class="theme-prev-btn">+ Add to Cart</span>
                     </div>
                   </div>
+                </div>
+              </div>
+              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #bae6fd; background:#f0f9ff; border-radius:12px; padding:14px;">
+                <h4 style="margin:0 0 8px 0; color:#0369a1; font-size:0.95rem;">🗺️ 8. Odisha Cities, 9 PM Cutoff, 7-Day Window &amp; GPS Radius Control</h4>
+                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Control global order cutoff (No Same-Day), 7-day rolling advance cart chips, GPS auto-detect radius guard (10/20/35 km), and COD switch — synced live with Google Sheet <code>Store_Settings</code> &amp; <code>Service_Locations</code>.</p>
+                <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px;">
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfOrderCutoffTime">Daily Cutoff Time (IST, 24h)</label>
+                    <input type="time" id="sfOrderCutoffTime" class="form-control" value="21:00">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfAdvanceOrderDays">Advance Cart Window (Days)</label>
+                    <input type="number" id="sfAdvanceOrderDays" class="form-control" min="1" max="30" value="7">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="sfGpsRadiusKm">GPS Auto-Detect Radius</label>
+                    <select id="sfGpsRadiusKm" class="form-control">
+                      <option value="10">10 km (Tight City Hub)</option>
+                      <option value="20">20 km (City + Suburbs)</option>
+                      <option value="35" selected>35 km (Metro / Odisha Hub)</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-top:10px;">
+                  <label class="switch-row" style="margin:0; background:#fff;"><span>🎯 Enable GPS Radius Guard (ON/OFF)</span><input type="checkbox" id="sfGpsRadiusEnabled" checked></label>
+                  <label class="switch-row" style="margin:0; background:#fff;"><span>💵 Enable COD (Cash on Delivery)</span><input type="checkbox" id="sfEnableCod"></label>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="openV3124ControlCenter('locations')">🏙️ Manage Odisha Cities (Service_Locations)</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('holidays')">🎉 Manage Store_Holidays</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('engine')">⚡ Auto-Order Engine &amp; Forecast</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('wallet')">💰 Buyers Wallet &amp; Postpaid</button>
                 </div>
               </div>
               <div class="pay-admin-test-row">
@@ -2454,8 +2494,8 @@
 
   <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js" defer></script>
-  <script src="js/config.js?v=31.24"></script>
-  <script src="js/admin.js?v=31.24"></script>
+  <script src="js/config.js?v=31.24.1"></script>
+  <script src="js/admin.js?v=31.24.1"></script>
 
   <!-- SUPPORT TICKET DETAIL & REPLY MODAL -->
   <div id="supportDetailModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportDetailModal()">
@@ -2517,7 +2557,7 @@
   <script src="modules/hrm/hrm.js"></script>
   <script src="modules/support/support.js"></script>
   <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.24: UNIVERSAL OK, SUCCESSFULLY MODAL -->
+  <!-- V31.24.1: UNIVERSAL OK, SUCCESSFULLY MODAL -->
   <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
     <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
       <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
@@ -2532,7 +2572,7 @@
     </div>
   </div>
 
-  <!-- V31.24: FLOATING QUICK SCROLL UP / DOWN -->
+  <!-- V31.24.1: FLOATING QUICK SCROLL UP / DOWN -->
   <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
     <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
     <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>
