@@ -2257,3 +2257,40 @@ body.cart-open #floatingCartBar {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+/* === V31.24 ODISHA LOCATION GATE, CUTOFF BANNER, WALLET & DELIVERY CALENDAR === */
+.v3124-loc-pill { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; font-weight: 600 !important; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3124-loc-backdrop { z-index: 2300 !important; align-items: center; justify-content: center; padding: 14px; }
+.v3124-loc-modal { max-width: 480px; width: 100%; border-radius: 16px; overflow: hidden; }
+.v3124-city-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
+.v3124-city-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; cursor: pointer; transition: all 0.15s; text-align: center; }
+.v3124-city-chip small { font-size: 0.7rem; color: #64748b; }
+.v3124-city-chip.active { border-color: #0284c7; background: #e0f2fe; box-shadow: 0 2px 8px rgba(2,132,199,0.18); }
+.v3124-cutoff-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 7px 14px; font-size: 0.8rem; text-align: center; }
+.v3124-cutoff-banner.open { background: linear-gradient(90deg, #ecfdf5, #e0f2fe); color: #0f172a; border-bottom: 1px solid #bae6fd; }
+.v3124-cutoff-banner.locked { background: #fef3c7; color: #92400e; border-bottom: 1px solid #fcd34d; }
+.v3124-wallet-card { margin-top: 14px; padding: 14px; border-radius: 12px; border: 1.5px solid #bae6fd; background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%); }
+.v3124-wallet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.v3124-wallet-bal { font-size: 1.35rem; font-weight: 800; color: #0284c7; background: #e0f2fe; padding: 4px 12px; border-radius: 999px; }
+.v3124-wallet-bal.low { color: #dc2626; background: #fee2e2; }
+.v3124-wallet-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.v3124-wallet-tx { margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; }
+.v3124-tx-row { display: flex; justify-content: space-between; gap: 8px; color: #334155; }
+.v3124-cal-card { margin-bottom: 16px; }
+.v3124-cal-weekdays, .v3124-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.v3124-cal-weekdays { margin-bottom: 6px; text-align: center; font-size: 0.75rem; font-weight: 700; color: #64748b; }
+.v3124-cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50px; padding: 4px 2px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; font-size: 0.78rem; }
+.v3124-cal-cell.empty { border: none; background: transparent; cursor: default; }
+.v3124-cal-cell.sched { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+.v3124-cal-cell.del { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+.v3124-cal-cell.paused, .v3124-cal-cell.off { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+.v3124-cal-cell.hol, .v3124-cal-cell.low { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+.v3124-cal-cell.locked { opacity: 0.62; cursor: not-allowed; }
+.v3124-cal-num { font-weight: 700; }
+.v3124-cal-badge { font-size: 0.66rem; font-weight: 600; }
+.v3124-cal-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.75rem; color: #475569; }
+.v3124-cal-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.v3124-cal-legend .dot.sched { background: #3b82f6; }
+.v3124-cal-legend .dot.del { background: #10b981; }
+.v3124-cal-legend .dot.paused { background: #f59e0b; }
+.v3124-cal-legend .dot.hol { background: #ef4444; }

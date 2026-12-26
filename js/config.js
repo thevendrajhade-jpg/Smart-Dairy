@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxYnHpg8AegMEsFM
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.22 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.24 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -135,9 +135,9 @@ var SHEET_HEADERS = {
   productSales: ["id", "date", "customer", "customerPhone", "customerEmail", "buyerId", "productId", "productName", "qty", "rate", "total", "payment", "parentLedgerId", "mode", "closingBalance", "updatedAt", "pdfUrl"],
   salesItems: ["id", "Catagory", "productName", "Unit_KG_ML", "qty", "Sale_rate", "Description", "Image_URL", "In_Stock"],
   memberPayments: ["id", "memberId", "date", "amount", "paymentMode", "accountId"],
-  buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "createdAt"],
-  onlineOrders: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "orderMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
-  subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "productId", "productName", "unit", "qty", "rate", "frequency", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
+  buyers: ["id", "name", "phone", "email", "pin", "addressesJson", "allowKhata", "khataPaid", "walletBalance", "creditLimit", "city", "area", "pincode", "createdAt"],
+  onlineOrders: ["id", "date", "deliveryDate", "time", "buyerId", "buyerName", "buyerPhone", "city", "area", "pincode", "itemsJson", "subtotal", "discount", "deliveryFee", "total", "couponCode", "slot", "paymentMode", "utrNote", "address", "gpsLink", "status", "stockDeducted", "accountSynced", "walletDeducted", "orderSource", "deliveryBoy", "routeName", "deliveryStage", "codCollected", "notReceivedReason", "deliveryNote", "deliveredAt", "depositId", "deliveryMailSent", "orderMailSent", "createdAt", "parentLedgerId", "closingBalance", "updatedAt"],
+  subscriptions: ["id", "buyerId", "buyerName", "buyerPhone", "city", "area", "pincode", "productId", "productName", "unit", "qty", "rate", "frequency", "skipSundays", "customDaysJson", "overridesJson", "startDate", "slot", "address", "gpsLink", "pausedDatesJson", "status", "billingType", "planDays", "discountPct", "prepaidTotal", "paymentMode", "utrNote", "deliveryBoy", "routeName", "createdAt"],
   ledgerHeads: ["id", "name", "group", "accountType", "openingBalance", "accountNo", "parentLedgerId", "isDefault", "closingBalance", "createdAt", "updatedAt"],
   journalEntries: ["id", "autoRef", "date", "voucherNo", "type", "ledgerId", "ledgerName", "accountId", "accountName", "amount", "party", "narration", "staffId"],
   staffDirectory: ["id", "name", "phone", "role", "shift", "parentLedgerId", "salaryType", "basicSalary", "joiningDate", "bankUpi", "pfApplicable", "pfPct", "uanNo", "esicApplicable", "esicPct", "esicNo", "routeName", "status", "dpin", "riderStatus", "codLedgerId"],
@@ -145,7 +145,11 @@ var SHEET_HEADERS = {
   staffPayroll: ["id", "recordType", "month", "date", "staffId", "staffName", "presentDays", "halfDays", "absentDays", "paidLeaves", "overtimeHours", "overtimePay", "bonus", "grossEarned", "pfAmount", "esicAmount", "advanceDeducted", "netAmount", "paymentMode", "accountId", "note"],
   supportTickets: ["id", "buyerId", "buyerName", "buyerPhone", "orderId", "subject", "description", "attachmentJpg", "messagesJson", "status", "lastReplyBy", "adminRepliedAt", "closedAt", "reopenCount", "rating", "creditIssued", "createdAt", "updatedAt"],
   riderCashDeposits: ["id", "date", "time", "riderId", "riderName", "riderPhone", "amount", "orderIdsJson", "status", "verifiedBy", "verifiedAt", "journalRef", "note", "parentLedgerId", "codLedgerId", "closingBalance"],
-  securityAuditLog: ["timestamp", "actorRole", "actorId", "actorName", "action", "status", "detail"]
+  securityAuditLog: ["timestamp", "actorRole", "actorId", "actorName", "action", "status", "detail"],
+  serviceLocations: ["id", "state", "city", "areasJson", "pincodesJson", "hubName", "cutoffTime", "deliveryFee", "status", "updatedAt"],
+  deliveryCalendar: ["id", "date", "subscriptionId", "buyerId", "buyerName", "buyerPhone", "city", "area", "productId", "productName", "plannedQty", "overrideQty", "effectiveQty", "rate", "amount", "paymentMode", "status", "orderId", "deliveryBoy", "note", "updatedAt"],
+  storeHolidays: ["id", "date", "city", "title", "status", "createdAt"],
+  walletTransactions: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "type", "amount", "balanceAfter", "refId", "mode", "note", "createdAt"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -160,7 +164,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.22: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.24: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -174,12 +178,12 @@ function authorizeDriveAndMailPermissions() {
 // ============================================================================
 var HEADER_LOCK_DESC = "LOCKED_ERP_HEADER";
 var FULL_SHEET_LOCK_DESC = "LOCKED_ERP_FULL_SHEET";
-var DEFAULT_ADMIN_SHA256 = "SHA256:d38a521a479b777cb7e2fd88ccd97b4bb6ef6d81a08988c9398175fe74635c55";
+var DEFAULT_ADMIN_SHA256 = "SHA256:b388cb95df5d049f6da200a115b8ad7fb9499fe04a2a1ddc811e3a96bf86054a";
 var SEC_MAX_ATTEMPTS = 5;
 var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 // ============================================================================
-// V31.22: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// V31.24: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
 // ============================================================================
 function onOpen(e) {
   try {
@@ -415,7 +419,7 @@ function menuCleanLegacyCodDuplicatesWithBackup() {
 }
 
 // ============================================================================
-// V31.22: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// V31.24: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
 // ============================================================================
 function computeSha256Hex_(text) {
   var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
@@ -760,7 +764,7 @@ function setupAllSheetHeaders() {
     });
   }
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.22)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.24)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1002,7 +1006,12 @@ function doGet(e) {
       staffAttendance: sheetToObjects(ss.getSheetByName("Staff_Attendance")),
       staffPayroll: sheetToObjects(ss.getSheetByName("Staff_Payroll")),
       supportTickets: sheetToObjects(ss.getSheetByName("Support_Tickets")),
-      riderCashDeposits: sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits"))
+      riderCashDeposits: sheetToObjects(ss.getSheetByName("Rider_Cash_Deposits")),
+      serviceLocations: ensureDefaultServiceLocations_(ss),
+      deliveryCalendar: sheetToObjects(ss.getSheetByName("Delivery_Calendar")),
+      storeHolidays: sheetToObjects(ss.getSheetByName("Store_Holidays")),
+      walletTransactions: sheetToObjects(ss.getSheetByName("Wallet_Transactions")),
+      cutoffMeta: getCutoffMetaIst_(ss)
     };
     return jsonResponse({ status: "success", version: ver, data: result });
   } catch (err) {
@@ -1021,6 +1030,28 @@ function doPost(e) {
 
     if (action === "syncAll") {
       var data = payload.data || {};
+      // V31.24 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
+      var coreIncomingCount =
+        (Array.isArray(data.members) ? data.members.length : 0) +
+        (Array.isArray(data.milkCollections) ? data.milkCollections.length : 0) +
+        (Array.isArray(data.productSales) ? data.productSales.length : 0) +
+        (Array.isArray(data.buyers) ? data.buyers.length : 0) +
+        (Array.isArray(data.onlineOrders) ? data.onlineOrders.length : 0);
+      if (!payload.forceWipe && coreIncomingCount === 0) {
+        var existingMemSheet = ss.getSheetByName("सदस्य सूची (Members Directory)");
+        var existingMilkSheet = ss.getSheetByName("दूध संकलन (Milk Purchase)");
+        var existingBuyersSheet = ss.getSheetByName("Buyers");
+        var hasExistingData =
+          (existingMemSheet && existingMemSheet.getLastRow() > 1) ||
+          (existingMilkSheet && existingMilkSheet.getLastRow() > 1) ||
+          (existingBuyersSheet && existingBuyersSheet.getLastRow() > 1);
+        if (hasExistingData) {
+          try {
+            appendSecurityAuditLog_(ss, "Admin", "SYSTEM", "EmptySyncGuard", "syncAll", "BLOCKED", "Blocked empty syncAll payload to protect populated Google Sheet.");
+          } catch (audErr) {}
+          return jsonResponse({ status: "blocked", reason: "empty_payload_guard", message: "Empty syncAll blocked to protect existing Google Sheet data." });
+        }
+      }
       if (data.members) {
         var nowIstMem = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Kolkata", "yyyy-MM-dd HH:mm");
         var existingMemMap = {};
@@ -1178,6 +1209,18 @@ function doPost(e) {
       if (data.staffPayroll) writeObjects(ss, "Staff_Payroll", SHEET_HEADERS.staffPayroll, data.staffPayroll);
       if (data.supportTickets) writeObjects(ss, "Support_Tickets", SHEET_HEADERS.supportTickets, data.supportTickets);
       if (data.riderCashDeposits) writeObjects(ss, "Rider_Cash_Deposits", SHEET_HEADERS.riderCashDeposits, data.riderCashDeposits);
+      if (Array.isArray(data.serviceLocations) && data.serviceLocations.length > 0) {
+        writeObjects(ss, "Service_Locations", SHEET_HEADERS.serviceLocations, data.serviceLocations);
+      }
+      if (Array.isArray(data.storeHolidays) && data.storeHolidays.length > 0) {
+        writeObjects(ss, "Store_Holidays", SHEET_HEADERS.storeHolidays, data.storeHolidays);
+      }
+      if (Array.isArray(data.deliveryCalendar) && data.deliveryCalendar.length > 0) {
+        writeObjects(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, data.deliveryCalendar);
+      }
+      if (Array.isArray(data.walletTransactions) && data.walletTransactions.length > 0) {
+        writeObjects(ss, "Wallet_Transactions", SHEET_HEADERS.walletTransactions, data.walletTransactions);
+      }
       return jsonResponse({ status: "success", action: "syncAll", version: bumpSheetVersion() });
     }
 
@@ -1187,6 +1230,24 @@ function doPost(e) {
     }
 
     if (action === "placeOrder" && payload.order) {
+      // V31.24: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
+      var cutoffMeta = getCutoffMetaIst_(ss, payload.order.city || "");
+      var reqDelDate = String(payload.order.deliveryDate || "").slice(0, 10);
+      if (!reqDelDate || reqDelDate < cutoffMeta.earliestDeliveryDate) {
+        if (payload.strictCutoff !== false && reqDelDate && reqDelDate <= cutoffMeta.todayIst) {
+          return jsonResponse({
+            status: "error",
+            code: "SAME_DAY_BLOCKED",
+            message: "Same-day delivery is closed. Earliest available delivery date is " + cutoffMeta.earliestDeliveryDate + " (Cutoff " + cutoffMeta.cutoffTime + " IST).",
+            cutoffMeta: cutoffMeta
+          });
+        }
+        payload.order.deliveryDate = cutoffMeta.earliestDeliveryDate;
+      } else {
+        payload.order.deliveryDate = reqDelDate;
+      }
+      payload.order.orderSource = payload.order.orderSource || "OneTime";
+      payload.order.walletDeducted = payload.order.walletDeducted || "false";
       payload.order.parentLedgerId = payload.order.parentLedgerId || "LH-SALES";
       payload.order.closingBalance = computeOnlineOrderDueGs(payload.order);
       payload.order.updatedAt = getNowIstGs();
@@ -1246,6 +1307,12 @@ function doPost(e) {
           allOrds[oi].status = newStatus;
           allOrds[oi].deliveryStage = newStage;
           updateFieldById(ss, "Online_Orders", "id", payload.orderId, "closingBalance", computeOnlineOrderDueGs(allOrds[oi]));
+          if (newStatus === "Delivered") {
+            try { deductBuyerWalletOnDelivery_(ss, allOrds[oi]); } catch (walErr) { Logger.log("Wallet deduction err: " + walErr); }
+            try { syncDeliveryCalendarStatusByOrderId_(ss, allOrds[oi].id, "Delivered"); } catch (calErr) {}
+          } else if (newStatus === "Cancelled") {
+            try { syncDeliveryCalendarStatusByOrderId_(ss, allOrds[oi].id, "Cancelled"); } catch (calErr) {}
+          }
           if (newStatus === "Delivered" && String(allOrds[oi].deliveryMailSent || "").toLowerCase() !== "true") {
             if (sendOrderDeliveredEmail(ss, allOrds[oi])) {
               ensureSheetHeader(ss, "Online_Orders", "deliveryMailSent");
@@ -1393,6 +1460,94 @@ function doPost(e) {
       return jsonResponse({ status: "success" });
     }
 
+    // ========================================================================
+    // V31.24 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
+    // ========================================================================
+    if (action === "saveServiceLocation" && payload.location) {
+      var loc = payload.location;
+      loc.id = loc.id || ("LOC-" + Date.now());
+      loc.state = loc.state || "Odisha";
+      loc.cutoffTime = loc.cutoffTime || "21:00";
+      loc.deliveryFee = parseFloat(loc.deliveryFee) || 0;
+      loc.status = loc.status || "Active";
+      loc.updatedAt = getNowIstGs();
+      if (Array.isArray(loc.areasJson)) loc.areasJson = JSON.stringify(loc.areasJson);
+      if (Array.isArray(loc.pincodesJson)) loc.pincodesJson = JSON.stringify(loc.pincodesJson);
+      upsertRow(ss, "Service_Locations", SHEET_HEADERS.serviceLocations, "id", loc);
+      return jsonResponse({ status: "success", action: "saveServiceLocation", location: loc, version: bumpSheetVersion() });
+    }
+
+    if (action === "deleteServiceLocation" && payload.locationId) {
+      var locs = ensureDefaultServiceLocations_(ss).filter(function(x) { return String(x.id) !== String(payload.locationId); });
+      writeObjects(ss, "Service_Locations", SHEET_HEADERS.serviceLocations, locs, { forceWipe: true });
+      return jsonResponse({ status: "success", action: "deleteServiceLocation", version: bumpSheetVersion() });
+    }
+
+    if (action === "saveStoreHoliday" && payload.holiday) {
+      var hol = payload.holiday;
+      hol.id = hol.id || ("HOL-" + Date.now());
+      hol.date = String(hol.date || "").slice(0, 10);
+      hol.city = hol.city || "ALL";
+      hol.title = hol.title || "Store Holiday";
+      hol.status = hol.status || "Active";
+      hol.createdAt = hol.createdAt || getNowIstGs();
+      upsertRow(ss, "Store_Holidays", SHEET_HEADERS.storeHolidays, "id", hol);
+      return jsonResponse({ status: "success", action: "saveStoreHoliday", holiday: hol, version: bumpSheetVersion() });
+    }
+
+    if (action === "deleteStoreHoliday" && payload.holidayId) {
+      var hols = sheetToObjects(ss.getSheetByName("Store_Holidays")).filter(function(x) { return String(x.id) !== String(payload.holidayId); });
+      writeObjects(ss, "Store_Holidays", SHEET_HEADERS.storeHolidays, hols, { forceWipe: true });
+      return jsonResponse({ status: "success", action: "deleteStoreHoliday", version: bumpSheetVersion() });
+    }
+
+    if (action === "saveCalendarOverride" && payload.entry) {
+      var cEntry = payload.entry;
+      var cDate = String(cEntry.date || "").slice(0, 10);
+      var cMeta = getCutoffMetaIst_(ss, cEntry.city || "");
+      if (!payload.adminBypass && (!cDate || cDate < cMeta.earliestDeliveryDate)) {
+        return jsonResponse({
+          status: "error",
+          code: "CUTOFF_LOCKED",
+          message: "Cutoff (" + cMeta.cutoffTime + " IST) passed. Changes allowed from " + cMeta.earliestDeliveryDate + " onward."
+        });
+      }
+      cEntry.id = cEntry.id || ("CAL-" + cDate.replace(/-/g, "") + "-" + String(cEntry.subscriptionId || cEntry.buyerId || Date.now()));
+      cEntry.date = cDate;
+      var ovQty = parseFloat(cEntry.overrideQty);
+      if (isNaN(ovQty) || ovQty < 0) ovQty = 0;
+      cEntry.overrideQty = ovQty;
+      cEntry.effectiveQty = ovQty;
+      cEntry.amount = Number((ovQty * (parseFloat(cEntry.rate) || 0)).toFixed(2));
+      cEntry.status = ovQty === 0 ? "Paused" : "Scheduled";
+      cEntry.updatedAt = getNowIstGs();
+      upsertRow(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, "id", cEntry);
+      return jsonResponse({ status: "success", action: "saveCalendarOverride", entry: cEntry, version: bumpSheetVersion() });
+    }
+
+    if (action === "topupBuyerWallet" && payload.buyerId) {
+      var wRes = creditBuyerWallet_(ss, payload.buyerId, payload.amount, payload.mode || "Online", payload.refId || "", payload.note || "Wallet Recharge");
+      return jsonResponse(wRes);
+    }
+
+    if (action === "updateBuyerBilling" && payload.buyerId) {
+      ensureSheetHeader(ss, "Buyers", "allowKhata");
+      ensureSheetHeader(ss, "Buyers", "creditLimit");
+      ensureSheetHeader(ss, "Buyers", "walletBalance");
+      if (payload.allowKhata !== undefined) {
+        updateFieldById(ss, "Buyers", "id", payload.buyerId, "allowKhata", String(payload.allowKhata).toLowerCase() === "true" ? "true" : "false");
+      }
+      if (payload.creditLimit !== undefined) {
+        updateFieldById(ss, "Buyers", "id", payload.buyerId, "creditLimit", parseFloat(payload.creditLimit) || 0);
+      }
+      return jsonResponse({ status: "success", action: "updateBuyerBilling", version: bumpSheetVersion() });
+    }
+
+    if (action === "generateTomorrowSubscriptionOrders") {
+      var genRes = generateSubscriptionOrdersForDate_(ss, payload.targetDate || "");
+      return jsonResponse(genRes);
+    }
+
     return jsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
     return jsonResponse({ status: "error", message: err.toString() });
@@ -1467,8 +1622,17 @@ function writeKeyValue(ss, sheetName, obj) {
   sheet.getRange(1, 1, rows.length, 2).setValues(rows);
 }
 
-function writeObjects(ss, sheetName, headers, list) {
+function writeObjects(ss, sheetName, headers, list, opts) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  // V31.24 PERMANENT EMPTY-SHEET WIPE PROTECTION:
+  // Never wipe a populated Google Sheet tab with an empty array [] unless opts.forceWipe === true
+  var forceWipe = Boolean(opts && opts.forceWipe === true);
+  if (!forceWipe && (!list || list.length === 0) && sheet.getLastRow() > 1) {
+    try {
+      Logger.log("V31.24 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
+    } catch (logErr) {}
+    return;
+  }
   var mergedHeaders = headers.slice();
   try {
     var lastCol = sheet.getLastColumn();
@@ -1907,7 +2071,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.22: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.24: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -2262,7 +2426,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.22: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.24: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -2503,7 +2667,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.22: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.24: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -2929,7 +3093,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.22: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.24: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -2972,7 +3136,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.22: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.24: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
@@ -3022,6 +3186,379 @@ function backfillMissingVerifiedDepositJes() {
   if (restored > 0) bumpSheetVersion();
   Logger.log("backfillMissingVerifiedDepositJes restored " + restored + " verified COD deposit Contra JEs.");
   return { status: "success", restoredCount: restored };
+}
+
+
+// ============================================================================
+// V31.24 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
+// ============================================================================
+function getDefaultOdishaLocations_() {
+  var nowIst = getNowIstGs();
+  return [
+    { id: "LOC-BBSR", state: "Odisha", city: "Bhubaneswar", areasJson: JSON.stringify(["Patia", "Nayapalli", "Khandagiri", "Saheed Nagar", "Jaydev Vihar", "Chandrasekharpur"]), pincodesJson: JSON.stringify(["751024", "751012", "751030", "751007", "751013", "751016"]), hubName: "Bhubaneswar Central Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active", updatedAt: nowIst },
+    { id: "LOC-CTC", state: "Odisha", city: "Cuttack", areasJson: JSON.stringify(["CDA Sector 6-11", "Badambadi", "Link Road", "Buxi Bazar", "College Square"]), pincodesJson: JSON.stringify(["753014", "753012", "753001", "753003"]), hubName: "Cuttack CDA Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active", updatedAt: nowIst },
+    { id: "LOC-RKL", state: "Odisha", city: "Rourkela", areasJson: JSON.stringify(["Civil Township", "Chhend Colony", "Sector 19", "Udit Nagar", "Koel Nagar"]), pincodesJson: JSON.stringify(["769004", "769015", "769005", "769012", "769014"]), hubName: "Rourkela Steel Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active", updatedAt: nowIst },
+    { id: "LOC-SBP", state: "Odisha", city: "Sambalpur", areasJson: JSON.stringify(["Ainthapali", "Budharaja", "Dhanupali", "Modipara", "Burla"]), pincodesJson: JSON.stringify(["768004", "768001", "768005", "768017"]), hubName: "Sambalpur Main Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active", updatedAt: nowIst },
+    { id: "LOC-PURI", state: "Odisha", city: "Puri", areasJson: JSON.stringify(["Grand Road", "Chakratirtha Road", "Swargadwar", "Balighat", "Kumbharapada"]), pincodesJson: JSON.stringify(["752001", "752002"]), hubName: "Puri Coastal Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active", updatedAt: nowIst }
+  ];
+}
+
+function ensureDefaultServiceLocations_(ss) {
+  var sheet = ss.getSheetByName("Service_Locations");
+  var existing = sheet ? sheetToObjects(sheet) : [];
+  if (existing && existing.length > 0) return existing;
+  var defaults = getDefaultOdishaLocations_();
+  writeObjects(ss, "Service_Locations", SHEET_HEADERS.serviceLocations, defaults, { forceWipe: true });
+  return defaults;
+}
+
+function addDaysIso_(isoDateStr, days) {
+  var parts = String(isoDateStr).split("-");
+  var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  d.setDate(d.getDate() + (days || 0));
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+  var dd = String(d.getDate()); if (dd.length < 2) dd = "0" + dd;
+  return y + "-" + m + "-" + dd;
+}
+
+function getCutoffMetaIst_(ss, cityName) {
+  var tz = "Asia/Kolkata";
+  var now = new Date();
+  var todayIst = Utilities.formatDate(now, tz, "yyyy-MM-dd");
+  var hmIst = Utilities.formatDate(now, tz, "HH:mm");
+  var settings = sheetToKeyValue(ss.getSheetByName("Store_Settings"));
+  var cutoffTime = String(settings.orderCutoffTime || "21:00").trim();
+  if (cityName) {
+    var locs = ensureDefaultServiceLocations_(ss);
+    for (var i = 0; i < locs.length; i++) {
+      if (String(locs[i].city || "").toLowerCase() === String(cityName).toLowerCase() && locs[i].cutoffTime) {
+        cutoffTime = String(locs[i].cutoffTime).trim();
+        break;
+      }
+    }
+  }
+  if (!/^\\d{2}:\\d{2}$/.test(cutoffTime)) cutoffTime = "21:00";
+  var isPastCutoff = hmIst >= cutoffTime;
+  var earliestDeliveryDate = addDaysIso_(todayIst, isPastCutoff ? 2 : 1);
+  return {
+    todayIst: todayIst,
+    currentTimeIst: hmIst,
+    cutoffTime: cutoffTime,
+    isPastCutoff: isPastCutoff,
+    earliestDeliveryDate: earliestDeliveryDate
+  };
+}
+
+function creditBuyerWallet_(ss, buyerId, amount, mode, refId, note) {
+  var amt = parseFloat(amount) || 0;
+  if (amt <= 0) return { status: "error", message: "Invalid top-up amount." };
+  ensureSheetHeader(ss, "Buyers", "walletBalance");
+  var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+  var target = null;
+  for (var i = 0; i < buyers.length; i++) {
+    if (String(buyers[i].id) === String(buyerId)) { target = buyers[i]; break; }
+  }
+  if (!target) return { status: "error", message: "Buyer not found." };
+  var prevBal = parseFloat(target.walletBalance) || 0;
+  var newBal = Number((prevBal + amt).toFixed(2));
+  updateFieldById(ss, "Buyers", "id", buyerId, "walletBalance", newBal);
+  var now = new Date();
+  var tz = "Asia/Kolkata";
+  var tx = {
+    id: "WLT-" + Date.now(),
+    date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
+    time: Utilities.formatDate(now, tz, "HH:mm:ss"),
+    buyerId: String(buyerId),
+    buyerName: String(target.name || ""),
+    buyerPhone: String(target.phone || ""),
+    type: "CREDIT",
+    amount: amt,
+    balanceAfter: newBal,
+    refId: String(refId || ""),
+    mode: String(mode || "Online"),
+    note: String(note || "Wallet Recharge"),
+    createdAt: getNowIstGs()
+  };
+  upsertRow(ss, "Wallet_Transactions", SHEET_HEADERS.walletTransactions, "id", tx);
+  return { status: "success", action: "topupBuyerWallet", balance: newBal, transaction: tx, version: bumpSheetVersion() };
+}
+
+function deductBuyerWalletOnDelivery_(ss, order) {
+  if (!order) return false;
+  var pm = String(order.paymentMode || "").toLowerCase();
+  if (pm.indexOf("wallet") === -1) return false;
+  if (String(order.walletDeducted || "").toLowerCase() === "true") return false;
+  var amt = parseFloat(order.total) || 0;
+  if (amt <= 0) return false;
+  ensureSheetHeader(ss, "Buyers", "walletBalance");
+  ensureSheetHeader(ss, "Online_Orders", "walletDeducted");
+  var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+  var target = null;
+  for (var i = 0; i < buyers.length; i++) {
+    if (String(buyers[i].id) === String(order.buyerId)) { target = buyers[i]; break; }
+  }
+  if (!target) return false;
+  var prevBal = parseFloat(target.walletBalance) || 0;
+  var newBal = Number((prevBal - amt).toFixed(2));
+  updateFieldById(ss, "Buyers", "id", order.buyerId, "walletBalance", newBal);
+  updateFieldById(ss, "Online_Orders", "id", order.id, "walletDeducted", "true");
+  var now = new Date();
+  var tz = "Asia/Kolkata";
+  upsertRow(ss, "Wallet_Transactions", SHEET_HEADERS.walletTransactions, "id", {
+    id: "WLT-DEL-" + String(order.id),
+    date: Utilities.formatDate(now, tz, "yyyy-MM-dd"),
+    time: Utilities.formatDate(now, tz, "HH:mm:ss"),
+    buyerId: String(order.buyerId || ""),
+    buyerName: String(order.buyerName || target.name || ""),
+    buyerPhone: String(order.buyerPhone || target.phone || ""),
+    type: "DEBIT",
+    amount: amt,
+    balanceAfter: newBal,
+    refId: String(order.id),
+    mode: "Wallet Delivery Cut",
+    note: "Delivered Order " + String(order.id),
+    createdAt: getNowIstGs()
+  });
+  return true;
+}
+
+function syncDeliveryCalendarStatusByOrderId_(ss, orderId, newStatus) {
+  var sheet = ss.getSheetByName("Delivery_Calendar");
+  if (!sheet || !orderId) return;
+  var rows = sheetToObjects(sheet);
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i].orderId || "") === String(orderId)) {
+      updateFieldById(ss, "Delivery_Calendar", "id", rows[i].id, "status", newStatus);
+      updateFieldById(ss, "Delivery_Calendar", "id", rows[i].id, "updatedAt", getNowIstGs());
+    }
+  }
+}
+
+function generateSubscriptionOrdersForDate_(ss, targetDateIso) {
+  var tz = "Asia/Kolkata";
+  var todayIst = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+  var tDate = (targetDateIso && /^\\d{4}-\\d{2}-\\d{2}$/.test(targetDateIso)) ? targetDateIso : addDaysIso_(todayIst, 1);
+  var dtParts = tDate.split("-");
+  var dtObj = new Date(parseInt(dtParts[0], 10), parseInt(dtParts[1], 10) - 1, parseInt(dtParts[2], 10));
+  var dayOfWeek = dtObj.getDay(); // 0=Sun..6=Sat
+
+  var subs = sheetToObjects(ss.getSheetByName("Subscriptions"));
+  var buyers = sheetToObjects(ss.getSheetByName("Buyers"));
+  var orders = sheetToObjects(ss.getSheetByName("Online_Orders"));
+  var holidays = sheetToObjects(ss.getSheetByName("Store_Holidays"));
+  var calRows = sheetToObjects(ss.getSheetByName("Delivery_Calendar"));
+
+  var buyerMap = {};
+  buyers.forEach(function(b) { if (b && b.id) buyerMap[String(b.id)] = b; });
+  var existingOrderIds = {};
+  orders.forEach(function(o) { if (o && o.id) existingOrderIds[String(o.id)] = true; });
+  var calMap = {};
+  calRows.forEach(function(c) {
+    if (c && c.date && c.subscriptionId) calMap[String(c.date).slice(0, 10) + "|" + String(c.subscriptionId)] = c;
+  });
+
+  var generated = 0, skippedHoliday = 0, skippedPaused = 0, skippedLowBal = 0, alreadyExists = 0;
+  var cityDemand = {};
+  var dateKey = tDate.replace(/-/g, "");
+
+  subs.forEach(function(sub) {
+    if (!sub || String(sub.status || "").toLowerCase() !== "active") return;
+    if (sub.startDate && String(sub.startDate).slice(0, 10) > tDate) return;
+
+    var buyer = buyerMap[String(sub.buyerId)] || {};
+    var city = String(sub.city || buyer.city || "Bhubaneswar").trim();
+    var area = String(sub.area || buyer.area || "").trim();
+    var subOrderId = "SUB-" + dateKey + "-" + String(sub.id).replace(/[^A-Za-z0-9]/g, "");
+    var calId = "CAL-" + dateKey + "-" + String(sub.id);
+
+    // 1. Check City / All-Odisha Holidays
+    var isHoliday = false;
+    var holTitle = "";
+    for (var h = 0; h < holidays.length; h++) {
+      var hol = holidays[h];
+      if (String(hol.status || "Active").toLowerCase() !== "active") continue;
+      if (String(hol.date || "").slice(0, 10) === tDate) {
+        var hCity = String(hol.city || "ALL").toUpperCase();
+        if (hCity === "ALL" || hCity === city.toUpperCase()) {
+          isHoliday = true;
+          holTitle = hol.title || "Holiday";
+          break;
+        }
+      }
+    }
+    if (isHoliday) {
+      skippedHoliday++;
+      upsertRow(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, "id", {
+        id: calId, date: tDate, subscriptionId: sub.id, buyerId: sub.buyerId, buyerName: sub.buyerName || buyer.name || "",
+        buyerPhone: sub.buyerPhone || buyer.phone || "", city: city, area: area, productId: sub.productId || "",
+        productName: sub.productName || "Milk", plannedQty: parseFloat(sub.qty) || 1, overrideQty: 0, effectiveQty: 0,
+        rate: parseFloat(sub.rate) || 0, amount: 0, paymentMode: sub.paymentMode || "Prepaid Wallet",
+        status: "Holiday", orderId: "", deliveryBoy: sub.deliveryBoy || "", note: holTitle, updatedAt: getNowIstGs()
+      });
+      return;
+    }
+
+    // 2. Check Frequency / Sunday / Custom Days
+    var freq = String(sub.frequency || "Daily").toLowerCase();
+    var skipSun = String(sub.skipSundays || "").toLowerCase() === "true" || freq.indexOf("mon-sat") !== -1;
+    var scheduledToday = true;
+    if (skipSun && dayOfWeek === 0) scheduledToday = false;
+    if (freq.indexOf("alternate") !== -1 && sub.createdAt) {
+      var baseIso = String(sub.startDate || sub.createdAt).slice(0, 10);
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(baseIso)) {
+        var bp = baseIso.split("-");
+        var diffDays = Math.round((dtObj - new Date(parseInt(bp[0], 10), parseInt(bp[1], 10) - 1, parseInt(bp[2], 10))) / 86400000);
+        if (Math.abs(diffDays) % 2 !== 0) scheduledToday = false;
+      }
+    }
+    if (freq.indexOf("custom") !== -1 && sub.customDaysJson) {
+      try {
+        var cDays = JSON.parse(sub.customDaysJson);
+        if (Array.isArray(cDays) && cDays.length > 0 && cDays.indexOf(dayOfWeek) === -1) scheduledToday = false;
+      } catch (e) {}
+    }
+
+    // 3. Check Vacation Pause Dates & Single-Day Delivery_Calendar Override
+    var pausedArr = [];
+    try { pausedArr = JSON.parse(sub.pausedDatesJson || "[]"); } catch (e) {}
+    var isPaused = Array.isArray(pausedArr) && pausedArr.indexOf(tDate) !== -1;
+    var plannedQty = parseFloat(sub.qty) || 1;
+    var calExisting = calMap[tDate + "|" + String(sub.id)];
+    var effQty = scheduledToday ? plannedQty : 0;
+    if (isPaused) effQty = 0;
+    if (calExisting && calExisting.overrideQty !== "" && calExisting.overrideQty !== undefined && calExisting.overrideQty !== null) {
+      effQty = parseFloat(calExisting.overrideQty) || 0;
+    }
+
+    if (effQty <= 0) {
+      skippedPaused++;
+      upsertRow(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, "id", {
+        id: calId, date: tDate, subscriptionId: sub.id, buyerId: sub.buyerId, buyerName: sub.buyerName || buyer.name || "",
+        buyerPhone: sub.buyerPhone || buyer.phone || "", city: city, area: area, productId: sub.productId || "",
+        productName: sub.productName || "Milk", plannedQty: plannedQty, overrideQty: 0, effectiveQty: 0,
+        rate: parseFloat(sub.rate) || 0, amount: 0, paymentMode: sub.paymentMode || "Prepaid Wallet",
+        status: isPaused ? "Paused" : "Off-Day", orderId: "", deliveryBoy: sub.deliveryBoy || "", note: isPaused ? "Vacation Pause" : "Schedule Off", updatedAt: getNowIstGs()
+      });
+      return;
+    }
+
+    if (existingOrderIds[subOrderId]) {
+      alreadyExists++;
+      cityDemand[city] = Number(((cityDemand[city] || 0) + effQty).toFixed(2));
+      return;
+    }
+
+    // 4. Payment Mode Check: Admin-Approved Postpaid (Khata) vs Prepaid Milk Wallet
+    var rate = parseFloat(sub.rate) || 0;
+    var totalAmt = Number((effQty * rate).toFixed(2));
+    var allowPostpaid = String(buyer.allowKhata || "").toLowerCase() === "true";
+    var usePostpaid = allowPostpaid && (String(sub.paymentMode || "").toLowerCase().indexOf("khata") !== -1 || String(sub.paymentMode || "").toLowerCase().indexOf("postpaid") !== -1);
+    var payMode = usePostpaid ? "Monthly Khata" : "Prepaid Wallet";
+
+    if (!usePostpaid) {
+      var walletBal = parseFloat(buyer.walletBalance) || 0;
+      if (walletBal < totalAmt) {
+        skippedLowBal++;
+        upsertRow(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, "id", {
+          id: calId, date: tDate, subscriptionId: sub.id, buyerId: sub.buyerId, buyerName: sub.buyerName || buyer.name || "",
+          buyerPhone: sub.buyerPhone || buyer.phone || "", city: city, area: area, productId: sub.productId || "",
+          productName: sub.productName || "Milk", plannedQty: plannedQty, overrideQty: effQty, effectiveQty: effQty,
+          rate: rate, amount: totalAmt, paymentMode: payMode, status: "Low Balance", orderId: "",
+          deliveryBoy: sub.deliveryBoy || "", note: "Wallet ₹" + walletBal.toFixed(2) + " < ₹" + totalAmt.toFixed(2), updatedAt: getNowIstGs()
+        });
+        return;
+      }
+    }
+
+    // 5. Create Auto Order in Online_Orders (Wallet deducted ONLY when Delivery Boy marks Delivered!)
+    var newOrder = {
+      id: subOrderId,
+      date: todayIst,
+      deliveryDate: tDate,
+      time: "05:30 AM",
+      buyerId: String(sub.buyerId || ""),
+      buyerName: String(sub.buyerName || buyer.name || ""),
+      buyerPhone: String(sub.buyerPhone || buyer.phone || ""),
+      city: city,
+      area: area,
+      pincode: String(sub.pincode || buyer.pincode || ""),
+      itemsJson: JSON.stringify([{ id: sub.productId || "", name: sub.productName || "Milk", unit: sub.unit || "Ltr", qty: effQty, rate: rate, total: totalAmt }]),
+      subtotal: totalAmt,
+      discount: 0,
+      deliveryFee: 0,
+      total: totalAmt,
+      couponCode: "AUTO-SUB",
+      slot: sub.slot || "Morning (5:30 AM - 8:00 AM)",
+      paymentMode: payMode,
+      utrNote: "Auto-generated for " + tDate,
+      address: sub.address || "",
+      gpsLink: sub.gpsLink || "",
+      status: "Confirmed",
+      stockDeducted: "false",
+      accountSynced: "false",
+      walletDeducted: "false",
+      orderSource: "AutoSubscription",
+      deliveryBoy: sub.deliveryBoy || "",
+      routeName: sub.routeName || area || city,
+      deliveryStage: "",
+      codCollected: "false",
+      createdAt: getNowIstGs(),
+      parentLedgerId: "LH-SALES",
+      closingBalance: usePostpaid ? totalAmt : 0,
+      updatedAt: getNowIstGs()
+    };
+    upsertRow(ss, "Online_Orders", SHEET_HEADERS.onlineOrders, "id", newOrder);
+    existingOrderIds[subOrderId] = true;
+    generated++;
+    cityDemand[city] = Number(((cityDemand[city] || 0) + effQty).toFixed(2));
+
+    upsertRow(ss, "Delivery_Calendar", SHEET_HEADERS.deliveryCalendar, "id", {
+      id: calId, date: tDate, subscriptionId: sub.id, buyerId: sub.buyerId, buyerName: sub.buyerName || buyer.name || "",
+      buyerPhone: sub.buyerPhone || buyer.phone || "", city: city, area: area, productId: sub.productId || "",
+      productName: sub.productName || "Milk", plannedQty: plannedQty, overrideQty: effQty, effectiveQty: effQty,
+      rate: rate, amount: totalAmt, paymentMode: payMode, status: "Generated", orderId: subOrderId,
+      deliveryBoy: sub.deliveryBoy || "", note: "Auto Order " + subOrderId, updatedAt: getNowIstGs()
+    });
+  });
+
+  return {
+    status: "success",
+    action: "generateTomorrowSubscriptionOrders",
+    targetDate: tDate,
+    generated: generated,
+    alreadyExists: alreadyExists,
+    skippedHoliday: skippedHoliday,
+    skippedPaused: skippedPaused,
+    skippedLowBal: skippedLowBal,
+    cityDemand: cityDemand,
+    version: bumpSheetVersion()
+  };
+}
+
+// Run once in Apps Script Editor to install the automatic 9:30 PM IST nightly trigger!
+function setupNightlySubscriptionTrigger() {
+  var triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(function(t) {
+    if (t.getHandlerFunction() === "runNightlySubscriptionEngine") {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  ScriptApp.newTrigger("runNightlySubscriptionEngine")
+    .timeBased()
+    .everyDays(1)
+    .atHour(21)
+    .nearMinute(30)
+    .inTimezone("Asia/Kolkata")
+    .create();
+  Logger.log("V31.24 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
+}
+
+function runNightlySubscriptionEngine() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var res = generateSubscriptionOrdersForDate_(ss, "");
+  Logger.log("Nightly Subscription Run: " + JSON.stringify(res));
+  return res;
 }
 `;
 

@@ -31,7 +31,7 @@ renderCartDrawer = function() {
   } else if (hasSubInCart) {
     payOpts += '<option value="UPI Online">UPI Online (Pre-Paid)</option>';
   }
-  if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata) === "true") {
+  if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata || "").toLowerCase() === "true") {
     payOpts += '<option value="Monthly Khata">📒 Monthly Khata (Credit)</option>';
   }
   paySel.innerHTML = payOpts;
@@ -241,7 +241,7 @@ function computeBuyerOwnKhataSummary(buyer) {
     .reduce((sum, s) => sum + (parseFloat(s.total) || 0), 0);
 
   const onlineKhata = (Array.isArray(allOrders) ? allOrders : [])
-    .filter(o => String(o.buyerId) === bid && String(o.paymentMode || "").includes("Khata") && o.status !== "Cancelled")
+    .filter(o => String(o.buyerId) === bid && (String(o.paymentMode || "").toLowerCase().includes("khata") || String(o.paymentMode || "").toLowerCase().includes("postpaid")) && o.status !== "Cancelled")
     .reduce((sum, o) => sum + (parseFloat(o.total) || 0), 0);
 
   const totalCredit = inhouseCredit + onlineKhata;
@@ -259,7 +259,7 @@ function renderBuyerKhataPayBox() {
   if (existing) existing.remove();
 
   const summary = computeBuyerOwnKhataSummary(buyer);
-  const canKhata = String(buyer.allowKhata) === "true" || summary.totalCredit > 0 || summary.paid > 0;
+  const canKhata = String(buyer.allowKhata || "").toLowerCase() === "true" || summary.totalCredit > 0 || summary.paid > 0;
   if (!canKhata) return;
 
   const useCashfree = String(storeSettings.enableCashfree) !== "false";

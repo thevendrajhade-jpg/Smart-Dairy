@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.22 (Sheet Sync)",
+        footerVer: "संस्करण: v31.24 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.22 (Sheet Sync)",
+        footerVer: "Version: v31.24 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -635,7 +635,8 @@
       safeSetStorage("dairy_erp_gs_auto", autoSync ? "true" : "false");
       updateSyncBadge();
       if (url) {
-        pushAllToGoogleSheet();
+        // V31.24 EMPTY-SHEET PROTECTION: Always PULL from Google Sheet first when saving URL!
+        pullFromGoogleSheet(false);
       } else {
         showToast(getCurrentLang() === "en" ? "Sync settings saved (Local mode)" : "सेटिंग्स सेव हो गईं (Local मोड)", "⚙️");
       }
@@ -649,6 +650,7 @@
       syncTimer = setTimeout(() => pushAllToGoogleSheet(data, true), 400);
     }
 
+    window._dairyCloudHydrated = window._dairyCloudHydrated || false;
     async function pushAllToGoogleSheet(dataArg = null, silent = false) {
       const cfg = getSyncConfig();
       if (!cfg.url) {
@@ -656,6 +658,20 @@
         return;
       }
       const raw = dataArg || getAppData();
+      // V31.24 PERMANENT EMPTY-SHEET PROTECTION: Never push blank/unhydrated local data over Google Sheet!
+      const coreCount =
+        (Array.isArray(raw.members) ? raw.members.length : 0) +
+        (Array.isArray(raw.milkCollections) ? raw.milkCollections.length : 0) +
+        (Array.isArray(raw.productSales) ? raw.productSales.length : 0) +
+        (Array.isArray(raw.buyers) ? raw.buyers.length : 0) +
+        (Array.isArray(raw.onlineOrders) ? raw.onlineOrders.length : 0);
+      if (coreCount === 0 || (silent && !window._dairyCloudHydrated)) {
+        console.warn("V31.24 Empty-Sync Guard: Blocked pushAllToGoogleSheet (coreCount=" + coreCount + ", hydrated=" + window._dairyCloudHydrated + "). Pull first!");
+        if (!silent && typeof showToast === "function") {
+          showToast("🛡️ Empty-Sheet Guard: Pehle Pull from Google Sheet karein!", "🛡️");
+        }
+        return;
+      }
       const lang = getCurrentLang();
       const data = {
         lang: lang,
@@ -753,6 +769,13 @@
         const res = await fetch(`${cfg.url}${sep}action=getAll&_t=${Date.now()}`, { cache: "no-store" });
         const json = await res.json();
         if (json && json.status === "success" && json.data) {
+          window._dairyCloudHydrated = true;
+          if (window.adminV3124) {
+            if (Array.isArray(json.data.serviceLocations) && json.data.serviceLocations.length) window.adminV3124.serviceLocations = json.data.serviceLocations;
+            if (Array.isArray(json.data.deliveryCalendar)) window.adminV3124.deliveryCalendar = json.data.deliveryCalendar;
+            if (Array.isArray(json.data.storeHolidays)) window.adminV3124.storeHolidays = json.data.storeHolidays;
+            if (Array.isArray(json.data.walletTransactions)) window.adminV3124.walletTransactions = json.data.walletTransactions;
+          }
           const current = getAppData();
           if (Array.isArray(json.data.members) && json.data.members.length > 0) current.members = json.data.members;
           if (Array.isArray(json.data.milkCollections) && json.data.milkCollections.length > 0) {
@@ -1139,7 +1162,7 @@
         : `दूध संकलन एंट्री सुरक्षित! कुल: ₹${calc.total}`;
       showToast(savedMsg, "🥛");
 
-      // V31.22: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
+      // V31.24: Popup-blocker-safe WhatsApp Slip trigger + Auto Google Drive PDF Link
       const sf = getStoreSettings();
       if (String(sf.waAutoMilkSlip) !== "false") {
         const memObj = (data.members || []).find(mem => String(mem.id) === String(memberId)) || { name: memberId, phone: "" };
@@ -2760,8 +2783,8 @@
       showToast(getCurrentLang()==="en"?"Module CSV report downloaded!":"मॉड्यूल CSV रिपोर्ट डाउनलोड हो गई!", "📥");
     }
 
-    // --- V31.22: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
-    const DEFAULT_ADMIN_SHA256 = "SHA256:d38a521a479b777cb7e2fd88ccd97b4bb6ef6d81a08988c9398175fe74635c55";
+    // --- V31.24: STRONG SHA-256 PASSCODE LOCK, 5-TRY / 15-MIN LOCKOUT & SECURITY AUDIT LOG ---
+    const DEFAULT_ADMIN_SHA256 = "SHA256:b388cb95df5d049f6da200a115b8ad7fb9499fe04a2a1ddc811e3a96bf86054a";
     const SEC_MAX_ATTEMPTS = 5;
     const SEC_LOCKOUT_MS = 15 * 60 * 1000;
     let _passcodeLockTimer = null;
@@ -2886,7 +2909,7 @@
             return { id: a.id, name: a.name, role: a.role, passcodeHash: "SHA256:" + a.passcodeHash.slice(7).toLowerCase() };
           }
           mutated = true;
-          // Migrate legacy 4-digit default "2026" to V31.22 strong default hash; hash any other custom legacy code
+          // Migrate legacy 4-digit default "2026" to V31.24 strong default hash; hash any other custom legacy code
           const hash = (String(a.passcode || "") === "2026" || !a.passcode)
             ? DEFAULT_ADMIN_SHA256
             : ("SHA256:" + sha256FallbackHex(String(a.passcode)));
@@ -3034,7 +3057,19 @@
             body: JSON.stringify({ action: "verifyAdminPasscode", passcodeHash: providedHash })
           });
           const res = await resp.json();
-          if (res && (res.status === "success" || res.status === "error")) {
+          const isUnknownAction = res && res.status === "error" && /unknown action/i.test(String(res.message || ""));
+          if (isUnknownAction) {
+            console.warn("Apps Script deployment does not have verifyAdminPasscode yet — syncing Store_Settings & verifying via local SHA-256.");
+            try {
+              const gResp = await fetch(`${gsUrl}?action=getAll&_t=${Date.now()}`);
+              const gJson = await gResp.json();
+              const rawAdmins = gJson && gJson.data && gJson.data.storeSettings && gJson.data.storeSettings.adminPasscodesJson;
+              if (rawAdmins) {
+                const parsedAdmins = typeof rawAdmins === "string" ? JSON.parse(rawAdmins) : rawAdmins;
+                if (Array.isArray(parsedAdmins) && parsedAdmins.length > 0) saveAdminUsers(parsedAdmins);
+              }
+            } catch (syncErr) {}
+          } else if (res && (res.status === "success" || res.status === "error")) {
             serverHandled = true;
             if (res.status === "success" && res.admin) {
               matched = res.admin;
@@ -3104,7 +3139,7 @@
       showToast(isEn ? `Welcome, ${matched.name} (${matched.role})!` : `स्वागत है, ${matched.name} (${matched.role})!`, "👋");
     }
 
-    // --- V31.22: ADMIN IDLE AUTO-LOCK (SLEEP & TAB-SWITCH PROOF + 30S WARNING) ---
+    // --- V31.24: ADMIN IDLE AUTO-LOCK (SLEEP & TAB-SWITCH PROOF + 30S WARNING) ---
     const IDLE_LOCK_MINUTES_KEY = "dairy_erp_idle_lock_min";
     const IDLE_LAST_ACTIVITY_KEY = "dairy_erp_last_activity";
     const IDLE_WARNING_MS = 30 * 1000;
@@ -3246,7 +3281,7 @@
       if (overlay) overlay.classList.add("open");
     }
 
-    // --- V31.22: ADMIN DIRECT SHOP PRODUCT LINK HELPER ---
+    // --- V31.24: ADMIN DIRECT SHOP PRODUCT LINK HELPER ---
     function buildAdminShopProductUrl(itemId) {
       const encoded = encodeURIComponent(String(itemId || "").trim());
       try {
@@ -3474,7 +3509,7 @@
       const passInp = document.getElementById("adminPasscodeInput");
       if (passInp) {
         passInp.required = true;
-        passInp.placeholder = "e.g. Milk@2027";
+        passInp.placeholder = "e.g. Strong@1234";
       }
       const dict = i18n[getCurrentLang()] || i18n.en;
       document.getElementById("adminFormTitle").innerText = dict.adminMgrTitle;
@@ -3724,7 +3759,7 @@
 
 
     // ============================================================================
-    // V31.22: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
+    // V31.24: BUYER THEME COLOR STUDIO + LOTTIE LOADER LIVE PREVIEW (ADMIN)
     // ============================================================================
     const BUYER_THEME_PRESETS = {
       "royal-blue":      { primary: "#1e40af", secondary: "#059669", bg: "#f8fafc", headerBg: "#ffffff" },
@@ -4186,7 +4221,7 @@
           if (!credHead) {
             arr.push({ id: "LH-CREDIT-REC", name: "Credit Buyer Recovery", group: "Assets", accountType: "Current Assets", openingBalance: 0, accountNo: "In-house C Sales", parentLedgerId: "LH-SNDBT" });
           } else {
-            // V31.22: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
+            // V31.24: Keep LH-CREDIT-REC under Sundry Debtors (Assets / Current Assets) for zero double-count
             credHead.group = "Assets";
             credHead.accountType = "Current Assets";
             if (!credHead.parentLedgerId || credHead.parentLedgerId === "-") credHead.parentLedgerId = "LH-SNDBT";
@@ -4224,7 +4259,7 @@
       renderAccountsTab();
     }
 
-    // V31.22: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
+    // V31.24: Self-healing filter that hides legacy ONLINE-ORD-xxxx (AUTO-xxxx) duplicates whenever a COD order already has JE-COD- / COD-DELIV- or is a COD order
     function filterOutLegacyCodDuplicateJes(entries) {
       const list = Array.isArray(entries) ? entries : [];
       const codOrderIds = new Set();
@@ -5195,7 +5230,7 @@
       reader.readAsText(file);
     }
 
-    // 2. V31.22: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
+    // 2. V31.24: Free WhatsApp Click-to-Chat (wa.me) Slip Helpers & 1-Click Receipts
     function formatWaPhoneNumber(rawPhone, defaultCountryCode) {
       const cc = String(defaultCountryCode || "91").replace(/\D/g, "") || "91";
       let digits = String(rawPhone || "").replace(/\D/g, "");
@@ -5306,7 +5341,7 @@
       return lines.join("\n");
     }
 
-    // V31.22: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
+    // V31.24: Async Google Drive PDF Slip Generator (Popup-Blocker Safe)
     async function requestSlipPdfLinkAsync(slipPayload) {
       try {
         const cfg = (typeof getSyncConfig === "function") ? getSyncConfig() : null;
@@ -5571,7 +5606,7 @@
       });
     };
 
-    // 4. Auto-Accounts Sync Helper (V31.22: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
+    // 4. Auto-Accounts Sync Helper (V31.24: Supports Cash/UPI + Credit/Baki Double-Entry via LH-CREDIT-REC)
     function resolveCreditPartySubLedger(partyName) {
       const raw = String(partyName || "").trim();
       const idMatch = raw.match(/\b(BUY-[A-Za-z0-9-]+|MEM-[A-Za-z0-9-]+)\b/i);
@@ -5606,7 +5641,7 @@
       }
       const entries = getJournalEntries();
 
-      // V31.22 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
+      // V31.24 Audit Fix: Online COD orders NEVER post directly to ACC-CASH.
       // Step 1 (Delivery): Dr LH-COD-RECV (Rider Sub-Ledger) / Cr LH-SALES — idempotent with Code.gs (JE-COD-<orderId>).
       // Step 2 (Counter Deposit Verify): Contra Dr ACC-CASH / Cr LH-COD-RECV.
       if (isOnlineCod) {
@@ -5821,7 +5856,7 @@
         if (orders.some(o => String(o.id) === dispatchId)) return;
 
         const buyer = buyers.find(b => String(b.id) === String(s.buyerId) || String(b.phone) === String(s.buyerPhone));
-        const payMode = (buyer && String(buyer.allowKhata) === "true") ? "Monthly Khata" : "Cash on Delivery (COD)";
+        const payMode = (buyer && String(buyer.allowKhata || "").toLowerCase() === "true") ? "Monthly Khata" : "Cash on Delivery (COD)";
         const subTotal = (parseFloat(s.rate) || 0) * (parseFloat(s.qty) || 1);
 
         orders.unshift({
@@ -6113,7 +6148,7 @@ renderStoreTab = function() {
   populateInhouseBuyerDropdown(q);
 };
 
-// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.22 WhatsApp + Drive PDF Bill
+// Stamp buyerId, customerPhone & customerEmail onto In-House Counter Sales + V31.24 WhatsApp + Drive PDF Bill
 const _v17HandleProductSaleSubmit = handleProductSaleSubmit;
 handleProductSaleSubmit = function(e) {
   const selectedBuyerId = document.getElementById("inhouseBuyerSelect")?.value || "";
@@ -6159,7 +6194,7 @@ handleProductSaleSubmit = function(e) {
       if (document.getElementById("inhouseBuyerDueBadge")) document.getElementById("inhouseBuyerDueBadge").style.display = "none";
       populateInhouseBuyerDropdown("");
     }
-    // V31.22: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
+    // V31.24: Auto-Trigger Counter Bill (WhatsApp + Auto Google Drive PDF Link + Optional Free Email PDF)
     const sf = getStoreSettings();
     const latestSale = data.productSales[0];
     const cfgSync = (typeof getSyncConfig === "function") ? getSyncConfig() : { url: "" };
@@ -6332,7 +6367,7 @@ function handleSaveCreditBuyerReceipt(e) {
   buyer.khataPaid = parseFloat(((parseFloat(buyer.khataPaid) || 0) + amt).toFixed(2));
   saveAppData(data);
 
-  // Step 2 Double-Entry (V31.22 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
+  // Step 2 Double-Entry (V31.24 Asset-to-Asset Settlement): Dr ACC-CASH/BANK/WAL / Cr LH-CREDIT-REC (Zero Double-Count)
   const heads = getLedgerHeads();
   const accObj = heads.find(h => h.id === accId) || { name: accId };
   const entries = getJournalEntries();
@@ -7368,7 +7403,7 @@ async function verifyCashDepositAdmin(depositId) {
         if (json.journalEntry) dep.journalRef = json.journalEntry.id;
       }
     }
-    // V31.22 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.24 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const mergeJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -7391,7 +7426,7 @@ async function verifyCashDepositAdmin(depositId) {
 
 
 // ============================================================================
-// V31.22: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
+// V31.24: COD COLLECTION RECEIVABLES (5th Accounts Sub-Tab) & LEDGER DATE-WISE REPORT (7th Report)
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -7998,7 +8033,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
         if (o) o.depositId = json.deposit.id;
       });
     }
-    // V31.22 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
+    // V31.24 Critical Fix: Write new JEs into dairy_erp_journal_entries BEFORE saveAppData() so ACC-CASH reflects immediately & auto-sync never wipes them
     const localJes = (typeof getJournalEntries === "function") ? getJournalEntries() : [];
     const addJe = (je) => {
       if (je && je.id && !localJes.some(j => String(j.id) === String(je.id))) {
@@ -8020,7 +8055,7 @@ async function receiveRiderCodDirectlyAdmin(subLedger) {
   }
 }
 
-// V31.22: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
+// V31.24: Universal OK, Successfully Popup (Admin Portal + Optional 1-Click WhatsApp Slip)
 let _adminOkTimer = null;
 function showAdminOkPopup(message, opts) {
   const modal = document.getElementById("adminOkModal");
@@ -8118,7 +8153,7 @@ function closeAdminOkPopup() {
 
 
 // ============================================================================
-// V31.22: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
+// V31.24: CLEAN DATE/TIME FORMATTER (FIXES GOOGLE SHEETS RAW DATE / 1899 TIME)
 // ============================================================================
 function formatCleanDatePartIST(val) {
   if (val === null || val === undefined) return "";
@@ -8195,7 +8230,7 @@ function formatCleanDateTimeIST(dateVal, timeVal) {
 }
 
 // ============================================================================
-// V31.22: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
+// V31.24: UNIVERSAL TABLE PAGINATION ENGINE (FIRST, PREV, 1 2 3..., NEXT, LAST)
 // ============================================================================
 const _erpPaginationState = {};
 const _erpPaginationExcludedIds = new Set([
@@ -8402,3 +8437,375 @@ if (typeof window !== "undefined") {
     initAdminPaginationObserver();
   }
 }
+
+// ============================================================================
+// DAIRY MITRA ADMIN PANEL — V31.24 CONTROL CENTER
+// Odisha 5-City Service_Locations + Store_Holidays + Nightly Auto-Order Generator
+// + Tomorrow City-Wise Milk Forecast + Buyer Wallet & Admin-Only Postpaid Control
+// ============================================================================
+(function () {
+  "use strict";
+
+  const DEFAULT_ODISHA_CITIES = [
+    { id: "LOC-BBSR", state: "Odisha", city: "Bhubaneswar", areasJson: JSON.stringify(["Patia", "Nayapalli", "Khandagiri", "Saheed Nagar", "Jaydev Vihar", "Chandrasekharpur"]), pincodesJson: JSON.stringify(["751024", "751012", "751030", "751007", "751013", "751016"]), hubName: "Bhubaneswar Central Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-CTC", state: "Odisha", city: "Cuttack", areasJson: JSON.stringify(["CDA Sector 6-11", "Badambadi", "Link Road", "Buxi Bazar", "College Square"]), pincodesJson: JSON.stringify(["753014", "753012", "753001", "753003"]), hubName: "Cuttack CDA Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-RKL", state: "Odisha", city: "Rourkela", areasJson: JSON.stringify(["Civil Township", "Chhend Colony", "Sector 19", "Udit Nagar", "Koel Nagar"]), pincodesJson: JSON.stringify(["769004", "769015", "769005", "769012", "769014"]), hubName: "Rourkela Steel Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-SBP", state: "Odisha", city: "Sambalpur", areasJson: JSON.stringify(["Ainthapali", "Budharaja", "Dhanupali", "Modipara", "Burla"]), pincodesJson: JSON.stringify(["768004", "768001", "768005", "768017"]), hubName: "Sambalpur Main Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-PURI", state: "Odisha", city: "Puri", areasJson: JSON.stringify(["Grand Road", "Chakratirtha Road", "Swargadwar", "Balighat", "Kumbharapada"]), pincodesJson: JSON.stringify(["752001", "752002"]), hubName: "Puri Coastal Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" }
+  ];
+
+  window.adminV3124 = {
+    serviceLocations: DEFAULT_ODISHA_CITIES.slice(),
+    deliveryCalendar: [],
+    storeHolidays: [],
+    walletTransactions: [],
+    activeSubTab: "locations"
+  };
+
+  function getGsUrl() {
+    if (typeof getSyncConfig === "function" && getSyncConfig().url) return getSyncConfig().url;
+    return typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "";
+  }
+
+  function safeParseArr(v) {
+    if (Array.isArray(v)) return v;
+    try { const p = JSON.parse(v || "[]"); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+  }
+
+  function getTomorrowIsoIst() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(now);
+    const m = {};
+    parts.forEach(p => { m[p.type] = p.value; });
+    const d = new Date(parseInt(m.year, 10), parseInt(m.month, 10) - 1, parseInt(m.day, 10));
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  async function postGsAction(payload) {
+    const url = getGsUrl();
+    if (!url) throw new Error("Google Apps Script URL missing");
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  function injectAdminLauncherButton() {
+    if (document.getElementById("v3124AdminHubBtn")) return;
+    const topBtns = document.querySelector(".top-actions") || document.querySelector(".header-actions") || document.querySelector(".dashboard-header");
+    if (!topBtns) return;
+    const btn = document.createElement("button");
+    btn.id = "v3124AdminHubBtn";
+    btn.type = "button";
+    btn.className = "btn btn-primary btn-sm";
+    btn.style.cssText = "background:#0284c7;color:#fff;font-weight:700;margin-left:6px;";
+    btn.innerHTML = "🗺️ Cities, Calendar &amp; Wallet";
+    btn.onclick = () => openV3124ControlCenter("locations");
+    topBtns.appendChild(btn);
+  }
+
+  window.openV3124ControlCenter = function (subTab) {
+    if (subTab) window.adminV3124.activeSubTab = subTab;
+    let modal = document.getElementById("v3124AdminModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "v3124AdminModal";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.58);z-index:2400;display:flex;align-items:center;justify-content:center;padding:16px;";
+      document.body.appendChild(modal);
+    }
+    const tab = window.adminV3124.activeSubTab;
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+        <div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;">
+          <div>
+            <h3 style="margin:0;font-size:1.08rem;">🗺️ V31.24 Operations Hub — Odisha Cities, Smart Subscriptions &amp; Wallet</h3>
+            <div style="font-size:0.78rem;color:#64748b;">9:00 PM IST Cutoff (No Same-Day) • Prepaid Wallet Default • Admin-Only Postpaid • Empty-Sheet Guard Active 🛡️</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('v3124AdminModal').style.display='none'">✕ Close</button>
+        </div>
+        <div style="padding:10px 18px;border-bottom:1px solid #e2e8f0;display:flex;gap:8px;flex-wrap:wrap;background:#fff;">
+          <button type="button" class="btn btn-sm ${tab === "locations" ? "btn-primary" : "btn-outline"}" onclick="openV3124ControlCenter('locations')">🏙️ Service_Locations (Odisha)</button>
+          <button type="button" class="btn btn-sm ${tab === "engine" ? "btn-primary" : "btn-outline"}" onclick="openV3124ControlCenter('engine')">⚡ Auto-Order Engine &amp; Forecast</button>
+          <button type="button" class="btn btn-sm ${tab === "holidays" ? "btn-primary" : "btn-outline"}" onclick="openV3124ControlCenter('holidays')">🎉 Store_Holidays</button>
+          <button type="button" class="btn btn-sm ${tab === "wallet" ? "btn-primary" : "btn-outline"}" onclick="openV3124ControlCenter('wallet')">💰 Buyers Wallet &amp; Postpaid</button>
+        </div>
+        <div id="v3124AdminBody" style="padding:16px 18px;overflow:auto;flex:1;"></div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    renderV3124AdminTab(tab);
+  };
+
+  function renderV3124AdminTab(tab) {
+    const body = document.getElementById("v3124AdminBody");
+    if (!body) return;
+    if (tab === "locations") {
+      const locs = window.adminV3124.serviceLocations || DEFAULT_ODISHA_CITIES;
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px;padding:12px;background:#f0f9ff;border-radius:10px;border:1px solid #bae6fd;">
+          <input id="v3124NewCity" class="form-control" placeholder="City (e.g. Berhampur)">
+          <input id="v3124NewAreas" class="form-control" placeholder="Areas (comma separated)">
+          <input id="v3124NewPins" class="form-control" placeholder="PINs (comma separated)">
+          <input id="v3124NewCutoff" class="form-control" value="21:00" placeholder="Cutoff HH:MM">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window._adminSaveCity()">+ Add / Update City</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="table" style="width:100%;font-size:0.85rem;">
+            <thead><tr><th>City (Odisha)</th><th>Hub</th><th>Areas</th><th>Cutoff (IST)</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              ${locs.map(l => `
+                <tr>
+                  <td><strong>${l.city}</strong></td>
+                  <td>${l.hubName || "-"}</td>
+                  <td style="max-width:240px;">${safeParseArr(l.areasJson).join(", ")}</td>
+                  <td><code>${l.cutoffTime || "21:00"}</code></td>
+                  <td><span style="padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:700;background:${String(l.status).toLowerCase() === "active" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${l.status || "Active"}</span></td>
+                  <td>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window._adminToggleCity('${l.id}')">${String(l.status).toLowerCase() === "active" ? "Pause" : "Activate"}</button>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (tab === "engine") {
+      const tom = getTomorrowIsoIst();
+      const calToday = (window.adminV3124.deliveryCalendar || []).filter(c => String(c.date || "").slice(0, 10) === tom);
+      const lowBalRows = calToday.filter(c => String(c.status || "").toLowerCase().includes("low"));
+      body.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;margin-bottom:14px;">
+          <div>
+            <strong>Target Delivery Date:</strong>
+            <input type="date" id="v3124GenTargetDate" class="form-control" style="display:inline-block;width:165px;margin-left:6px;" value="${tom}">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window._adminRunSubEngine()">⚡ Generate Orders &amp; City Forecast Now</button>
+          <span style="font-size:0.78rem;color:#065f46;">Nightly Apps Script Trigger: 9:30 PM IST (Run <code>setupNightlySubscriptionTrigger</code> once in Apps Script)</span>
+        </div>
+        <div id="v3124GenResultBox" style="margin-bottom:14px;"></div>
+        <h4 style="margin:8px 0;">📅 Delivery_Calendar Entries for ${tom} (${calToday.length})</h4>
+        ${lowBalRows.length ? `<div style="padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;margin-bottom:10px;font-size:0.82rem;color:#991b1b;">⚠️ <strong>${lowBalRows.length} buyer(s)</strong> skipped due to Low Wallet Balance — send WhatsApp recharge link below.</div>` : ""}
+        <div style="overflow-x:auto;">
+          <table class="table" style="width:100%;font-size:0.83rem;">
+            <thead><tr><th>Buyer</th><th>City / Area</th><th>Product</th><th>Qty</th><th>Mode</th><th>Status</th><th>WhatsApp</th></tr></thead>
+            <tbody>
+              ${calToday.length === 0 ? `<tr><td colspan="7" style="text-align:center;color:#64748b;">No Delivery_Calendar entries yet for ${tom}. Click "Generate Orders" above.</td></tr>` :
+                calToday.map(c => `
+                  <tr>
+                    <td><strong>${c.buyerName || c.buyerId}</strong><br><small>${c.buyerPhone || ""}</small></td>
+                    <td>${c.city || "-"}${c.area ? " • " + c.area : ""}</td>
+                    <td>${c.productName || "Milk"}</td>
+                    <td><strong>${c.effectiveQty}L</strong></td>
+                    <td>${c.paymentMode || ""}</td>
+                    <td><strong>${c.status}</strong><br><small>${c.note || ""}</small></td>
+                    <td>${c.buyerPhone ? `<a class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/91${String(c.buyerPhone).replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent("Namaste " + (c.buyerName || "") + ", please recharge your Dairy Mitra Milk Wallet to resume tomorrow's fresh milk delivery.")}">💬 Remind</a>` : "-"}</td>
+                  </tr>
+                `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (tab === "holidays") {
+      const hols = window.adminV3124.storeHolidays || [];
+      const locs = window.adminV3124.serviceLocations || DEFAULT_ODISHA_CITIES;
+      body.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;">
+          <input type="date" id="v3124HolDate" class="form-control" style="width:165px;" value="${getTomorrowIsoIst()}">
+          <select id="v3124HolCity" class="form-control" style="width:170px;">
+            <option value="ALL">All Odisha Cities</option>
+            ${locs.map(l => `<option value="${l.city}">${l.city}</option>`).join("")}
+          </select>
+          <input type="text" id="v3124HolTitle" class="form-control" style="flex:1;min-width:160px;" placeholder="Holiday Name (e.g. Rath Yatra / Sunday Off)">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window._adminAddHoliday()">+ Add Holiday</button>
+        </div>
+        <table class="table" style="width:100%;font-size:0.85rem;">
+          <thead><tr><th>Date</th><th>City Scope</th><th>Title</th><th>Action</th></tr></thead>
+          <tbody>
+            ${hols.length === 0 ? `<tr><td colspan="4" style="text-align:center;color:#64748b;">No holidays scheduled yet.</td></tr>` :
+              hols.map(h => `<tr><td><strong>${h.date}</strong></td><td>${h.city || "ALL"}</td><td>${h.title || "Holiday"}</td><td><button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="window._adminDelHoliday('${h.id}')">🗑️</button></td></tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    } else if (tab === "wallet") {
+      const data = typeof getAppData === "function" ? getAppData() : { buyers: [] };
+      const buyers = data.buyers || [];
+      body.innerHTML = `
+        <div style="margin-bottom:10px;font-size:0.82rem;color:#475569;">
+          Default mode is <strong>Prepaid Milk Wallet</strong>. Toggle <strong>Postpaid Approved</strong> ONLY for trusted buyers so they can see Monthly Postpaid / Khata in the app.
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="table" style="width:100%;font-size:0.84rem;">
+            <thead><tr><th>Buyer</th><th>City</th><th>Wallet Balance</th><th>+ Add Wallet ₹</th><th>Postpaid (Trusted)</th><th>Credit Limit ₹</th></tr></thead>
+            <tbody>
+              ${buyers.length === 0 ? `<tr><td colspan="6" style="text-align:center;color:#64748b;">No buyers synced yet. Click Pull from Google Sheet first.</td></tr>` :
+                buyers.map(b => {
+                  const isPost = String(b.allowKhata || "").toLowerCase() === "true";
+                  return `
+                    <tr>
+                      <td><strong>${b.name || b.id}</strong><br><small>${b.phone || ""}</small></td>
+                      <td>${b.city || "-"}</td>
+                      <td><strong style="color:${(parseFloat(b.walletBalance) || 0) < 200 ? "#dc2626" : "#059669"};">₹${(parseFloat(b.walletBalance) || 0).toFixed(2)}</strong></td>
+                      <td>
+                        <div style="display:flex;gap:4px;">
+                          <input type="number" id="admWal_${b.id}" class="form-control" style="width:85px;padding:3px 6px;" placeholder="₹500">
+                          <button type="button" class="btn btn-primary btn-sm" onclick="window._adminTopupWallet('${b.id}')">+ Add</button>
+                        </div>
+                      </td>
+                      <td>
+                        <button type="button" class="btn btn-sm ${isPost ? "btn-primary" : "btn-outline"}" onclick="window._adminTogglePostpaid('${b.id}', ${!isPost})">
+                          ${isPost ? "✅ Approved" : "OFF (Prepaid)"}
+                        </button>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:4px;">
+                          <input type="number" id="admLim_${b.id}" class="form-control" style="width:85px;padding:3px 6px;" value="${parseFloat(b.creditLimit) || 3000}">
+                          <button type="button" class="btn btn-outline btn-sm" onclick="window._adminSaveLimit('${b.id}')">Save</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  }
+
+  window._adminSaveCity = async function () {
+    const city = (document.getElementById("v3124NewCity")?.value || "").trim();
+    if (!city) return;
+    const areas = (document.getElementById("v3124NewAreas")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+    const pins = (document.getElementById("v3124NewPins")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+    const cutoffTime = (document.getElementById("v3124NewCutoff")?.value || "21:00").trim();
+    const loc = { id: "LOC-" + city.toUpperCase().slice(0, 6) + "-" + Date.now().toString().slice(-3), state: "Odisha", city, areasJson: JSON.stringify(areas), pincodesJson: JSON.stringify(pins), hubName: city + " Hub", cutoffTime, deliveryFee: 0, status: "Active" };
+    try {
+      const res = await postGsAction({ action: "saveServiceLocation", location: loc });
+      if (res && res.status === "success") {
+        window.adminV3124.serviceLocations.push(res.location || loc);
+        renderV3124AdminTab("locations");
+        if (typeof showToast === "function") showToast(`✅ ${city} saved to Service_Locations!`);
+      }
+    } catch (e) { if (typeof showToast === "function") showToast("⚠️ Error saving city."); }
+  };
+
+  window._adminToggleCity = async function (locId) {
+    const loc = (window.adminV3124.serviceLocations || []).find(l => String(l.id) === String(locId));
+    if (!loc) return;
+    loc.status = String(loc.status).toLowerCase() === "active" ? "Paused" : "Active";
+    try {
+      await postGsAction({ action: "saveServiceLocation", location: loc });
+      renderV3124AdminTab("locations");
+      if (typeof showToast === "function") showToast(`✅ ${loc.city} is now ${loc.status}`);
+    } catch (e) {}
+  };
+
+  window._adminRunSubEngine = async function () {
+    const targetDate = document.getElementById("v3124GenTargetDate")?.value || getTomorrowIsoIst();
+    const box = document.getElementById("v3124GenResultBox");
+    if (box) box.innerHTML = `<div style="padding:10px;background:#f8fafc;border-radius:8px;">⏳ Generating subscription orders for ${targetDate}...</div>`;
+    try {
+      const res = await postGsAction({ action: "generateTomorrowSubscriptionOrders", targetDate });
+      if (res && res.status === "success") {
+        const demand = res.cityDemand || {};
+        const demandHtml = Object.keys(demand).length
+          ? Object.keys(demand).map(c => `<span style="padding:4px 10px;background:#e0f2fe;color:#0369a1;border-radius:99px;font-weight:700;font-size:0.82rem;">🏙️ ${c}: ${demand[c]} Ltr</span>`).join(" ")
+          : `<span style="color:#64748b;">No active litres scheduled for ${res.targetDate}.</span>`;
+        if (box) {
+          box.innerHTML = `
+            <div style="padding:12px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;">
+              <strong>✅ Auto-Generation Complete (${res.targetDate}):</strong>
+              Generated: <strong>${res.generated}</strong> | Already Existed: <strong>${res.alreadyExists}</strong> | Paused/Off: <strong>${res.skippedPaused}</strong> | Holiday: <strong>${res.skippedHoliday}</strong> | Low Balance: <strong style="color:#dc2626;">${res.skippedLowBal}</strong>
+              <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">${demandHtml}</div>
+            </div>
+          `;
+        }
+        if (typeof pullFromGoogleSheet === "function") await pullFromGoogleSheet(true);
+        renderV3124AdminTab("engine");
+      }
+    } catch (e) {
+      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.24.txt first.</div>`;
+    }
+  };
+
+  window._adminAddHoliday = async function () {
+    const date = document.getElementById("v3124HolDate")?.value;
+    const city = document.getElementById("v3124HolCity")?.value || "ALL";
+    const title = (document.getElementById("v3124HolTitle")?.value || "Store Holiday").trim();
+    if (!date) return;
+    try {
+      const res = await postGsAction({ action: "saveStoreHoliday", holiday: { date, city, title, status: "Active" } });
+      if (res && res.status === "success") {
+        window.adminV3124.storeHolidays.push(res.holiday);
+        renderV3124AdminTab("holidays");
+        if (typeof showToast === "function") showToast(`🎉 Holiday added for ${date}`);
+      }
+    } catch (e) {}
+  };
+
+  window._adminDelHoliday = async function (holId) {
+    try {
+      await postGsAction({ action: "deleteStoreHoliday", holidayId: holId });
+      window.adminV3124.storeHolidays = (window.adminV3124.storeHolidays || []).filter(h => String(h.id) !== String(holId));
+      renderV3124AdminTab("holidays");
+    } catch (e) {}
+  };
+
+  window._adminTopupWallet = async function (buyerId) {
+    const amt = parseFloat(document.getElementById("admWal_" + buyerId)?.value) || 0;
+    if (amt <= 0) return;
+    try {
+      const res = await postGsAction({ action: "topupBuyerWallet", buyerId, amount: amt, mode: "Admin Credit", note: "Admin Manual Wallet Credit" });
+      if (res && res.status === "success") {
+        const data = typeof getAppData === "function" ? getAppData() : null;
+        if (data && Array.isArray(data.buyers)) {
+          const b = data.buyers.find(x => String(x.id) === String(buyerId));
+          if (b) b.walletBalance = res.balance;
+          if (typeof safeSetStorage === "function") safeSetStorage("dairy_erp_data", JSON.stringify(data));
+        }
+        renderV3124AdminTab("wallet");
+        if (typeof showToast === "function") showToast(`✅ Added ₹${amt} to wallet (New Bal: ₹${res.balance})`);
+      }
+    } catch (e) {}
+  };
+
+  window._adminTogglePostpaid = async function (buyerId, enable) {
+    try {
+      const res = await postGsAction({ action: "updateBuyerBilling", buyerId, allowKhata: enable ? "true" : "false" });
+      if (res && res.status === "success") {
+        const data = typeof getAppData === "function" ? getAppData() : null;
+        if (data && Array.isArray(data.buyers)) {
+          const b = data.buyers.find(x => String(x.id) === String(buyerId));
+          if (b) b.allowKhata = enable ? "true" : "false";
+          if (typeof safeSetStorage === "function") safeSetStorage("dairy_erp_data", JSON.stringify(data));
+        }
+        renderV3124AdminTab("wallet");
+        if (typeof showToast === "function") showToast(`📒 Monthly Postpaid ${enable ? "Approved" : "Disabled"}`);
+      }
+    } catch (e) {}
+  };
+
+  window._adminSaveLimit = async function (buyerId) {
+    const lim = parseFloat(document.getElementById("admLim_" + buyerId)?.value) || 0;
+    try {
+      await postGsAction({ action: "updateBuyerBilling", buyerId, creditLimit: lim });
+      const data = typeof getAppData === "function" ? getAppData() : null;
+      if (data && Array.isArray(data.buyers)) {
+        const b = data.buyers.find(x => String(x.id) === String(buyerId));
+        if (b) b.creditLimit = lim;
+        if (typeof safeSetStorage === "function") safeSetStorage("dairy_erp_data", JSON.stringify(data));
+      }
+      if (typeof showToast === "function") showToast(`✅ Credit Limit saved: ₹${lim}`);
+    } catch (e) {}
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    setTimeout(injectAdminLauncherButton, 600);
+    setTimeout(injectAdminLauncherButton, 2000);
+  });
+})();

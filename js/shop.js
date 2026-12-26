@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.22: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.24: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -775,7 +775,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       } else if (hasSubInCart) {
         payOpts += '<option value="UPI Online">UPI Online (Pre-Paid)</option>';
       }
-      if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata) === "true") {
+      if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata || "").toLowerCase() === "true") {
         payOpts += '<option value="Monthly Khata">Monthly Khata (Credit)</option>';
       }
       paySel.innerHTML = payOpts;
@@ -2253,7 +2253,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.22 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.24 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2431,7 +2431,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.22 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.24 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2591,7 +2591,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.22: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.24: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2943,7 +2943,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.22 BUYER PORTAL UI/UX ENGINE
+ * V31.24 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3463,3 +3463,636 @@ document.addEventListener("DOMContentLoaded", () => {
   renderRecentlyViewedStrip();
   updateFloatingWaHelpBtn();
 });
+
+// ============================================================================
+// DAIRY MITRA BUYER PORTAL — V31.24 ENGINE
+// Odisha 5-City Location Gate + 9:00 PM IST Cutoff (No Same-Day) +
+// Prepaid Milk Wallet + Admin-Only Postpaid + Smart delivery_calendar
+// ============================================================================
+(function () {
+  "use strict";
+
+  const DEFAULT_ODISHA_LOCATIONS = [
+    { id: "LOC-BBSR", state: "Odisha", city: "Bhubaneswar", areasJson: JSON.stringify(["Patia", "Nayapalli", "Khandagiri", "Saheed Nagar", "Jaydev Vihar", "Chandrasekharpur"]), pincodesJson: JSON.stringify(["751024", "751012", "751030", "751007", "751013", "751016"]), hubName: "Bhubaneswar Central Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-CTC", state: "Odisha", city: "Cuttack", areasJson: JSON.stringify(["CDA Sector 6-11", "Badambadi", "Link Road", "Buxi Bazar", "College Square"]), pincodesJson: JSON.stringify(["753014", "753012", "753001", "753003"]), hubName: "Cuttack CDA Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-RKL", state: "Odisha", city: "Rourkela", areasJson: JSON.stringify(["Civil Township", "Chhend Colony", "Sector 19", "Udit Nagar", "Koel Nagar"]), pincodesJson: JSON.stringify(["769004", "769015", "769005", "769012", "769014"]), hubName: "Rourkela Steel Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-SBP", state: "Odisha", city: "Sambalpur", areasJson: JSON.stringify(["Ainthapali", "Budharaja", "Dhanupali", "Modipara", "Burla"]), pincodesJson: JSON.stringify(["768004", "768001", "768005", "768017"]), hubName: "Sambalpur Main Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" },
+    { id: "LOC-PURI", state: "Odisha", city: "Puri", areasJson: JSON.stringify(["Grand Road", "Chakratirtha Road", "Swargadwar", "Balighat", "Kumbharapada"]), pincodesJson: JSON.stringify(["752001", "752002"]), hubName: "Puri Coastal Hub", cutoffTime: "21:00", deliveryFee: 0, status: "Active" }
+  ];
+
+  window.v3124State = {
+    serviceLocations: DEFAULT_ODISHA_LOCATIONS.slice(),
+    deliveryCalendar: [],
+    storeHolidays: [],
+    walletTransactions: [],
+    cutoffMeta: null,
+    calMonth: null
+  };
+
+  function safeParseArr(v) {
+    if (Array.isArray(v)) return v;
+    try { const p = JSON.parse(v || "[]"); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+  }
+
+  function getIstParts() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+    }).formatToParts(now);
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    const h = map.hour === "24" ? "00" : map.hour;
+    return {
+      todayIso: `${map.year}-${map.month}-${map.day}`,
+      hm: `${h}:${map.minute}`,
+      hour: parseInt(h, 10),
+      minute: parseInt(map.minute, 10)
+    };
+  }
+
+  function addDaysIso(iso, days) {
+    const p = String(iso).split("-").map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2]);
+    d.setDate(d.getDate() + (days || 0));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function formatPrettyDate(iso) {
+    if (!iso) return "";
+    const p = String(iso).split("-").map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2]);
+    return d.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+  }
+
+  function getActiveLocations() {
+    const list = (window.v3124State.serviceLocations && window.v3124State.serviceLocations.length)
+      ? window.v3124State.serviceLocations : DEFAULT_ODISHA_LOCATIONS;
+    return list.filter(l => String(l.status || "Active").toLowerCase() === "active");
+  }
+
+  function getSelectedLocation() {
+    try {
+      const raw = localStorage.getItem("dairy_selected_location_v3124");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function setSelectedLocation(locObj) {
+    try { localStorage.setItem("dairy_selected_location_v3124", JSON.stringify(locObj)); } catch (e) {}
+    updateLocationHeaderPill();
+    renderCutoffBanner();
+    injectCheckoutDateField();
+  }
+
+  function getCutoffInfo() {
+    const ist = getIstParts();
+    const sel = getSelectedLocation();
+    let cutoffTime = (typeof storeSettings !== "undefined" && storeSettings && storeSettings.orderCutoffTime)
+      ? String(storeSettings.orderCutoffTime).trim() : "21:00";
+    if (sel && sel.city) {
+      const found = getActiveLocations().find(l => String(l.city).toLowerCase() === String(sel.city).toLowerCase());
+      if (found && found.cutoffTime) cutoffTime = String(found.cutoffTime).trim();
+    }
+    if (!/^\d{2}:\d{2}$/.test(cutoffTime)) cutoffTime = "21:00";
+    const isPastCutoff = ist.hm >= cutoffTime;
+    const earliestDeliveryDate = addDaysIso(ist.todayIso, isPastCutoff ? 2 : 1);
+    const [ch, cm] = cutoffTime.split(":").map(Number);
+    const minsLeft = (ch * 60 + cm) - (ist.hour * 60 + ist.minute);
+    const cutoffLabel = (ch > 12 ? (ch - 12) : (ch || 12)) + ":" + String(cm).padStart(2, "0") + (ch >= 12 ? " PM" : " AM");
+    return {
+      todayIso: ist.todayIso,
+      cutoffTime,
+      cutoffLabel,
+      isPastCutoff,
+      earliestDeliveryDate,
+      minsLeft: Math.max(0, minsLeft)
+    };
+  }
+  window.getDairyCutoffInfo = getCutoffInfo;
+
+  // 1. ODISHA LOCATION GATE MODAL & HEADER PILL
+  function updateLocationHeaderPill() {
+    const sel = getSelectedLocation();
+    let pill = document.getElementById("v3124LocationPill");
+    const hdrActions = document.querySelector(".header-actions");
+    if (!pill && hdrActions) {
+      pill = document.createElement("button");
+      pill.id = "v3124LocationPill";
+      pill.type = "button";
+      pill.className = "btn btn-outline btn-sm v3124-loc-pill";
+      pill.onclick = () => openLocationGateModal(true);
+      hdrActions.insertBefore(pill, hdrActions.firstChild);
+    }
+    if (pill) {
+      pill.innerHTML = sel && sel.city
+        ? `📍 <span>${sel.city}${sel.area ? " • " + sel.area : ""}</span> ▾`
+        : `📍 <span>Select City (Odisha)</span> ▾`;
+    }
+  }
+
+  function openLocationGateModal(allowClose) {
+    let modal = document.getElementById("v3124LocationModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "v3124LocationModal";
+      modal.className = "modal-backdrop v3124-loc-backdrop";
+      document.body.appendChild(modal);
+    }
+    const locs = getActiveLocations();
+    const sel = getSelectedLocation() || {};
+    const selectedCity = sel.city || (locs[0] ? locs[0].city : "Bhubaneswar");
+
+    modal.innerHTML = `
+      <div class="modal v3124-loc-modal" role="dialog" aria-modal="true" aria-label="Select Delivery City">
+        <div class="modal-header">
+          <div>
+            <h3 style="margin:0;font-size:1.05rem;">📍 Select Your Delivery City (Odisha)</h3>
+            <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">Fresh morning farm milk delivered daily from your nearest hub</div>
+          </div>
+          ${allowClose ? `<button type="button" class="btn btn-outline btn-sm" onclick="closeLocationGateModal()">✕</button>` : ""}
+        </div>
+        <div class="modal-body" style="padding:14px 16px;">
+          <div class="v3124-city-grid" id="v3124CityGrid">
+            ${locs.map(l => `
+              <button type="button" class="v3124-city-chip ${String(l.city) === String(selectedCity) ? "active" : ""}" data-city="${l.city}" onclick="window._v3124PickCity('${String(l.city).replace(/'/g, "\\'")}')">
+                <span class="v3124-city-pin">🏙️</span>
+                <strong>${l.city}</strong>
+                <small>${l.hubName || "Odisha Hub"}</small>
+              </button>
+            `).join("")}
+          </div>
+          <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.8rem;font-weight:600;">Select Area / Locality</label>
+              <select id="v3124AreaSelect" class="form-control"></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.8rem;font-weight:600;">PIN Code (Optional)</label>
+              <input type="text" id="v3124PinInput" class="form-control" maxlength="6" placeholder="e.g. 751024" value="${sel.pincode || ""}">
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="window._v3124ConfirmLocation()">✅ Confirm Location &amp; Browse Milk</button>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    window._v3124PickCity(selectedCity, sel.area || "");
+  }
+  window.openLocationGateModal = openLocationGateModal;
+
+  window.closeLocationGateModal = function () {
+    const m = document.getElementById("v3124LocationModal");
+    if (m) m.style.display = "none";
+  };
+
+  window._v3124PickCity = function (cityName, preArea) {
+    const locs = getActiveLocations();
+    const loc = locs.find(l => String(l.city) === String(cityName)) || locs[0];
+    document.querySelectorAll("#v3124CityGrid .v3124-city-chip").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-city") === (loc ? loc.city : cityName));
+    });
+    const selEl = document.getElementById("v3124AreaSelect");
+    const pinEl = document.getElementById("v3124PinInput");
+    if (selEl && loc) {
+      const areas = safeParseArr(loc.areasJson);
+      const pins = safeParseArr(loc.pincodesJson);
+      selEl.innerHTML = `<option value="">-- Select Area --</option>` + areas.map(a => `<option value="${a}" ${preArea === a ? "selected" : ""}>${a}</option>`).join("");
+      if (pinEl && !pinEl.value && pins[0]) pinEl.placeholder = "e.g. " + pins[0];
+    }
+  };
+
+  window._v3124ConfirmLocation = function () {
+    const activeBtn = document.querySelector("#v3124CityGrid .v3124-city-chip.active");
+    const city = activeBtn ? activeBtn.getAttribute("data-city") : "Bhubaneswar";
+    const area = (document.getElementById("v3124AreaSelect")?.value || "").trim();
+    const pincode = (document.getElementById("v3124PinInput")?.value || "").trim();
+    setSelectedLocation({ state: "Odisha", city, area, pincode });
+    window.closeLocationGateModal();
+    if (typeof showToast === "function") showToast(`📍 Location set: ${city}${area ? " (" + area + ")" : ""}`);
+  };
+
+  // 2. LIVE 9:00 PM IST CUTOFF BANNER (NO SAME-DAY)
+  function renderCutoffBanner() {
+    let banner = document.getElementById("v3124CutoffBanner");
+    const header = document.querySelector("header.header");
+    if (!banner && header) {
+      banner = document.createElement("div");
+      banner.id = "v3124CutoffBanner";
+      banner.className = "v3124-cutoff-banner";
+      header.insertAdjacentElement("afterend", banner);
+    }
+    if (!banner) return;
+    const info = getCutoffInfo();
+    const sel = getSelectedLocation();
+    const cityTag = sel && sel.city ? `<span>📍 <strong>${sel.city}</strong></span>` : "";
+    if (!info.isPastCutoff) {
+      const hrs = Math.floor(info.minsLeft / 60);
+      const mins = info.minsLeft % 60;
+      banner.className = "v3124-cutoff-banner open";
+      banner.innerHTML = `${cityTag} <span>⏰ Order before <strong>${info.cutoffLabel} IST</strong> for <strong>${formatPrettyDate(info.earliestDeliveryDate)}</strong> Morning Delivery <em>(${hrs}h ${mins}m left • No Same-Day)</em></span>`;
+    } else {
+      banner.className = "v3124-cutoff-banner locked";
+      banner.innerHTML = `${cityTag} <span>🔒 <strong>${info.cutoffLabel} Cutoff Passed</strong> — Orders now open for <strong>${formatPrettyDate(info.earliestDeliveryDate)}</strong> onward (No Same-Day)</span>`;
+    }
+  }
+
+  // 3. CHECKOUT DATE PICKER (NO SAME-DAY) + WALLET / ADMIN-ONLY POSTPAID / COD SWITCH
+  function injectCheckoutDateField() {
+    const paySel = document.getElementById("checkoutPaymentMode") || document.getElementById("cartPaymentMode");
+    if (!paySel) return;
+    const info = getCutoffInfo();
+    let dateWrap = document.getElementById("v3124DeliveryDateWrap");
+    if (!dateWrap) {
+      dateWrap = document.createElement("div");
+      dateWrap.id = "v3124DeliveryDateWrap";
+      dateWrap.className = "form-group";
+      dateWrap.style.marginBottom = "10px";
+      dateWrap.innerHTML = `
+        <label style="font-weight:600;font-size:0.84rem;">📅 Delivery Date <span style="color:#0284c7;font-weight:500;">(Next-Day / No Same-Day)</span></label>
+        <input type="date" id="v3124DeliveryDate" class="form-control" min="${info.earliestDeliveryDate}" value="${info.earliestDeliveryDate}">
+        <div id="v3124DeliveryDateHint" style="font-size:0.75rem;color:#64748b;margin-top:3px;">Earliest morning delivery: <strong>${formatPrettyDate(info.earliestDeliveryDate)}</strong> (Cutoff ${info.cutoffLabel} IST)</div>
+      `;
+      paySel.closest(".form-group")?.insertAdjacentElement("beforebegin", dateWrap);
+    } else {
+      const inp = document.getElementById("v3124DeliveryDate");
+      if (inp) {
+        inp.min = info.earliestDeliveryDate;
+        if (!inp.value || inp.value < info.earliestDeliveryDate) inp.value = info.earliestDeliveryDate;
+      }
+    }
+    enforceCheckoutPaymentOptions(paySel);
+  }
+
+  function enforceCheckoutPaymentOptions(paySel) {
+    if (!paySel) return;
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    const walletBal = parseFloat(buyer && buyer.walletBalance) || 0;
+    const allowPostpaid = Boolean(buyer && String(buyer.allowKhata || "").toLowerCase() === "true");
+    const allowCod = typeof storeSettings !== "undefined" && String(storeSettings.enableCod || "false").toLowerCase() === "true";
+    const allowCashfree = typeof storeSettings === "undefined" || String(storeSettings.enableCashfree || "true").toLowerCase() !== "false";
+
+    let html = `<option value="Prepaid Wallet">💰 Prepaid Milk Wallet (Bal: ₹${walletBal.toFixed(2)})</option>`;
+    if (allowCashfree) {
+      html += `<option value="Online (Cashfree UPI/Card)">💳 Pay Online (UPI / Card via Cashfree)</option>`;
+    }
+    if (allowPostpaid) {
+      html += `<option value="Monthly Khata">📒 Monthly Postpaid / Khata (Admin Approved)</option>`;
+    }
+    if (allowCod) {
+      html += `<option value="Cash on Delivery (COD)">💵 Cash on Delivery (COD)</option>`;
+    }
+    const prev = paySel.value;
+    paySel.innerHTML = html;
+    if ([...paySel.options].some(o => o.value === prev)) paySel.value = prev;
+  }
+
+  // 4. PREPAID MILK WALLET CARD + ZERO-FLICKER MONTHLY POSTPAID CARD IN PROFILE
+  function renderBuyerWalletBox() {
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    const prof = document.getElementById("profileBody");
+    if (!buyer || !prof) return;
+    const existing = document.getElementById("v3124WalletCard");
+    if (existing) existing.remove();
+
+    const bal = parseFloat(buyer.walletBalance) || 0;
+    const myTx = (window.v3124State.walletTransactions || [])
+      .filter(t => String(t.buyerId) === String(buyer.id))
+      .slice(-4).reverse();
+
+    const card = document.createElement("div");
+    card.id = "v3124WalletCard";
+    card.className = "v3124-wallet-card";
+    card.innerHTML = `
+      <div class="v3124-wallet-head">
+        <div>
+          <div style="font-weight:700;font-size:0.98rem;">💰 My Milk Wallet (Prepaid)</div>
+          <div style="font-size:0.76rem;color:#64748b;">Auto-deducted ONLY when milk is marked Delivered • Zero dispute</div>
+        </div>
+        <div class="v3124-wallet-bal ${bal < 200 ? "low" : ""}">₹${bal.toFixed(2)}</div>
+      </div>
+      <div class="v3124-wallet-quick">
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.rechargeBuyerWallet(500)">+ ₹500</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.rechargeBuyerWallet(1000)">+ ₹1,000</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.rechargeBuyerWallet(2000)">+ ₹2,000</button>
+        <input type="number" id="v3124CustomWalletAmt" class="form-control" min="50" step="50" placeholder="Custom ₹" style="width:110px;padding:4px 8px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.rechargeBuyerWallet()">💳 Recharge</button>
+      </div>
+      ${myTx.length ? `
+        <div class="v3124-wallet-tx">
+          ${myTx.map(t => `<div class="v3124-tx-row"><span>${t.date || ""} • ${t.note || t.mode || ""}</span><strong style="color:${t.type === "CREDIT" ? "#059669" : "#dc2626"};">${t.type === "CREDIT" ? "+" : "-"}₹${(parseFloat(t.amount) || 0).toFixed(2)}</strong></div>`).join("")}
+        </div>
+      ` : ""}
+    `;
+    const khataBox = document.getElementById("buyerKhataPayBox");
+    if (khataBox) prof.insertBefore(card, khataBox);
+    else prof.appendChild(card);
+  }
+
+  window.rechargeBuyerWallet = async function (presetAmt) {
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    if (!buyer) { if (typeof openAuthModal === "function") openAuthModal("login"); return; }
+    const amt = parseFloat(presetAmt || document.getElementById("v3124CustomWalletAmt")?.value) || 0;
+    if (amt < 50) { if (typeof showToast === "function") showToast("Minimum wallet recharge is ₹50"); return; }
+    const gsUrl = (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : (typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "");
+    if (!gsUrl) return;
+    try {
+      if (typeof showToast === "function") showToast("⏳ Processing wallet recharge...");
+      const res = await fetch(gsUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "topupBuyerWallet", buyerId: buyer.id, amount: amt, mode: "Online Recharge", note: "Buyer Wallet Top-Up" })
+      });
+      const json = await res.json();
+      if (json && json.status === "success") {
+        buyer.walletBalance = json.balance;
+        if (typeof setCurrentBuyer === "function") setCurrentBuyer(buyer);
+        if (json.transaction) window.v3124State.walletTransactions.push(json.transaction);
+        renderBuyerWalletBox();
+        if (typeof showToast === "function") showToast(`✅ ₹${amt} added! New Balance: ₹${Number(json.balance).toFixed(2)}`);
+      } else {
+        if (typeof showToast === "function") showToast("⚠️ " + (json && json.message ? json.message : "Recharge failed"));
+      }
+    } catch (e) {
+      if (typeof showToast === "function") showToast("⚠️ Network error during wallet recharge.");
+    }
+  };
+
+  // 5. INTERACTIVE SMART DELIVERY_CALENDAR IN SUBSCRIPTIONS TAB
+  function renderSmartDeliveryCalendar() {
+    const subPane = document.getElementById("view-subscriptions") || document.getElementById("subscriptionsList")?.parentElement;
+    if (!subPane) return;
+    let wrap = document.getElementById("v3124DeliveryCalendarCard");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "v3124DeliveryCalendarCard";
+      wrap.className = "card v3124-cal-card";
+      subPane.insertBefore(wrap, subPane.firstChild);
+    }
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    const info = getCutoffInfo();
+    if (!window.v3124State.calMonth) window.v3124State.calMonth = info.todayIso.slice(0, 7);
+    const [yr, mo] = window.v3124State.calMonth.split("-").map(Number);
+    const firstDay = new Date(yr, mo - 1, 1).getDay();
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const monthLabel = new Date(yr, mo - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
+    const mySubs = (typeof allSubs !== "undefined" && Array.isArray(allSubs) && buyer)
+      ? allSubs.filter(s => String(s.buyerId) === String(buyer.id) && String(s.status || "").toLowerCase() === "active") : [];
+    const primarySub = mySubs[0] || null;
+    const selLoc = getSelectedLocation();
+    const buyerCity = (primarySub && primarySub.city) || (buyer && buyer.city) || (selLoc && selLoc.city) || "Bhubaneswar";
+
+    const calMap = {};
+    (window.v3124State.deliveryCalendar || []).forEach(c => {
+      if (buyer && String(c.buyerId) === String(buyer.id)) calMap[String(c.date).slice(0, 10)] = c;
+    });
+    const holSet = {};
+    (window.v3124State.storeHolidays || []).forEach(h => {
+      if (String(h.status || "Active").toLowerCase() !== "active") return;
+      const hc = String(h.city || "ALL").toUpperCase();
+      if (hc === "ALL" || hc === String(buyerCity).toUpperCase()) holSet[String(h.date).slice(0, 10)] = h.title || "Holiday";
+    });
+
+    let cellsHtml = "";
+    for (let b = 0; b < firstDay; b++) cellsHtml += `<div class="v3124-cal-cell empty"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const isLocked = iso < info.earliestDeliveryDate;
+      const cRow = calMap[iso];
+      const holTitle = holSet[iso];
+      let badge = "";
+      let cls = "v3124-cal-cell";
+      if (holTitle) { cls += " hol"; badge = "Holiday"; }
+      else if (cRow) {
+        const st = String(cRow.status || "").toLowerCase();
+        if (st === "delivered") { cls += " del"; badge = `${cRow.effectiveQty}L ✓`; }
+        else if (st === "paused") { cls += " paused"; badge = "Paused"; }
+        else if (st.includes("low")) { cls += " low"; badge = "Low Bal"; }
+        else { cls += " sched"; badge = `${cRow.effectiveQty}L`; }
+      } else if (primarySub) {
+        const dow = new Date(yr, mo - 1, d).getDay();
+        const skipSun = String(primarySub.skipSundays || "").toLowerCase() === "true" || String(primarySub.frequency || "").toLowerCase().includes("mon-sat");
+        if (skipSun && dow === 0) { cls += " off"; badge = "Sun Off"; }
+        else { cls += " sched"; badge = `${primarySub.qty || 1}L`; }
+      }
+      if (isLocked) cls += " locked";
+      cellsHtml += `
+        <button type="button" class="${cls}" ${isLocked || !primarySub ? "disabled" : ""} onclick="window._v3124EditCalDay('${iso}')">
+          <span class="v3124-cal-num">${d}</span>
+          <span class="v3124-cal-badge">${badge || (isLocked ? "🔒" : "")}</span>
+        </button>
+      `;
+    }
+
+    wrap.innerHTML = `
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <h3 style="margin:0;">📅 Smart Delivery Calendar (${buyerCity})</h3>
+          <div style="font-size:0.76rem;color:#64748b;">Tap any future date (from ${formatPrettyDate(info.earliestDeliveryDate)}) to change milk qty (1L → 2L) or Pause (0L)</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124ShiftCalMonth(-1)">◀</button>
+          <strong style="font-size:0.86rem;">${monthLabel}</strong>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124ShiftCalMonth(1)">▶</button>
+        </div>
+      </div>
+      <div class="card-body">
+        ${!buyer ? `<p style="color:#64748b;margin:0;">Login to manage your date-wise milk calendar.</p>` :
+          !primarySub ? `<p style="color:#64748b;margin:0;">Start a daily milk subscription below — then tap any date here to adjust quantity or pause.</p>` : `
+          <div class="v3124-cal-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div class="v3124-cal-grid">${cellsHtml}</div>
+          <div class="v3124-cal-legend">
+            <span><i class="dot sched"></i> Scheduled</span>
+            <span><i class="dot del"></i> Delivered</span>
+            <span><i class="dot paused"></i> Paused / 0L</span>
+            <span><i class="dot hol"></i> Holiday</span>
+            <span>🔒 Cutoff Locked</span>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  window._v3124ShiftCalMonth = function (delta) {
+    const info = getCutoffInfo();
+    const cur = window.v3124State.calMonth || info.todayIso.slice(0, 7);
+    const [y, m] = cur.split("-").map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    window.v3124State.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    renderSmartDeliveryCalendar();
+  };
+
+  window._v3124EditCalDay = function (isoDate) {
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    const mySubs = (typeof allSubs !== "undefined" && Array.isArray(allSubs) && buyer)
+      ? allSubs.filter(s => String(s.buyerId) === String(buyer.id) && String(s.status || "").toLowerCase() === "active") : [];
+    const sub = mySubs[0];
+    if (!buyer || !sub) return;
+    let m = document.getElementById("v3124DayOverrideModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "v3124DayOverrideModal";
+      m.className = "modal-backdrop";
+      m.style.zIndex = "2150";
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `
+      <div class="modal" style="max-width:360px;">
+        <div class="modal-header">
+          <h4 style="margin:0;">📅 ${formatPrettyDate(isoDate)} — ${sub.productName || "Milk"}</h4>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('v3124DayOverrideModal').style.display='none'">✕</button>
+        </div>
+        <div class="modal-body" style="padding:14px 16px;">
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124SaveDayOverride('${isoDate}',0)">⏸️ 0L<br><small>Pause</small></button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124SaveDayOverride('${isoDate}',1)">🥛 1L</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124SaveDayOverride('${isoDate}',2)">🥛 2L</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window._v3124SaveDayOverride('${isoDate}',3)">🥛 3L</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input type="number" id="v3124CustomDayQty" class="form-control" min="0" step="0.5" placeholder="Custom Ltr (e.g. 1.5)">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window._v3124SaveDayOverride('${isoDate}', parseFloat(document.getElementById('v3124CustomDayQty').value))">Save</button>
+          </div>
+        </div>
+      </div>
+    `;
+    m.style.display = "flex";
+  };
+
+  window._v3124SaveDayOverride = async function (isoDate, qtyVal) {
+    if (isNaN(qtyVal) || qtyVal < 0) { if (typeof showToast === "function") showToast("Enter a valid quantity."); return; }
+    const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+    const sub = (typeof allSubs !== "undefined" && Array.isArray(allSubs) && buyer)
+      ? allSubs.find(s => String(s.buyerId) === String(buyer.id) && String(s.status || "").toLowerCase() === "active") : null;
+    if (!buyer || !sub) return;
+    const selLoc = getSelectedLocation() || {};
+    const entry = {
+      date: isoDate,
+      subscriptionId: sub.id,
+      buyerId: buyer.id,
+      buyerName: buyer.name || "",
+      buyerPhone: buyer.phone || "",
+      city: sub.city || buyer.city || selLoc.city || "Bhubaneswar",
+      area: sub.area || buyer.area || selLoc.area || "",
+      productId: sub.productId || "",
+      productName: sub.productName || "Milk",
+      plannedQty: parseFloat(sub.qty) || 1,
+      overrideQty: qtyVal,
+      rate: parseFloat(sub.rate) || 0,
+      paymentMode: String(buyer.allowKhata || "").toLowerCase() === "true" ? "Monthly Khata" : "Prepaid Wallet"
+    };
+    const gsUrl = (typeof getSyncConfig === "function" && getSyncConfig().url) ? getSyncConfig().url : (typeof DEFAULT_GS_URL !== "undefined" ? DEFAULT_GS_URL : "");
+    try {
+      const res = await fetch(gsUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "saveCalendarOverride", entry })
+      });
+      const json = await res.json();
+      if (json && json.status === "success" && json.entry) {
+        const idx = window.v3124State.deliveryCalendar.findIndex(c => String(c.id) === String(json.entry.id));
+        if (idx >= 0) window.v3124State.deliveryCalendar[idx] = json.entry;
+        else window.v3124State.deliveryCalendar.push(json.entry);
+        const modal = document.getElementById("v3124DayOverrideModal");
+        if (modal) modal.style.display = "none";
+        renderSmartDeliveryCalendar();
+        if (typeof showToast === "function") showToast(qtyVal === 0 ? `⏸️ Paused for ${formatPrettyDate(isoDate)}` : `✅ Updated to ${qtyVal}L for ${formatPrettyDate(isoDate)}`);
+      } else {
+        if (typeof showToast === "function") showToast("⚠️ " + (json && json.message ? json.message : "Could not update calendar."));
+      }
+    } catch (e) {
+      if (typeof showToast === "function") showToast("⚠️ Network error saving calendar override.");
+    }
+  };
+
+  // 6. HOOK EXISTING SHOP FUNCTIONS CLEANLY
+  function installHooks() {
+    if (typeof renderAccountView === "function" && !renderAccountView._v3124Wrapped) {
+      const baseAcct = renderAccountView;
+      window.renderAccountView = function () {
+        baseAcct.apply(this, arguments);
+        renderBuyerWalletBox();
+      };
+      window.renderAccountView._v3124Wrapped = true;
+    }
+    if (typeof renderSubscriptionsView === "function" && !renderSubscriptionsView._v3124Wrapped) {
+      const baseSub = renderSubscriptionsView;
+      window.renderSubscriptionsView = function () {
+        baseSub.apply(this, arguments);
+        renderSmartDeliveryCalendar();
+      };
+      window.renderSubscriptionsView._v3124Wrapped = true;
+    }
+    if (typeof openCartDrawer === "function" && !openCartDrawer._v3124Wrapped) {
+      const baseCart = openCartDrawer;
+      window.openCartDrawer = function () {
+        baseCart.apply(this, arguments);
+        setTimeout(injectCheckoutDateField, 30);
+      };
+      window.openCartDrawer._v3124Wrapped = true;
+    }
+
+    // Intercept cloud sync responses to hydrate V31.24 datasets without duplicating fetches
+    const origFetch = window.fetch;
+    if (origFetch && !origFetch._v3124Wrapped) {
+      window.fetch = async function (input, init) {
+        // Attach city/area/deliveryDate automatically when placing orders
+        try {
+          if (init && typeof init.body === "string" && init.body.includes('"placeOrder"')) {
+            const parsed = JSON.parse(init.body);
+            if (parsed && parsed.action === "placeOrder" && parsed.order) {
+              const sel = getSelectedLocation() || {};
+              const info = getCutoffInfo();
+              const chosenDate = document.getElementById("v3124DeliveryDate")?.value || info.earliestDeliveryDate;
+              parsed.order.deliveryDate = chosenDate < info.earliestDeliveryDate ? info.earliestDeliveryDate : chosenDate;
+              parsed.order.city = parsed.order.city || sel.city || "Bhubaneswar";
+              parsed.order.area = parsed.order.area || sel.area || "";
+              parsed.order.pincode = parsed.order.pincode || sel.pincode || "";
+              init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+            }
+          }
+        } catch (e) {}
+        const res = await origFetch.call(this, input, init);
+        try {
+          const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+          if (urlStr.includes("action=getAll")) {
+            res.clone().json().then(json => {
+              if (json && json.status === "success" && json.data) {
+                if (Array.isArray(json.data.serviceLocations) && json.data.serviceLocations.length) {
+                  window.v3124State.serviceLocations = json.data.serviceLocations;
+                }
+                if (Array.isArray(json.data.deliveryCalendar)) window.v3124State.deliveryCalendar = json.data.deliveryCalendar;
+                if (Array.isArray(json.data.storeHolidays)) window.v3124State.storeHolidays = json.data.storeHolidays;
+                if (Array.isArray(json.data.walletTransactions)) window.v3124State.walletTransactions = json.data.walletTransactions;
+                if (json.data.cutoffMeta) window.v3124State.cutoffMeta = json.data.cutoffMeta;
+                renderCutoffBanner();
+                renderBuyerWalletBox();
+                renderSmartDeliveryCalendar();
+              }
+            }).catch(() => {});
+          }
+        } catch (e) {}
+        return res;
+      };
+      window.fetch._v3124Wrapped = true;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    installHooks();
+    updateLocationHeaderPill();
+    renderCutoffBanner();
+    setInterval(renderCutoffBanner, 60000);
+    if (!getSelectedLocation()) {
+      setTimeout(() => openLocationGateModal(false), 350);
+    }
+    setTimeout(() => {
+      renderBuyerWalletBox();
+      renderSmartDeliveryCalendar();
+    }, 500);
+  });
+})();
