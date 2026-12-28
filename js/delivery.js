@@ -9,6 +9,7 @@ let riderProfile = null;   // { id, name, phone, role, routeName, riderStatus }
 let riderStore = { dairyName: "Dairy Mitra Fresh", contactPhone: "", storeAddress: "" };
 let riderOrders = [];
 let riderDeposits = [];
+let riderServiceLocations = [];
 let filterOrderType = "ALL";
 let filterDatePreset = "all";
 let currentDueCodOrders = [];
@@ -134,11 +135,18 @@ async function handleRiderLogin(e) {
   }
 }
 
+function normalizeRiderRouteLabel(val) {
+  const s = String(val || "").trim();
+  if (!s || s.toLowerCase() === "all" || s.toLowerCase() === "all areas") return "All Areas";
+  return s;
+}
+
 function applyRiderPayload(data) {
   riderProfile = data.rider || {};
   riderStore = data.store || riderStore;
   riderOrders = Array.isArray(data.orders) ? data.orders : [];
   riderDeposits = Array.isArray(data.deposits) ? data.deposits : [];
+  riderServiceLocations = Array.isArray(data.serviceLocations) ? data.serviceLocations : [];
   populateRouteFilter();
   updateHeaderUi();
   renderRiderDashboard();
@@ -156,6 +164,7 @@ function handleRiderLogout() {
   riderProfile = null;
   riderOrders = [];
   riderDeposits = [];
+  riderServiceLocations = [];
   safeDelStore(RIDER_SESSION_KEY);
   const login = document.getElementById("riderLoginScreen");
   const app = document.getElementById("riderAppScreen");
@@ -231,7 +240,30 @@ function populateRouteFilter() {
   const sel = document.getElementById("filterRoute");
   if (!sel) return;
   const prev = sel.value || "ALL";
-  const routes = [...new Set(riderOrders.map(o => String(o.routeName || "").trim()).filter(Boolean))];
+  const riderHub = String((riderProfile && riderProfile.hubName) || "").trim().toLowerCase();
+  const primaryAreas = [];
+  const otherAreas = [];
+  (Array.isArray(riderServiceLocations) ? riderServiceLocations : []).forEach(l => {
+    let arr = [];
+    try { arr = JSON.parse(l.areasJson || "[]"); } catch (e) { arr = []; }
+    const isRiderHub = riderHub && (String(l.hubName || "").trim().toLowerCase() === riderHub || String(l.city || "").trim().toLowerCase() === riderHub);
+    arr.forEach(a => {
+      const clean = String(a || "").trim();
+      if (!clean) return;
+      if (isRiderHub) {
+        if (!primaryAreas.includes(clean)) primaryAreas.push(clean);
+      } else {
+        if (!otherAreas.includes(clean)) otherAreas.push(clean);
+      }
+    });
+  });
+  const routes = ["All Areas"];
+  primaryAreas.forEach(a => { if (!routes.includes(a)) routes.push(a); });
+  otherAreas.forEach(a => { if (!routes.includes(a)) routes.push(a); });
+  riderOrders.forEach(o => {
+    const r = normalizeRiderRouteLabel(o.routeName);
+    if (r && !routes.includes(r)) routes.push(r);
+  });
   sel.innerHTML = `<option value="ALL">All Routes (${routes.length})</option>` +
     routes.map(r => `<option value="${escHtml(r)}">${escHtml(r)}</option>`).join("");
   if (prev && (prev === "ALL" || routes.includes(prev))) sel.value = prev;
@@ -302,9 +334,12 @@ function getFilteredOrders() {
   const fromVal = document.getElementById("filterFrom")?.value || "";
   const toVal = document.getElementById("filterTo")?.value || "";
 
-  return riderOrders.filter(o => {
+  const filtered = riderOrders.filter(o => {
     if (String(o.status || "") === "Cancelled") return false;
-    if (routeVal !== "ALL" && String(o.routeName || "").trim() !== routeVal) return false;
+    if (routeVal !== "ALL") {
+      const ordRoute = normalizeRiderRouteLabel(o.routeName);
+      if (ordRoute !== routeVal) return false;
+    }
     const cod = isCodOrder(o);
     if (filterOrderType === "COD" && !cod) return false;
     if (filterOrderType === "UPI" && cod) return false;
@@ -318,6 +353,7 @@ function getFilteredOrders() {
     if (stageVal !== "ALL" && stageVal !== "ACTIVE" && st !== stageVal) return false;
     return true;
   });
+  return (typeof sortOrdersNewestFirst === "function") ? sortOrdersNewestFirst(filtered) : filtered.slice().reverse();
 }
 
 function renderRiderDashboard() {
@@ -977,7 +1013,7 @@ if (typeof window !== "undefined") {
 
 
 // ============================================================================
-// V31.24.3: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
+// V31.24.4: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
 // ============================================================================
 let _riderPollTimer = null;
 let _riderLastVersion = "";

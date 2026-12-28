@@ -1059,6 +1059,49 @@ function getDeliveryBoysList() {
   return boys.length > 0 ? boys : active;
 }
 
+function normalizeRouteLabelForHrm(val) {
+  const s = String(val || "").trim();
+  if (!s || s.toLowerCase() === "all" || s.toLowerCase() === "all areas") return "All Areas";
+  return s;
+}
+
+function buildOrderRouteOptionsHtml(order, assignedStaff) {
+  const locs = getServiceLocationsForHrm();
+  const orderCity = String((order && order.city) || "").trim().toLowerCase();
+  const staffHub = String((assignedStaff && assignedStaff.hubName) || "").trim().toLowerCase();
+  const primaryAreas = [];
+  const otherAreas = [];
+  locs.forEach(l => {
+    let arr = [];
+    try { arr = JSON.parse(l.areasJson || "[]"); } catch (e) { arr = []; }
+    const isMatch = (orderCity && String(l.city || "").trim().toLowerCase() === orderCity) ||
+                    (staffHub && (String(l.hubName || "").trim().toLowerCase() === staffHub || String(l.city || "").trim().toLowerCase() === staffHub));
+    arr.forEach(a => {
+      const clean = String(a || "").trim();
+      if (!clean) return;
+      if (isMatch) {
+        if (!primaryAreas.includes(clean)) primaryAreas.push(clean);
+      } else {
+        if (!otherAreas.includes(clean)) otherAreas.push(clean);
+      }
+    });
+  });
+  const allAreas = [...primaryAreas];
+  otherAreas.forEach(a => { if (!allAreas.includes(a)) allAreas.push(a); });
+
+  const currentRoute = normalizeRouteLabelForHrm(
+    (order && order.routeName) || (assignedStaff && assignedStaff.routeName) || "All Areas"
+  );
+  let html = `<option value="All Areas" ${currentRoute === "All Areas" ? "selected" : ""}>All Areas</option>`;
+  allAreas.forEach(a => {
+    html += `<option value="${escHrmHtml(a)}" ${currentRoute === a ? "selected" : ""}>${escHrmHtml(a)}</option>`;
+  });
+  if (currentRoute && currentRoute !== "All Areas" && !allAreas.includes(currentRoute)) {
+    html += `<option value="${escHrmHtml(currentRoute)}" selected>${escHrmHtml(currentRoute)}</option>`;
+  }
+  return html;
+}
+
 async function assignOrderDeliveryMeta(orderId, field, value) {
   const data = getHrmData();
   const idx = (data.onlineOrders || []).findIndex(o => String(o.id) === String(orderId));
@@ -1069,13 +1112,22 @@ async function assignOrderDeliveryMeta(orderId, field, value) {
     tickEl.className = "assign-tick-badge is-saving";
     tickEl.title = "Saving to Google Sheet...";
   }
-  data.onlineOrders[idx][field] = value;
+  const cleanVal = field === "routeName" ? normalizeRouteLabelForHrm(value) : value;
+  data.onlineOrders[idx][field] = cleanVal;
   let matchedStaff = null;
   if (field === "deliveryBoy") {
     matchedStaff = data.staffDirectory.find(s => `${s.name} (${s.id})` === value || String(s.name) === String(value)) || null;
     data.onlineOrders[idx].deliveryBoyId = matchedStaff ? String(matchedStaff.id || "") : "";
-    if (!data.onlineOrders[idx].routeName && matchedStaff && matchedStaff.routeName) {
-      data.onlineOrders[idx].routeName = matchedStaff.routeName;
+    const staffRoute = matchedStaff && matchedStaff.routeName ? normalizeRouteLabelForHrm(matchedStaff.routeName) : "";
+    if (staffRoute) {
+      data.onlineOrders[idx].routeName = staffRoute;
+    } else if (!data.onlineOrders[idx].routeName || String(data.onlineOrders[idx].routeName).trim().toLowerCase() === "all") {
+      data.onlineOrders[idx].routeName = "All Areas";
+    }
+    const routeSelEl = document.getElementById("assignRouteSel_" + orderId);
+    if (routeSelEl) {
+      routeSelEl.innerHTML = buildOrderRouteOptionsHtml(data.onlineOrders[idx], matchedStaff);
+      routeSelEl.value = normalizeRouteLabelForHrm(data.onlineOrders[idx].routeName);
     }
   } else if (data.onlineOrders[idx].deliveryBoy) {
     matchedStaff = data.staffDirectory.find(s => String(s.name) === String(data.onlineOrders[idx].deliveryBoy)) || null;
@@ -1328,9 +1380,10 @@ renderOnlineOrdersTab = function() {
         const tickTitle = hasBoy ? (isSilentAssigned ? "Assigned (Rider in Silent mode)" : "Assigned & Saved") : "Not assigned yet";
         const tickText = hasBoy ? "✓" : "";
         box.style.cssText = "margin-top:6px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;";
+        const routeOptsHtml = buildOrderRouteOptionsHtml(order, assignedObj);
         box.innerHTML = `
           <select class="form-control" style="padding:2px 6px;font-size:0.75rem;width:auto;min-width:95px;" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','deliveryBoy',this.value)">${boyOpts}</select>
-          <input type="text" class="form-control" style="padding:2px 6px;font-size:0.75rem;width:95px;" placeholder="Route..." value="${escHrmHtml(order.routeName || "")}" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','routeName',this.value)">
+          <select id="assignRouteSel_${escHrmHtml(oid)}" class="form-control" style="padding:2px 6px;font-size:0.75rem;width:auto;min-width:105px;max-width:140px;" title="Assigned Area / Route (Service_Locations)" onchange="assignOrderDeliveryMeta('${escHrmHtml(oid)}','routeName',this.value)">${routeOptsHtml}</select>
           <span id="assignTick_${escHrmHtml(oid)}" class="${tickCls}" title="${escHrmHtml(tickTitle)}">${tickText}</span>
         `;
         tr.cells[4].appendChild(box);

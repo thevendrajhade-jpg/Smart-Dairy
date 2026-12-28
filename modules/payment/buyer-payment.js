@@ -21,15 +21,15 @@ renderCartDrawer = function() {
 
   const useCashfree = String(storeSettings.enableCashfree) !== "false";
   let payOpts = "";
-  if (!hasSubInCart) {
-    payOpts += '<option value="Cash on Delivery (COD)">💵 Cash on Delivery (COD)</option>';
-  }
   if (useCashfree) {
-    payOpts += '<option value="Cashfree Online">💳 UPI / Online (Cashfree)</option>';
+    payOpts += '<option value="Cashfree Online">💳 Pay Online (UPI / Card via Cashfree)</option>';
   } else if (String(storeSettings.enableUpiQr) !== "false" && storeSettings.upiId) {
-    payOpts += '<option value="UPI Online">UPI Online (QR / App - Pre-Paid)</option>';
-  } else if (hasSubInCart) {
-    payOpts += '<option value="UPI Online">UPI Online (Pre-Paid)</option>';
+    payOpts += '<option value="UPI Online">💳 UPI Online (QR / App - Pre-Paid)</option>';
+  } else {
+    payOpts += '<option value="UPI Online">💳 UPI Online (Pre-Paid)</option>';
+  }
+  if (!hasSubInCart && String(storeSettings.enableCod || "false").toLowerCase() === "true") {
+    payOpts += '<option value="Cash on Delivery (COD)">💵 Cash on Delivery (COD)</option>';
   }
   if (!hasSubInCart && String(storeSettings.enableKhata) !== "false" && buyer && String(buyer.allowKhata || "").toLowerCase() === "true") {
     payOpts += '<option value="Monthly Khata">📒 Monthly Khata (Credit)</option>';
@@ -113,7 +113,7 @@ function finalizeVerifiedOrder(order, placedCart, buyer) {
 const _v28BasePlaceOnlineOrder = placeOnlineOrder;
 placeOnlineOrder = async function() {
   const paymentMode = document.getElementById("checkoutPayment")?.value || "";
-  if (paymentMode !== "Cashfree Online") {
+  if (paymentMode !== "Cashfree Online" && paymentMode !== "Online (Cashfree UPI/Card)") {
     _v28BasePlaceOnlineOrder();
     if (cart.length === 0) switchShopView("orders");
     return;
@@ -246,7 +246,7 @@ function computeBuyerOwnKhataSummary(buyer) {
 
   const totalCredit = inhouseCredit + onlineKhata;
   const paid = parseFloat(buyer.khataPaid) || 0;
-  const due = Math.max(0, totalCredit - paid);
+  const due = Math.max(0, Number((totalCredit - paid).toFixed(2)));
   return { inhouseCredit, onlineKhata, totalCredit, paid, due };
 }
 

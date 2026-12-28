@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.24.3: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.24.4: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -1267,7 +1267,8 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const box = document.getElementById("myOrdersContainer");
       const buyer = getCurrentBuyer();
       if (!buyer) { box.innerHTML = '<p style="color:var(--muted);">Please login to view your orders.</p>'; return; }
-      const mine = allOrders.filter(o => String(o.buyerId) === String(buyer.id) || String(o.buyerPhone) === String(buyer.phone));
+      const mineRaw = allOrders.filter(o => String(o.buyerId) === String(buyer.id) || String(o.buyerPhone) === String(buyer.phone));
+      const mine = (typeof sortOrdersNewestFirst === "function") ? sortOrdersNewestFirst(mineRaw) : mineRaw.slice().reverse();
       if (mine.length === 0) { box.innerHTML = '<p style="color:var(--muted);">No orders placed yet.</p>'; return; }
 
       box.innerHTML = mine.map(o => {
@@ -2270,7 +2271,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.24.3 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.24.4 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2450,7 +2451,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.24.3 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.24.4 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2610,7 +2611,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.24.3: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.24.4: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2962,7 +2963,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.24.3 BUYER PORTAL UI/UX ENGINE
+ * V31.24.4 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3484,7 +3485,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================================================
-// DAIRY MITRA BUYER PORTAL — V31.24.3 ENGINE
+// DAIRY MITRA BUYER PORTAL — V31.24.4 ENGINE
 // Solid BookMyShow GPS + Manual Dropdown + 5 Odisha Cities + Paused City UX +
 // Clean 2-Row Mobile Header + Vedaaz 7-Day Rolling Cart Chips + Holiday Lock +
 // 9:00 PM IST Cutoff (No Same-Day) + Prepaid Wallet + Admin-Only Postpaid + delivery_calendar
@@ -3975,27 +3976,50 @@ document.addEventListener("DOMContentLoaded", () => {
     renderVedaazCartDateStrip();
   };
 
+  function computeCurrentCartTotalV3124() {
+    if (typeof cart === "undefined" || !Array.isArray(cart) || !cart.length) return 0;
+    const subtotal = cart.reduce((s, c) => s + ((parseFloat(c.rate) || 0) * (parseFloat(c.qty) || 0)), 0);
+    const disc = (typeof appliedCoupon !== "undefined" && appliedCoupon) ? (subtotal * (parseFloat(appliedCoupon.pct) || 0) / 100) : 0;
+    const freeLimit = (typeof storeSettings !== "undefined" ? parseFloat(storeSettings.freeDeliveryAbove) : 300) || 300;
+    const onlySubs = cart.every(c => c.isSubscription);
+    const fee = onlySubs ? 0 : (subtotal >= freeLimit ? 0 : ((typeof storeSettings !== "undefined" ? parseFloat(storeSettings.deliveryFee) : 0) || 0));
+    return Math.max(0, Number((subtotal - disc + fee).toFixed(2)));
+  }
+
   function enforceCheckoutPaymentOptions(paySel) {
     if (!paySel) return;
     const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
-    const walletBal = parseFloat(buyer && buyer.walletBalance) || 0;
+    const walletBal = Math.max(0, parseFloat(buyer && buyer.walletBalance) || 0);
+    const cartTotal = computeCurrentCartTotalV3124();
+    const isWalletLow = walletBal <= 0 || (cartTotal > 0 && walletBal + 0.001 < cartTotal);
     const allowPostpaid = Boolean(buyer && String(buyer.allowKhata || "").toLowerCase() === "true");
     const allowCod = typeof storeSettings !== "undefined" && String(storeSettings.enableCod || "false").toLowerCase() === "true";
     const allowCashfree = typeof storeSettings === "undefined" || String(storeSettings.enableCashfree || "true").toLowerCase() !== "false";
 
-    let html = `<option value="Prepaid Wallet">💰 Prepaid Milk Wallet (Bal: ₹${walletBal.toFixed(2)})</option>`;
+    let html = "";
     if (allowCashfree) {
-      html += `<option value="Online (Cashfree UPI/Card)">💳 Pay Online (UPI / Card via Cashfree)</option>`;
+      html += `<option value="Cashfree Online">💳 Pay Online (UPI / Card via Cashfree)</option>`;
+    } else {
+      html += `<option value="UPI Online">💳 UPI Online (QR / App - Pre-Paid)</option>`;
     }
+    html += `<option value="Prepaid Wallet">💰 Prepaid Milk Wallet (Bal: ₹${walletBal.toFixed(2)}${isWalletLow ? " — Low Balance" : ""})</option>`;
     if (allowPostpaid) {
       html += `<option value="Monthly Khata">📒 Monthly Postpaid / Khata (Admin Approved)</option>`;
     }
     if (allowCod) {
       html += `<option value="Cash on Delivery (COD)">💵 Cash on Delivery (COD)</option>`;
     }
-    const prev = paySel.value;
+    const prev = paySel.getAttribute("data-user-picked") === "1" ? paySel.value : "";
     paySel.innerHTML = html;
-    if ([...paySel.options].some(o => o.value === prev)) paySel.value = prev;
+    if (!paySel._v31244PickListener) {
+      paySel.addEventListener("change", function () { paySel.setAttribute("data-user-picked", "1"); });
+      paySel._v31244PickListener = true;
+    }
+    if (prev && [...paySel.options].some(o => o.value === prev)) {
+      paySel.value = prev;
+    } else {
+      paySel.selectedIndex = 0; // UPI By-Default
+    }
   }
 
   // 4. PREPAID MILK WALLET CARD + ZERO-FLICKER POSTPAID CARD IN PROFILE
@@ -4006,7 +4030,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const existing = document.getElementById("v3124WalletCard");
     if (existing) existing.remove();
 
-    const bal = parseFloat(buyer.walletBalance) || 0;
+    const bal = Math.max(0, parseFloat(buyer.walletBalance) || 0);
     const myTx = (window.v3124State.walletTransactions || [])
       .filter(t => String(t.buyerId) === String(buyer.id))
       .slice(-4).reverse();
@@ -4251,6 +4275,23 @@ document.addEventListener("DOMContentLoaded", () => {
           if (typeof showToast === "function") showToast(`⏸️ Delivery in ${sel.city} is temporarily paused. Please change city.`);
           openLocationGateModal(true);
           return;
+        }
+        const payMode = document.getElementById("checkoutPayment")?.value || "";
+        if (payMode === "Prepaid Wallet") {
+          const buyer = typeof getCurrentBuyer === "function" ? getCurrentBuyer() : null;
+          if (!buyer) {
+            if (typeof openAuthModal === "function") openAuthModal();
+            if (typeof showToast === "function") showToast("Please login first.");
+            return;
+          }
+          const walletBal = Math.max(0, parseFloat(buyer.walletBalance) || 0);
+          const orderTotal = computeCurrentCartTotalV3124();
+          if (walletBal <= 0 || walletBal + 0.001 < orderTotal) {
+            if (typeof showToast === "function") {
+              showToast(`⚠️ Prepaid Milk Wallet balance (₹${walletBal.toFixed(2)}) kam hai — kripya UPI se pay karein ya Wallet recharge karein.`);
+            }
+            return;
+          }
         }
         return basePlaceOrder.apply(this, arguments);
       };
