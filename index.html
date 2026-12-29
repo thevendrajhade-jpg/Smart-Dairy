@@ -1,2590 +1,387 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="mobile-web-app-capable" content="yes">
-  <title>डेयरी मित्र - Smart Dairy & Milk Products Management System</title>
-  <link rel="stylesheet" href="css/admin.css?v=31.24.4">
-  <link rel="stylesheet" href="modules/hrm/hrm.css">
-  <link rel="stylesheet" href="modules/support/support.css">
-  <link rel="stylesheet" href="modules/payment/payment.css">
-  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192x192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fastgrow.online | Complete Dairy ERP &amp; E-Commerce</title>
+  <meta name="description" content="Fastgrow.online — Complete Dairy ERP, Buyer Storefront, and Delivery Rider Portal for Indian dairy businesses." />
+  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192x192.png" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json?v=31.25.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/company.css?v=31.25.0" />
 </head>
 <body>
+<!-- 1. TOP SLIM TICKER -->
+  <div class="ticker" id="tickerBar">
+    Fastgrow Ecosystem: Dairy Mitra ERP (fastgrow.online/erp/) • Fastgrow Buyer Shop (fastgrow.online/shop/) • Delivery Rider Portal (fastgrow.online/delivery/)
+  </div>
 
-  <!-- Welcome Passcode Lock Popup -->
-  <div id="passcodeOverlay" class="passcode-overlay no-print">
-    <div class="passcode-card">
-      <div class="passcode-logo">🥛</div>
-      <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text);" data-i18n="welcomeTitle">Welcome to Dairy Mitra ERP</h2>
-      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;" data-i18n="welcomeSub">Enter 8+ char strong passcode (letters, numbers &amp; symbol)</p>
-      <form id="passcodeUnlockForm" onsubmit="handlePasscodeUnlock(event)">
-        <div class="passcode-input-wrap">
-          <input type="password" id="unlockPasscodeInput" class="form-control passcode-input" inputmode="text" minlength="8" maxlength="32" placeholder="••••••••" autocomplete="current-password" required>
-          <button type="button" id="toggleUnlockPassBtn" class="passcode-eye-btn" onclick="togglePasscodeVisibility('unlockPasscodeInput', this)" title="Show / Hide Passcode" aria-label="Show or hide passcode">👁️</button>
+  <!-- 2. STICKY GLASS HEADER -->
+  <header>
+    <div class="wrap nav">
+      <a href="#top" class="logo-link" aria-label="Fastgrow Home">
+        <!-- Exact transparent inline SVG recreating the 3-stripe blue-to-green leaf "F" + rounded lowercase fastgrow -->
+        <svg height="32" viewBox="0 0 180 42" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fastgrow logo">
+          <defs>
+            <linearGradient id="fgTop" x1="0" y1="0" x2="34" y2="14" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#1a65b8" />
+              <stop offset="1" stop-color="#2575d6" />
+            </linearGradient>
+            <linearGradient id="fgMid" x1="0" y1="14" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#1ab87a" />
+              <stop offset="1" stop-color="#2bc674" />
+            </linearGradient>
+          </defs>
+          <!-- Top Royal Blue Leaf/Wave Stripe -->
+          <path d="M5 17C6 9 13 6 22 6C27 6 31 4.5 34 2C33 10 27 14 19 14H13C9.5 14 7 15.2 5 17Z" fill="url(#fgTop)" />
+          <!-- Middle Emerald-Teal Stripe -->
+          <path d="M4 26.5C5 20.5 10.5 17.5 18 17.5H27C25.5 22.5 20.5 25 14 25H10C7.5 25 5.5 25.6 4 26.5Z" fill="url(#fgMid)" />
+          <!-- Bottom Curved Green Leaf -->
+          <path d="M5 38C5.5 31 10.5 27.5 16.5 27.5C15.5 34 11 38 5 38Z" fill="#56d37b" />
+          <!-- Bold Rounded Lowercase Wordmark -->
+          <text x="42" y="29" fill="#1864b8" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="27" font-weight="800" letter-spacing="-0.8">fastgrow</text>
+        </svg>
+      </a>
+
+      <nav class="menu" id="desktopNav">
+        <a href="#products" data-i18n="nav_products">Products</a>
+        <a href="#how" data-i18n="nav_how">How It Works</a>
+        <a href="#plans" data-i18n="nav_plans">Pricing</a>
+        <a href="#team" data-i18n="nav_team">Leadership</a>
+        <a href="#contact" data-i18n="nav_contact">Contact</a>
+      </nav>
+
+      <div class="nav-right">
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button type="button" id="langHi" class="active" onclick="setLang('hi')">HI</button>
+          <button type="button" id="langEn" onclick="setLang('en')">EN</button>
         </div>
-        <div id="passcodeErrorMsg" class="passcode-err"></div>
-        <button type="submit" id="unlockSubmitBtn" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;" data-i18n="btnUnlock">🔓 Unlock &amp; Enter</button>
-      </form>
+        <button type="button" class="btn btn-admin" onclick="openAdminModal()" title="Profile Admin">
+          <span>⚙️</span><span class="admin-lbl" data-i18n="btn_admin">Profile Admin</span>
+        </button>
+        <button type="button" class="hamburger" onclick="toggleMobileMenu(true)" aria-label="Open menu">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Slide-in Drawer -->
+  <div class="mobile-drawer" id="mobileDrawer">
+    <div class="mobile-backdrop" onclick="toggleMobileMenu(false)"></div>
+    <div class="mobile-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--line);">
+        <strong style="color:var(--blue);font-size:17px;">fastgrow.online</strong>
+        <button type="button" class="close-btn" onclick="toggleMobileMenu(false)">×</button>
+      </div>
+      <a href="#products" onclick="toggleMobileMenu(false)" data-i18n="nav_products">Products</a>
+      <a href="#how" onclick="toggleMobileMenu(false)" data-i18n="nav_how">How It Works</a>
+      <a href="#plans" onclick="toggleMobileMenu(false)" data-i18n="nav_plans">Pricing</a>
+      <a href="#team" onclick="toggleMobileMenu(false)" data-i18n="nav_team">Leadership</a>
+      <a href="#contact" onclick="toggleMobileMenu(false)" data-i18n="nav_contact">Contact</a>
+      <div style="margin-top:auto;display:grid;gap:8px;">
+        <button type="button" class="btn btn-admin" style="justify-content:center;padding:10px;" onclick="toggleMobileMenu(false);openAdminModal();">
+          ⚙️ <span data-i18n="btn_admin">Profile Admin</span>
+        </button>
+        <a href="#contact" class="btn btn-blue" onclick="toggleMobileMenu(false)" data-i18n="cta_demo">Free Demo Maangein →</a>
+      </div>
     </div>
   </div>
 
-  <!-- Sidebar -->
-  <aside class="sidebar no-print">
-    <div class="sidebar-header">
-      <div class="brand-icon">🥛</div>
-      <div>
-        <div class="brand-title" data-i18n="brandTitle">डेयरी मित्र ERP</div>
-        <div class="brand-subtitle" data-i18n="brandSub">Smart Dairy Management</div>
-      </div>
-    </div>
-    <div class="sidebar-scroll-ctrl no-print">
-      <button type="button" class="sidebar-scroll-btn" onclick="scrollSidebarNav(-180)" title="Scroll Modules Up">▲ Up</button>
-      <button type="button" class="sidebar-scroll-btn" onclick="scrollSidebarNav(180)" title="Scroll Modules Down">▼ Down</button>
-    </div>
-    <ul class="nav-list">
-      <li class="nav-item active" onclick="switchTab('dashboard')">
-        <span class="nav-icon">📊</span>
-        <span data-i18n="navDashboard">डैशबोर्ड (Overview)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('purchase')">
-        <span class="nav-icon">📥</span>
-        <span data-i18n="navPurchase">दूध खरीद (Purchase / Fat)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('store')">
-        <span class="nav-icon">🛍️</span>
-        <span data-i18n="navStore">उत्पाद बिक्री (Product Sales)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('members')">
-        <span class="nav-icon">👥</span>
-        <span data-i18n="navMembers">सदस्य सूची (Members)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('statement')">
-        <span class="nav-icon">🧾</span>
-        <span data-i18n="navStatement">सदस्य स्टेटमेंट (Passbook)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('reports')">
-        <span class="nav-icon">📈</span>
-        <span data-i18n="navReports">रिपोर्ट्स (Reports)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('calculator')">
-        <span class="nav-icon">🧮</span>
-        <span data-i18n="navCalculator">दूध कैलकुलेटर (Calculator)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('sales-items')">
-        <span class="nav-icon">📦</span>
-        <span data-i18n="navSalesItems">बिक्री आइटम (Sales Items)</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('online-orders')">
-        <span class="nav-icon">🛒</span>
-        <span data-i18n="navOnlineOrders">Online Orders</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('accounts')">
-        <span class="nav-icon">📒</span>
-        <span data-i18n="navAccounts">Accounts &amp; Journal</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('hrm')">
-        <span class="nav-icon">👨‍💼</span>
-        <span data-i18n="navHrm">HRM &amp; Payroll</span>
-      </li>
-      <li class="nav-item" onclick="switchTab('support')">
-        <span class="nav-icon">🎧</span>
-        <span data-i18n="navSupport">Help &amp; Support</span>
-        <span id="supportNavBadge" class="support-nav-badge" style="display:none;">0</span>
-      </li>
-    </ul>
-    <div class="sidebar-footer">
-      <div data-i18n="footerVer">संस्करण: v31.24.4 (Sheet Sync)</div>
-      <div id="footerStorageInfo" data-i18n="footerStorage">डेटा: Local + Google Sheet</div>
-    </div>
-  </aside>
+  <!-- 3. COMPACT SPLIT HERO -->
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="hero-pill">🥛 <span data-i18n="hero_pill">Dairy Tech &amp; E-Commerce Suite</span></div>
+          <h1>
+            <span data-i18n="hero_t1">Complete</span>
+            <span class="grad-text">Dairy ERP</span>
+            <span data-i18n="hero_t2">&amp; E-Commerce Ecosystem</span>
+          </h1>
+          <p class="hero-sub" data-i18n="hero_sub">
+            Doodh collection, automatic FAT/SNF billing, online customer shop aur delivery boy tracking — sab ek hi compact, fast software mein.
+          </p>
+          <div class="hero-cta">
+            <a href="#contact" class="btn btn-blue" data-i18n="cta_demo">Free Demo Maangein →</a>
+            <a href="#plans" class="btn btn-line" data-i18n="cta_plans">Plans Dekhein</a>
+          </div>
+          <div class="stats-strip" id="heroStats"></div>
+        </div>
 
-  <!-- Main Content Wrapper -->
-  <div class="main-wrapper">
-    <!-- Topbar -->
-    <header class="topbar no-print">
-      <div class="topbar-title">
-        <h1 id="pageHeading">डैशबोर्ड (Dashboard Overview)</h1>
-      </div>
-      <div class="topbar-actions">
-        <span id="sheetSyncBadge" class="badge badge-amber sync-badge" onclick="openSyncModal()" title="Google Sheet Auto-Sync Settings">📊 <span data-i18n="syncLocal">Sheet: Local</span></span>
-        <button class="btn btn-outline btn-sm" onclick="openSyncModal()">⚙️ <span data-i18n="btnSheetSync">Google Sheet</span></button>
-        <button class="btn btn-outline btn-sm" onclick="exportDataToJSON()">💾 <span data-i18n="btnBackup">बैकअप डेटा</span></button>
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('restoreJsonInput').click()">📥 <span>Restore JSON</span></button>
-        <input type="file" id="restoreJsonInput" accept=".json" style="display:none;" onchange="importDataFromJSON(event)">
-        <button class="btn btn-outline btn-sm" onclick="resetToDemoData()">🔄 <span data-i18n="btnReset">रीसेट डेटा</span></button>
-        <button class="btn btn-outline btn-sm" onclick="switchTab('settings')">⚙️ <span data-i18n="btnSettings">Settings</span></button>
-        <div class="lang-switch" role="group" aria-label="Language Switcher">
-          <button type="button" id="langBtnHi" class="lang-btn" onclick="setLanguage('hi')">हिंदी</button>
-          <button type="button" id="langBtnEn" class="lang-btn active" onclick="setLanguage('en')">EN</button>
+        <!-- Interactive SaaS App Preview Widget -->
+        <div class="preview-shell">
+          <div class="preview-top">
+            <div class="dots">
+              <span style="background:#ef4444"></span>
+              <span style="background:#f59e0b"></span>
+              <span style="background:#22c55e"></span>
+            </div>
+            <div class="preview-tabs" role="tablist">
+              <button type="button" class="active" onclick="setPreviewTab('erp', this)">Dairy ERP</button>
+              <button type="button" onclick="setPreviewTab('shop', this)">Buyer Shop</button>
+              <button type="button" onclick="setPreviewTab('rider', this)">Rider App</button>
+            </div>
+          </div>
+          <div class="preview-body" id="previewBody"></div>
+          <div class="live-chip"><span class="live-dot"></span> Live Sync</div>
         </div>
       </div>
-    </header>
+    </section>
 
-    <!-- Page Content -->
-    <main class="content-area">
-
-      <!-- ================= TAB 1: DASHBOARD ================= -->
-      <section id="tab-dashboard" class="tab-pane active">
-        <div class="kpi-grid">
-          <div class="kpi-card" style="--card-accent: #3b82f6;">
-            <div class="kpi-label" data-i18n="kpiTotalMilk">कुल दूध आवक (Total Milk)</div>
-            <div class="kpi-val" id="dashTotalLiters">0 Ltr</div>
-            <div class="kpi-sub" data-i18n="kpiTotalMilkSub">आज की शिफ्ट: सुबह / शाम</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #10b981;">
-            <div class="kpi-label" data-i18n="kpiMilkPayout">दूध खरीद भुगतान (Milk Payout)</div>
-            <div class="kpi-val" id="dashTotalPayout">₹0</div>
-            <div class="kpi-sub" data-i18n="kpiMilkPayoutSub">किसानों/सदस्यों को देय राशि</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #f59e0b;">
-            <div class="kpi-label" data-i18n="kpiProductSales">डेयरी उत्पाद बिक्री (Sales)</div>
-            <div class="kpi-val" id="dashTotalSales">₹0</div>
-            <div class="kpi-sub" data-i18n="kpiProductSalesSub">दूध, घी, पनीर, दही आदि</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #8b5cf6;">
-            <div class="kpi-label" data-i18n="kpiActiveMembers">सक्रिय सदस्य (Active Members)</div>
-            <div class="kpi-val" id="dashTotalMembers">0</div>
-            <div class="kpi-sub" data-i18n="kpiActiveMembersSub">पंजीकृत दूध उत्पादक</div>
+    <!-- 4. PRODUCTS SHOWCASE GRID -->
+    <section id="products" class="reveal">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow" data-i18n="prod_eye">Our Products</div>
+          <h2 data-i18n="prod_title">Ek Platform, Poori Dairy Ke Liye</h2>
+          <p data-i18n="prod_sub">Har software alag se kaam karta hai, lekin real-time mein ek-dusre se juda hai.</p>
+          <div class="filter-row">
+            <button type="button" class="filter-pill active" onclick="setProdFilter('all', this)" data-i18n="flt_all">All</button>
+            <button type="button" class="filter-pill" onclick="setProdFilter('live', this)" data-i18n="flt_live">Live</button>
+            <button type="button" class="filter-pill" onclick="setProdFilter('soon', this)" data-i18n="flt_soon">Coming Soon</button>
           </div>
         </div>
+        <div class="prod-grid" id="prodGrid"></div>
+      </div>
+    </section>
 
-        <!-- V11: Low Stock Alert & Shift/Missing Members Summary -->
-        <div id="dashLowStockAlert" style="display:none; margin-bottom:18px;"></div>
-        <div class="card" style="margin-bottom:20px;">
-          <div class="card-header">
-            <h3><span>⏱️</span> <span>Today's Shift Summary &amp; Missing Members</span></h3>
-            <span id="dashTodayDateBadge" class="badge badge-blue"></span>
-          </div>
-          <div class="card-body" id="dashShiftMissingBody"></div>
-        </div>
-
-        <!-- Quick Entry & Recent Collections -->
-        <div class="dash-grid-2" style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🥛</span> <span data-i18n="recentCollectionsTitle">हालिया दूध संकलन (Recent Milk Collections)</span></h3>
-              <button class="btn btn-primary btn-sm" onclick="switchTab('purchase')" data-i18n="btnNewEntry">+ नई एंट्री</button>
-            </div>
-            <div class="card-body" style="padding: 0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th data-i18n="thDate">तारीख</th>
-                      <th data-i18n="thShift">शिफ्ट</th>
-                      <th data-i18n="thMember">सदस्य</th>
-                      <th data-i18n="thType">प्रकार</th>
-                      <th data-i18n="thQtyL">मात्रा (L)</th>
-                      <th data-i18n="thFat">फैट %</th>
-                      <th data-i18n="thRateL">दर (₹/L)</th>
-                      <th data-i18n="thTotalAmt">कुल राशि (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="recentCollectionsTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Quick Stock & Summary -->
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📦</span> <span data-i18n="popularProductsTitle">लोकप्रिय उत्पाद (Popular Products)</span></h3>
-            </div>
-            <div class="card-body">
-              <div id="quickProductList" style="display: flex; flex-direction: column; gap: 12px;"></div>
-              <button class="btn btn-secondary btn-sm" style="width: 100%; margin-top: 16px;" onclick="switchTab('store')" data-i18n="btnViewAllProducts">सभी उत्पाद देखें व बेचें</button>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 2: MILK PURCHASE ================= -->
-      <section id="tab-purchase" class="tab-pane">
-        <div class="card">
-          <div class="card-header">
-            <h3><span>📥</span> <span data-i18n="milkEntryCardTitle">दूध खरीद / संकलन प्रविष्टि (Milk Purchase & Collection Entry)</span></h3>
-            <span id="purchaseFormulaBadge" class="badge badge-blue" style="cursor:pointer;" onclick="switchTab('calculator')" title="Click to edit Fat/SNF Rates">🧮 <span id="purchaseFormulaText">Fat×₹6 + SNF×₹2</span></span>
-          </div>
-          <div class="card-body">
-            <form id="milkEntryForm" onsubmit="handleMilkEntrySubmit(event)">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="entryDate" data-i18n="lblDate">तारीख (Date)</label>
-                  <input type="date" id="entryDate" class="form-control" required>
-                </div>
-                <div class="form-group">
-                  <label for="entryShift" data-i18n="lblShift">शिफ्ट (Shift)</label>
-                  <select id="entryShift" class="form-control" required>
-                    <option value="Morning (सुबह)" data-i18n="optMorning">सुबह (Morning)</option>
-                    <option value="Evening (शाम)" data-i18n="optEvening">शाम (Evening)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="entryMember" data-i18n="lblSelectMember">सदस्य / किसान चुनें (Select Member)</label>
-                  <select id="entryMember" class="form-control" required onchange="onMemberSelectChange()">
-                    <option value="">-- सदस्य चुनें --</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="entryMilkType" data-i18n="lblMilkType">दूध का प्रकार (Milk Type)</label>
-                  <select id="entryMilkType" class="form-control" required onchange="calculateRate()">
-                    <option value="Cow (गाय)" data-i18n="optCow">गाय (Cow)</option>
-                    <option value="Buffalo (भैंस)" data-i18n="optBuffalo">भैंस (Buffalo)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="entryQty" data-i18n="lblQtyLtr">मात्रा - लीटर (Quantity Ltr)</label>
-                  <input type="number" step="0.1" min="0.1" id="entryQty" class="form-control" data-i18n-placeholder="phQty" placeholder="उदा. 12.5" required oninput="calculateRate()">
-                </div>
-                <div class="form-group">
-                  <label for="entryFat" data-i18n="lblFatPct">फैट प्रतिशत (Fat %)</label>
-                  <input type="number" step="0.1" min="1.0" max="15.0" id="entryFat" class="form-control" data-i18n-placeholder="phFat" placeholder="उदा. 4.2" required oninput="calculateRate()">
-                </div>
-                <div class="form-group">
-                  <label for="entrySnf" data-i18n="lblSnfPct">एस.एन.एफ (SNF %)</label>
-                  <input type="number" step="0.1" min="5.0" max="12.0" id="entrySnf" class="form-control" data-i18n-placeholder="phSnf" placeholder="उदा. 8.5" required oninput="calculateRate()">
-                </div>
-              </div>
-
-              <!-- Live Calculated Rate Box -->
-              <div class="calc-box">
-                <div class="calc-metric">
-                  <div class="label" data-i18n="lblCalcRate">निर्धारित दर (Rate / Ltr)</div>
-                  <div class="value" id="calcRateDisplay">₹0.00</div>
-                </div>
-                <div class="calc-metric">
-                  <div class="label" data-i18n="lblCalcTotal">कुल देय राशि (Total Amount)</div>
-                  <div class="value" id="calcTotalDisplay" style="color: var(--secondary);">₹0.00</div>
-                </div>
-                <button type="submit" class="btn btn-primary" style="padding: 12px 28px; font-size: 1rem;">
-                  <span data-i18n="btnSaveEntry">💾 एंट्री सुरक्षित करें (Save Entry)</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Milk Collection Log -->
-        <div class="card">
-          <div class="card-header">
-            <h3><span>📜</span> <span data-i18n="collectionRecordsTitle">संकलन रजिस्टर (Collection Records)</span></h3>
-            <div style="display: flex; gap: 10px;">
-              <input type="text" id="searchCollectionInput" class="form-control" style="width: 220px; padding: 6px 10px;" data-i18n-placeholder="phSearchCollection" placeholder="सदस्य या कोड खोजें..." oninput="renderMilkEntriesTable()">
-            </div>
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thDate">तारीख</th>
-                    <th data-i18n="thShift">शिफ्ट</th>
-                    <th data-i18n="thMemberCodeName">सदस्य कोड व नाम</th>
-                    <th data-i18n="thType">प्रकार</th>
-                    <th data-i18n="thQtyL">मात्रा (L)</th>
-                    <th data-i18n="thFat">फैट %</th>
-                    <th data-i18n="thSnf">SNF %</th>
-                    <th data-i18n="thRateL">दर (₹/L)</th>
-                    <th data-i18n="thTotal">कुल (₹)</th>
-                    <th data-i18n="thAction">कार्रवाई</th>
-                  </tr>
-                </thead>
-                <tbody id="milkEntriesTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 3: PRODUCT STORE & SALES ================= -->
-      <section id="tab-store" class="tab-pane">
-        <!-- New Sale / Purchase Form -->
-        <div class="card">
-          <div class="card-header">
-            <h3><span>🛍️</span> <span data-i18n="productSaleCardTitle">डेयरी उत्पाद बिक्री प्रविष्टि (Dairy Product Sell & Purchase)</span></h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
-          </div>
-          <div class="card-body">
-                        <form id="productSaleForm" onsubmit="handleProductSaleSubmit(event)">
-              <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; margin-bottom:16px;">
-                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
-                  <div class="form-group" style="flex:1; min-width:220px; margin:0;">
-                    <label for="inhouseBuyerSearch">🔍 Credit Buyer Search (Buyers ID, Name, Phone)</label>
-                    <input type="text" id="inhouseBuyerSearch" class="form-control" placeholder="Search BUY-14683, Nirmal, or 7205417761..." oninput="filterInhouseBuyersList()">
-                  </div>
-                  <div class="form-group" style="flex:1.3; min-width:240px; margin:0;">
-                    <label for="inhouseBuyerSelect">Select Credit Buyer (from Buyers Sheet)</label>
-                    <select id="inhouseBuyerSelect" class="form-control" onchange="onInhouseBuyerSelect()">
-                      <option value="">-- Walk-in / Select Buyer --</option>
-                    </select>
-                  </div>
-                  <span id="inhouseBuyerDueBadge" class="badge badge-amber" style="min-height:38px; display:none;">Due: ₹0.00</span>
-                </div>
-              </div>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="saleDate" data-i18n="lblDate">तारीख (Date)</label>
-                  <input type="date" id="saleDate" class="form-control" required>
-                </div>
-                <div class="form-group">
-                  <label for="saleCustomer" data-i18n="lblCustomer">ग्राहक / सदस्य नाम (Customer/Member)</label>
-                  <input type="text" id="saleCustomer" class="form-control" data-i18n-placeholder="phCustomer" placeholder="उदा. रमेश कुमार / Cash" required>
-                </div>
-                <div class="form-group">
-                  <label for="saleCustomerPhone">ग्राहक मोबाइल — WhatsApp Bill (Optional)</label>
-                  <input type="tel" id="saleCustomerPhone" class="form-control" placeholder="10-digit mobile (e.g. 9876543210)" inputmode="numeric">
-                </div>
-                <div class="form-group">
-                  <label for="saleCustomerEmail">ग्राहक ईमेल — Free PDF Bill (Optional)</label>
-                  <input type="email" id="saleCustomerEmail" class="form-control" placeholder="customer@example.com">
-                </div>
-                <div class="form-group">
-                  <label for="saleProduct" data-i18n="lblSelectProduct">उत्पाद चुनें (Select Product)</label>
-                  <select id="saleProduct" class="form-control" onchange="onProductSelectChange()">
-                    <option value="">-- उत्पाद चुनें --</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="saleRate" data-i18n="lblRateUnit">दर प्रति इकाई (Rate ₹)</label>
-                  <input type="number" step="0.01" min="0" id="saleRate" class="form-control" placeholder="0.00" oninput="calcProductTotal()">
-                </div>
-                <div class="form-group">
-                  <label for="saleQty" data-i18n="lblQuantity">मात्रा (Quantity)</label>
-                  <input type="number" step="0.01" min="0.01" id="saleQty" class="form-control" value="1" placeholder="1" oninput="calcProductTotal()">
-                </div>
-                <div class="form-group">
-                  <label for="salePaymentMode" data-i18n="lblPaymentMode">भुगतान माध्यम (Payment Mode)</label>
-                  <select id="salePaymentMode" class="form-control">
-                    <option value="नकद (Cash)" data-i18n="optCash">नकद (Cash)</option>
-                    <option value="ऑनलाइन UPI" data-i18n="optUpi">ऑनलाइन UPI</option>
-                    <option value="उधार (Credit / Member Account)" data-i18n="optCredit">उधार (Credit / Member Account)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-                <button type="button" class="btn btn-primary" onclick="addInhouseCartItem()">➕ Add Item to Bill Cart</button>
-              </div>
-
-              <div id="inhouseCartBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px; display:none;">
-                <div style="font-weight:700; margin-bottom:8px;">🛒 Current Bill Items (<span id="inhouseCartCount">0</span>)</div>
-                <div class="table-responsive">
-                  <table>
-                    <thead>
-                      <tr><th>Product</th><th>Rate (₹)</th><th>Qty</th><th>Subtotal (₹)</th><th>Remove</th></tr>
-                    </thead>
-                    <tbody id="inhouseCartTbody"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div class="calc-box">
-                <div class="calc-metric">
-                  <div class="label" data-i18n="lblBillAmount">बिल राशि (Bill Amount)</div>
-                  <div class="value" id="saleTotalDisplay" style="color: var(--secondary);">₹0.00</div>
-                </div>
-                <button type="submit" class="btn btn-secondary" style="padding: 12px 28px;">
-                  <span data-i18n="btnRecordSale">🛒 बिल जनरेट करें (Record Sale)</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Products Catalog Cards -->
-        <h3 style="margin-bottom: 12px; font-weight: 700;" data-i18n="productCatalogTitle">उत्पाद सूची व स्टॉक दरें (Product Catalog)</h3>
-        <div class="product-grid" id="productCatalogGrid"></div>
-
-        <!-- Sales Log Table -->
-        <div class="card" style="margin-top: 24px;">
-          <div class="card-header">
-            <h3><span>📋</span> <span data-i18n="salesHistoryTitle">हालिया उत्पाद बिक्री रिकॉर्ड (Product Sales History)</span></h3>
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thDate">तारीख</th>
-                    <th data-i18n="thBillNo">बिल नंबर</th>
-                    <th data-i18n="thCustomer">ग्राहक / सदस्य</th>
-                    <th data-i18n="thProduct">उत्पाद</th>
-                    <th data-i18n="thQty">मात्रा</th>
-                    <th data-i18n="thRate">दर (₹)</th>
-                    <th data-i18n="thTotalPrice">कुल मूल्य (₹)</th>
-                    <th data-i18n="thPayment">भुगतान</th>
-                    <th data-i18n="thDelete">हटाएं</th>
-                  </tr>
-                </thead>
-                <tbody id="productSalesTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 4: MEMBERS MANAGEMENT ================= -->
-      <section id="tab-members" class="tab-pane">
-        <div class="card">
-          <div class="card-header">
-            <h3><span>👤</span> <span id="memberFormTitle" data-i18n="addMemberCardTitle">नया सदस्य / किसान जोड़ें (Add New Member)</span></h3>
-          </div>
-          <div class="card-body">
-            <form id="addMemberForm" onsubmit="handleAddMember(event)">
-              <input type="hidden" id="editMemberOldId" value="">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="memberCode" data-i18n="lblMemberCode">सदस्य कोड (Member Code / ID)</label>
-                  <input type="text" id="memberCode" class="form-control" data-i18n-placeholder="phMemberCode" placeholder="उदा. M-106" required>
-                </div>
-                <div class="form-group">
-                  <label for="memberName" data-i18n="lblFullName">पूरा नाम (Full Name)</label>
-                  <input type="text" id="memberName" class="form-control" data-i18n-placeholder="phMemberName" placeholder="उदा. सुरेश यादव" required>
-                </div>
-                <div class="form-group">
-                  <label for="memberPhone" data-i18n="lblMobile">मोबाइल नंबर (Mobile No.)</label>
-                  <input type="tel" id="memberPhone" class="form-control" data-i18n-placeholder="phMobile" placeholder="उदा. 9876543210" required>
-                </div>
-                <div class="form-group">
-                  <label for="memberVillage" data-i18n="lblVillage">गाँव / पता (Village / Address)</label>
-                  <input type="text" id="memberVillage" class="form-control" data-i18n-placeholder="phVillage" placeholder="उदा. रामपुर" required>
-                </div>
-                <div class="form-group">
-                  <label for="memberMilkPref" data-i18n="lblMilkCat">दूध श्रेणी (Milk Category)</label>
-                  <select id="memberMilkPref" class="form-control">
-                    <option value="Cow & Buffalo" data-i18n="optBothMilk">गाय व भैंस दोनों (Cow & Buffalo)</option>
-                    <option value="Cow Only" data-i18n="optCowOnly">केवल गाय (Cow Only)</option>
-                    <option value="Buffalo Only" data-i18n="optBuffOnly">केवल भैंस (Buffalo Only)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="memberBank" data-i18n="lblBankUpi">बैंक खाता / UPI (Bank / UPI ID)</label>
-                  <input type="text" id="memberBank" class="form-control" data-i18n-placeholder="phBank" placeholder="SBI A/c या UPI ID">
-                </div>
-              </div>
-              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button type="submit" id="saveMemberBtn" class="btn btn-primary" data-i18n="btnRegisterMember">+ सदस्य पंजीकृत करें (Register Member)</button>
-                <button type="button" id="cancelMemberEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelMemberEdit()" data-i18n="btnCancel">रद्द करें</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h3><span>👥</span> <span data-i18n="membersDirTitle">पंजीकृत सदस्य डायरेक्टरी (Registered Members)</span></h3>
-            <input type="text" id="searchMemberInput" class="form-control" style="width: 240px; padding: 6px 12px;" data-i18n-placeholder="phSearchMember" placeholder="नाम, कोड या गाँव से खोजें..." oninput="renderMembersTable()">
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thCode">कोड</th>
-                    <th data-i18n="thName">नाम</th>
-                    <th data-i18n="thMobile">मोबाइल</th>
-                    <th data-i18n="thVillage">गाँव</th>
-                    <th data-i18n="thMilkCat">दूध श्रेणी</th>
-                    <th data-i18n="thBank">बैंक / UPI</th>
-                    <th data-i18n="thEdit">Edit</th>
-                    <th data-i18n="thViewStmt">स्टेटमेंट देखें</th>
-                  </tr>
-                </thead>
-                <tbody id="membersTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 5: MEMBER STATEMENT (PASSBOOK) ================= -->
-      <section id="tab-statement" class="tab-pane">
-        <div class="card no-print">
-          <div class="card-header">
-            <h3><span>🧾</span> <span data-i18n="stmtCardTitle">सदस्य स्तर स्टेटमेंट व बिलिंग (Member Level Statement & Bill Slip)</span></h3>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <input type="text" id="stmtMemberSearch" class="form-control" style="width:260px; padding:6px 12px;" placeholder="🔍 Search ID, Name, Phone..." oninput="filterStmtMembersList()">
-              <button class="btn btn-secondary btn-sm" onclick="downloadAllMembersOutstandingPdf()" data-i18n="btnPrintSlip">🖨️ स्टेटमेंट प्रिंट करें (Print Bill Slip)</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="stmtMemberSelect" data-i18n="lblSelectMember">सदस्य चुनें (Select Member)</label>
-                <select id="stmtMemberSelect" class="form-control" onchange="generateMemberStatement()">
-                  <option value="">-- सदस्य चुनें --</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="stmtPeriod" data-i18n="lblPeriod">अवधि (Period Filter)</label>
-                <select id="stmtPeriod" class="form-control" onchange="onStmtPeriodChange()">
-                  <option value="week" data-i18n="optWeek">साप्ताहिक (अंतिम 7 दिन)</option>
-                  <option value="cycle10" data-i18n="optCycle10">10-दिवसीय चक्र (10-Day Cycle)</option>
-                  <option value="month" selected data-i18n="optMonth">मासिक (इस माह)</option>
-                  <option value="year" data-i18n="optYear">वार्षिक (इस वर्ष)</option>
-                  <option value="custom" data-i18n="optCustom">कस्टम तारीख (Custom Range)</option>
-                </select>
-              </div>
-              <div class="form-group" id="stmtCustomStartGroup" style="display: none;">
-                <label for="stmtStartDate" data-i18n="lblFromDate">शुरुआती तारीख (From)</label>
-                <input type="date" id="stmtStartDate" class="form-control" onchange="generateMemberStatement()">
-              </div>
-              <div class="form-group" id="stmtCustomEndGroup" style="display: none;">
-                <label for="stmtEndDate" data-i18n="lblToDate">अंतिम तारीख (To)</label>
-                <input type="date" id="stmtEndDate" class="form-control" onchange="generateMemberStatement()">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Rendered Statement Bill -->
-        <div class="card" id="printableStatementCard">
-          <div class="statement-header">
-            <div>
-              <h2 style="font-size: 1.5rem; font-weight: 800;" data-i18n="slipHeading">डेयरी मित्र - सदस्य दूध भुगतान पर्ची</h2>
-              <div style="font-size: 0.9rem; opacity: 0.9;" data-i18n="slipSub">Smart Dairy Milk Producer Statement & Passbook</div>
-            </div>
-            <div style="text-align: right;">
-              <div style="font-size: 0.85rem;"><span data-i18n="lblIssueDate">स्टेटमेंट जारी तिथि:</span> <span id="stmtIssueDate">-</span></div>
-              <div style="font-size: 0.85rem;"><span data-i18n="lblBillingCycle">बिलिंग चक्र:</span> <strong id="stmtCycleRange">-</strong></div>
-            </div>
-          </div>
-
-          <div class="statement-details">
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtCode">सदस्य कोड</div>
-              <div class="val" id="stmtMemberCode">-</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtName">सदस्य का नाम</div>
-              <div class="val" id="stmtMemberName">-</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtVillage">गाँव / पता</div>
-              <div class="val" id="stmtMemberVillage">-</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtBank">बैंक खाता / UPI</div>
-              <div class="val" id="stmtMemberBank">-</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtTotalQty">कुल दूध मात्रा</div>
-              <div class="val" id="stmtTotalQty" style="color: var(--primary);">0 Ltr</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtAvgFat">औसत फैट %</div>
-              <div class="val" id="stmtAvgFat">0.0 %</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtAvgSnf">औसत SNF %</div>
-              <div class="val" id="stmtAvgSnf">0.0 %</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtTotalAmt">कुल देय राशि</div>
-              <div class="val" id="stmtTotalAmount" style="color: var(--secondary); font-size: 1.2rem;">₹0.00</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtTotalPaid">कुल भुगतान (Paid)</div>
-              <div class="val" id="stmtTotalPaid" style="color: var(--primary); font-size: 1.2rem;">₹0.00</div>
-            </div>
-            <div class="detail-item">
-              <div class="lbl" data-i18n="lblStmtBalanceDue">शेष राशि (Balance)</div>
-              <div class="val" id="stmtBalanceDue" style="color: var(--danger); font-size: 1.2rem;">₹0.00</div>
-            </div>
-          </div>
-
-          <!-- Manual Payment Entry + Save + Print / Download Slip -->
-          <div class="stmt-pay-bar no-print">
-            <div class="form-group">
-              <label for="stmtPaidDate" data-i18n="lblPaidDate">भुगतान तिथि (Payment Date)</label>
-              <input type="date" id="stmtPaidDate" class="form-control">
-            </div>
-            <div class="form-group">
-              <label for="stmtPaidAmount" data-i18n="lblPaidAmount">भुगतान राशि (Paid Amount ₹)</label>
-              <input type="number" step="0.01" min="0" id="stmtPaidAmount" class="form-control" placeholder="0.00">
-            </div>
-            <div class="form-group">
-              <label for="stmtPaymentMode">Payment Mode (Cash/Bank/Wallet)</label>
-              <select id="stmtPaymentMode" class="form-control"></select>
-            </div>
-            <div class="stmt-pay-actions">
-              <button type="button" class="btn btn-primary btn-sm" style="min-height: 40px; padding: 0 18px;" onclick="saveAndPrintMemberSlip()">💾🖨️ <span data-i18n="btnSaveAndPrint">Save &amp; Print Slip</span></button>
-              <button type="button" class="btn btn-outline btn-sm" style="min-height: 40px; background:#fff;" onclick="downloadMemberPdfSlip()">📥 <span data-i18n="btnDownloadSlip">Download PDF</span></button>
-              <button type="button" class="btn btn-secondary btn-sm" style="min-height: 40px;" onclick="sendStatementWhatsApp()">💬 <span>WhatsApp Slip</span></button>
-            </div>
-          </div>
-
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thDate">तारीख</th>
-                    <th data-i18n="thShift">शिफ्ट</th>
-                    <th data-i18n="thMilkType">दूध प्रकार</th>
-                    <th data-i18n="thQtyL">मात्रा (Ltr)</th>
-                    <th data-i18n="thFat">फैट %</th>
-                    <th data-i18n="thSnf">SNF %</th>
-                    <th data-i18n="thRateL">दर (₹/Ltr)</th>
-                    <th data-i18n="thTotalAmt">कुल राशि (₹)</th>
-                    <th data-i18n="thPaidAmt">भुगतान राशि (₹)</th>
-                  </tr>
-                </thead>
-                <tbody id="stmtTableBody">
-                  <tr>
-                    <td colspan="9" style="text-align: center; color: #64748b; padding: 24px;">कृपया ऊपर से सदस्य और अवधि चुनें</td>
-                  </tr>
-                </tbody>
-                <tfoot id="stmtTableFoot"></tfoot>
-              </table>
-            </div>
-          </div>
-
-          <div style="padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; border-top: 1px solid var(--border);">
-            <div style="font-size: 0.85rem; color: #64748b;">
-              <span data-i18n="slipFooterNote">* यह पर्ची कंप्यूटर जनरेटेड है। किसी भी विसंगति पर डेयरी संचालक से संपर्क करें।</span>
-            </div>
-            <div style="text-align: center; border-top: 1px dashed #94a3b8; width: 180px; padding-top: 6px; font-size: 0.9rem; font-weight: 600;">
-              <span data-i18n="slipSignature">डेयरी संचालक हस्ताक्षर</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 6: REPORTS ================= -->
-      <section id="tab-reports" class="tab-pane">
-        <div class="sub-tabs no-print" id="reportModuleTabs">
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('milk')">🥛 1. Milk Purchase</button>
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('inhouse')">🏪 2. In-House Counter</button>
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('online')">🛒 3. Online &amp; Subscriptions</button>
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('accounts')">📒 4. Accounts &amp; Ledger</button>
-          <button type="button" class="sub-tab-btn active" onclick="setReportModule('all')">📊 5. Combined P&amp;L</button>
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('credit-os')">💳 6. Credit Buyer O/S (PDF)</button>
-          <button type="button" class="sub-tab-btn" onclick="setReportModule('ledger-date')">📚 7. Ledger Head &amp; Date-Wise</button>
-        </div>
-        <div class="card no-print">
-          <div class="card-header">
-            <h3><span>📈</span> <span data-i18n="reportsCardTitle">आवधिक रिपोर्ट्स (Weekly, Monthly, Yearly Analysis)</span></h3>
-            <div style="display: flex; gap: 10px; flex-wrap:wrap; align-items:center;">
-              <select id="reportModuleSelect" class="form-control" style="width: 210px;" onchange="setReportModule(this.value)">
-                <option value="all">📊 5. Combined P&amp;L (All)</option>
-                <option value="milk">🥛 1. Milk Purchase</option>
-                <option value="inhouse">🏪 2. In-House Counter</option>
-                <option value="online">🛒 3. Online &amp; Subscriptions</option>
-                <option value="accounts">📒 4. Accounts &amp; Ledger</option>
-                <option value="credit-os">💳 6. Credit Buyer O/S (Closing PDF)</option>
-                <option value="ledger-date">📚 7. Ledger Head &amp; Date-Wise</option>
-              </select>
-              <select id="reportPeriodSelect" class="form-control" style="width: 190px;" onchange="onReportPeriodChange()">
-                <option value="today">Today</option>
-                <option value="tomorrow">Tomorrow</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="7" data-i18n="optRep7">Last 7 Days (Weekly)</option>
-                <option value="30" selected data-i18n="optRep30">Last 30 Days (Monthly)</option>
-                <option value="365" data-i18n="optRep365">Last 365 Days (Yearly)</option>
-                <option value="all" data-i18n="optRepAll">All Time Data</option>
-                <option value="custom">Custom Date Range</option>
-              </select>
-              <input type="date" id="repCustomFrom" class="form-control" style="width:145px; display:none;" onchange="generatePeriodicReports()">
-              <input type="date" id="repCustomTo" class="form-control" style="width:145px; display:none;" onchange="generatePeriodicReports()">
-              <button class="btn btn-primary btn-sm" onclick="exportReportToCSV()" data-i18n="btnExportCsv">📥 CSV डाउनलोड करें</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div id="repMainKpiGrid" class="kpi-grid">
-              <div class="kpi-card" style="--card-accent: #3b82f6;">
-                <div class="kpi-label" data-i18n="repKpiMilk">कुल दूध संकलन</div>
-                <div class="kpi-val" id="repTotalLiters">0 L</div>
-                <div class="kpi-sub" id="repCowBuffRatio">गाय: 0L | भैंस: 0L</div>
-              </div>
-              <div class="kpi-card" style="--card-accent: #ef4444;">
-                <div class="kpi-label" data-i18n="repKpiCost">दूध खरीद खर्च</div>
-                <div class="kpi-val" id="repPurchaseCost">₹0</div>
-                <div class="kpi-sub"><span data-i18n="lblAvgRate">औसत दर:</span> <span id="repAvgRate">₹0/L</span></div>
-              </div>
-              <div class="kpi-card" style="--card-accent: #10b981;">
-                <div class="kpi-label" data-i18n="repKpiSales">उत्पाद व दूध बिक्री आय</div>
-                <div class="kpi-val" id="repSalesIncome">₹0</div>
-                <div class="kpi-sub"><span data-i18n="lblTotalBills">कुल बिक्री बिल:</span> <span id="repSalesCount">0</span></div>
-              </div>
-              <div class="kpi-card" style="--card-accent: #f59e0b;">
-                <div class="kpi-label" data-i18n="repKpiNet">नेट लाभ / स्थिति (Net Cashflow)</div>
-                <div class="kpi-val" id="repNetProfit">₹0</div>
-                <div class="kpi-sub" data-i18n="lblNetSub">बिक्री आय - दूध खरीद</div>
-              </div>
-            </div>
-
-            <!-- Detailed Breakdowns -->
-            <div id="repMainTablesGrid" class="rep-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-              <div class="card">
-                <div class="card-header">
-                  <h3><span>🥛</span> <span data-i18n="topSuppliersTitle">टॉप दूध आपूर्तिकर्ता (Top Suppliers)</span></h3>
-                </div>
-                <div class="card-body" style="padding: 0;">
-                  <div class="table-responsive">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th data-i18n="thMemberName">सदस्य नाम</th>
-                        <th data-i18n="thTotalQtyL">कुल मात्रा (Ltr)</th>
-                        <th data-i18n="thTotalPay">कुल भुगतान (₹)</th>
-                      </tr>
-                    </thead>
-                    <tbody id="repTopMembersTbody"></tbody>
-                  </table>
-                  </div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-header">
-                  <h3><span>🧀</span> <span data-i18n="prodWiseSalesTitle">उत्पादवार बिक्री आय (Productwise Sales)</span></h3>
-                </div>
-                <div class="card-body" style="padding: 0;">
-                  <div class="table-responsive">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th data-i18n="thProductName">उत्पाद नाम</th>
-                        <th data-i18n="thSoldQty">बिकी मात्रा</th>
-                        <th data-i18n="thTotalRev">कुल आय (₹)</th>
-                      </tr>
-                    </thead>
-                    <tbody id="repProductSalesTbody"></tbody>
-                  </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div id="repExtraModulePanel" style="margin-top: 20px; display: none;"></div>
-          </div>
-        </div>
-      </section>
-
-
-      <!-- ================= TAB 7: MILK RATE CALCULATOR ================= -->
-      <section id="tab-calculator" class="tab-pane">
-        <div class="card" style="max-width: 760px; margin: 0 auto;">
-          <div class="card-header">
-            <h3><span>🧮</span> <span data-i18n="calcCardTitle">दूध दर कैलकुलेटर (Milk Rate Calculator)</span></h3>
-            <span class="badge badge-green" data-i18n="calcSyncedBadge">● दूध खरीद से जुड़ा हुआ (Linked to Purchase)</span>
-          </div>
-          <div class="card-body">
-            <div class="seg-toggle" role="tablist">
-              <button type="button" id="calcTypeCowBtn" class="seg-btn active" onclick="setCalcMilkType('cow')" data-i18n="calcCowBtn">Cow Milk</button>
-              <button type="button" id="calcTypeBuffBtn" class="seg-btn" onclick="setCalcMilkType('buffalo')" data-i18n="calcBuffBtn">Buffalo Milk</button>
-            </div>
-
-            <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
-              <div class="form-group">
-                <label for="toolFatPct" data-i18n="lblFatPct">फैट प्रतिशत (Fat %)</label>
-                <input type="number" step="0.1" min="0" id="toolFatPct" class="form-control" value="4" oninput="updateCalculatorTool()">
-              </div>
-              <div class="form-group">
-                <label for="toolSnfPct" data-i18n="lblSnfPct">एस.एन.एफ (SNF %)</label>
-                <input type="number" step="0.1" min="0" id="toolSnfPct" class="form-control" value="8.5" oninput="updateCalculatorTool()">
-              </div>
-              <div class="form-group">
-                <label for="toolFatRate" data-i18n="lblFatRate">फैट दर (Fat Rate ₹)</label>
-                <input type="number" step="0.1" min="0" id="toolFatRate" class="form-control" value="6" oninput="saveAndRunCalculatorTool()">
-              </div>
-              <div class="form-group">
-                <label for="toolSnfRate" data-i18n="lblSnfRate">SNF दर (SNF Rate ₹)</label>
-                <input type="number" step="0.1" min="0" id="toolSnfRate" class="form-control" value="2" oninput="saveAndRunCalculatorTool()">
-              </div>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 18px;">
-              <label for="toolQtyLtr" data-i18n="lblCalcQty">दूध की मात्रा - लीटर (Milk Quantity Litre)</label>
-              <input type="number" step="0.1" min="0" id="toolQtyLtr" class="form-control" value="1" oninput="updateCalculatorTool()">
-            </div>
-
-            <div class="calc-result-panel">
+    <!-- 5. HOW IT WORKS + CONTACT FORM -->
+    <section id="how" class="white-sec reveal">
+      <div class="wrap split-grid">
+        <div>
+          <div class="eyebrow" data-i18n="how_eye">Kis Chiz Ke Liye Hai?</div>
+          <h2 style="font-size:clamp(22px,2.5vw,29px);font-weight:800;letter-spacing:-0.4px;margin-top:4px;" data-i18n="how_title">
+            Aapka poora dairy business, ek jagah
+          </h2>
+          <p style="font-size:13px;color:var(--muted);margin-top:4px;" data-i18n="how_sub">
+            Rural dairy centers se lekar city home-delivery brands tak ke liye built-in workflow.
+          </p>
+          <div class="use-list">
+            <div class="use-item">
+              <div class="use-ico" style="background:#dbeafe">🥛</div>
               <div>
-                <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;" data-i18n="lblTotalMilkAmt">कुल दूध राशि (Total Milk Amount)</div>
-                <div id="toolTotalAmount" style="font-size: 2rem; font-weight: 800; color: var(--secondary); margin: 4px 0;">₹41.00</div>
-                <div style="font-size: 0.88rem; color: var(--text-muted);" data-i18n="lblRatePerLitre">दर प्रति लीटर (Rate per litre)</div>
-              </div>
-              <div style="text-align: right;">
-                <div id="toolRatePerLitre" style="font-size: 1.25rem; font-weight: 800; color: var(--text);">₹41.00</div>
-                <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" onclick="applyCalcToPurchase()" data-i18n="btnUseInPurchase">
-                  📥 दूध खरीद में उपयोग करें (Use in Purchase)
-                </button>
+                <h4 data-i18n="use1_t">Milk Collection &amp; FAT/SNF</h4>
+                <p data-i18n="use1_d">Morning/evening shift entry, auto rate aur farmer slip.</p>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-
-      <!-- ================= TAB 8: SALES ITEMS MANAGEMENT ================= -->
-      <section id="tab-sales-items" class="tab-pane">
-        <!-- Category Add / Edit Card -->
-        <div class="card">
-          <div class="card-header">
-            <h3><span>🏷️</span> <span data-i18n="catMgrTitle">श्रेणी प्रबंधन (Category Add / Edit)</span></h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet(false)">🔄 <span data-i18n="btnSyncSalesItems">Sync Sales_Items</span></button>
-          </div>
-          <div class="card-body">
-            <form id="categoryForm" onsubmit="handleSaveCategory(event)" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
-              <input type="hidden" id="editCategoryOldName" value="">
-              <div class="form-group" style="flex: 1; min-width: 200px;">
-                <label for="categoryNameInput" data-i18n="lblCategoryName">श्रेणी का नाम (Category Name)</label>
-                <input type="text" id="categoryNameInput" class="form-control" data-i18n-placeholder="phCategoryName" placeholder="उदा. Ghee, Paneer, Sweets" required>
-              </div>
-              <button type="submit" id="saveCategoryBtn" class="btn btn-primary btn-sm" style="min-height: 40px;" data-i18n="btnAddCategory">+ श्रेणी जोड़ें (Add Category)</button>
-              <button type="button" id="cancelCategoryEditBtn" class="btn btn-outline btn-sm" style="display:none; min-height: 40px;" onclick="cancelCategoryEdit()" data-i18n="btnCancel">रद्द करें</button>
-            </form>
-            <div id="categoryChipsList" class="cat-chips"></div>
-          </div>
-        </div>
-
-        <!-- Add / Edit Sales Item Card -->
-        <div class="card">
-          <div class="card-header">
-            <h3><span>📦</span> <span id="salesItemFormTitle" data-i18n="salesItemFormAddTitle">नया बिक्री आइटम जोड़ें (Add / Edit Sales Item)</span></h3>
-          </div>
-          <div class="card-body">
-            <form id="salesItemForm" onsubmit="handleSaveSalesItem(event)">
-              <input type="hidden" id="editItemId" value="">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="itemNameInput" data-i18n="lblItemName">आइटम का नाम (Item Name)</label>
-                  <input type="text" id="itemNameInput" class="form-control" data-i18n-placeholder="phItemName" placeholder="उदा. Desi Cow Ghee" required>
-                </div>
-                <div class="form-group">
-                  <label for="itemCategorySelect" data-i18n="lblItemCategory">श्रेणी (Category)</label>
-                  <select id="itemCategorySelect" class="form-control" required></select>
-                </div>
-                <div class="form-group">
-                  <label for="itemUnitInput" data-i18n="lblItemUnit">इकाई / पैक (Unit / KG / ML)</label>
-                  <input type="text" id="itemUnitInput" class="form-control" data-i18n-placeholder="phItemUnit" placeholder="उदा. 500Ml, 500G, Kg, Ltr" required>
-                </div>
-                <div class="form-group">
-                  <label for="itemStockInput" data-i18n="lblItemQty">स्टॉक मात्रा (Stock Qty)</label>
-                  <input type="number" step="0.1" min="0" id="itemStockInput" class="form-control" value="0" placeholder="100">
-                </div>
-                <div class="form-group">
-                  <label for="itemRateInput" data-i18n="lblItemRate">विक्रय दर (Rate ₹)</label>
-                  <input type="number" step="0.01" min="0" id="itemRateInput" class="form-control" placeholder="0.00" required>
-                </div>
-                <div class="form-group">
-                  <label for="itemDescInput" data-i18n="lblItemDesc">विवरण (Description)</label>
-                  <input type="text" id="itemDescInput" class="form-control" data-i18n-placeholder="phItemDesc" placeholder="उदा. Pure A2 Cow Ghee 500ml jar">
-                </div>
-                <div class="form-group">
-                  <label for="itemImageInput">Image URL (Google Drive / Photos / Direct Link)</label>
-                  <div style="display:flex; gap:8px; align-items:center;">
-                    <input type="text" id="itemImageInput" class="form-control" placeholder="Paste Google Drive, Photos direct link, or URL..." oninput="updateSalesItemImgPreview()">
-                    <div id="itemImagePreviewBox" style="width:44px; height:44px; border-radius:8px; border:1px solid var(--border); background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; font-size:1.4rem;">🥛</div>
-                  </div>
-                  <small id="itemImageHint" style="color:#d97706; display:none; font-size:0.76rem; margin-top:2px;"></small>
-                </div>
-                <div class="form-group">
-                  <label for="itemInStockInput">Stock Status</label>
-                  <select id="itemInStockInput" class="form-control">
-                    <option value="true">In Stock (Available)</option>
-                    <option value="false">Out of Stock (Hidden/Disabled)</option>
-                  </select>
-                </div>
-              </div>
-              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button type="submit" id="saveItemBtn" class="btn btn-primary" data-i18n="btnSaveItem">💾 आइटम सेव करें (Save Item)</button>
-                <button type="button" id="cancelItemEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelSalesItemEdit()" data-i18n="btnCancel">रद्द करें</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Sales Items Table -->
-        <div class="card">
-          <div class="card-header">
-            <h3><span>📋</span> <span data-i18n="salesItemsTableTitle">बिक्री आइटम सूची (Sales_Items Table)</span></h3>
-            <input type="text" id="searchSalesItemInput" class="form-control" style="width: 240px; padding: 6px 12px;" data-i18n-placeholder="phSearchItem" placeholder="आइटम या श्रेणी खोजें..." oninput="renderSalesItemsTab()">
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thItemName">आइटम नाम (Item Name)</th>
-                    <th data-i18n="thCategory">श्रेणी (Category)</th>
-                    <th data-i18n="thUnit">इकाई (Unit)</th>
-                    <th data-i18n="thStockQty">स्टॉक (Qty)</th>
-                    <th data-i18n="thRate">दर (₹)</th>
-                    <th data-i18n="thDesc">विवरण (Description)</th>
-                    <th data-i18n="thAction">कार्रवाई</th>
-                  </tr>
-                </thead>
-                <tbody id="salesItemsTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 10: ONLINE ORDERS & DISPATCH ================= -->
-      <section id="tab-online-orders" class="tab-pane">
-        <div class="sub-tabs">
-          <button type="button" class="sub-tab-btn active" onclick="setOnlineSubTab('orders')">📦 All Online Orders</button>
-          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('delivery')">🚚 Delivery Boy View</button>
-          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('subscriptions')">📅 Today's Subscriptions</button>
-          <button type="button" class="sub-tab-btn" onclick="setOnlineSubTab('buyers')">👥 Buyers &amp; Monthly Khata</button>
-          <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="pullFromGoogleSheet(false)">🔄 Sync Orders</button>
-        </div>
-
-        <div id="onlineOrdersPanel">
-          <div id="riderCashDepositsCard" class="card" style="margin-bottom:16px; border:1px solid #fcd34d;">
-            <div class="card-header" style="background:#fffbeb;">
-              <h3><span>💵</span> <span>Rider Counter Cash Deposits (Verify → Admin Cash)</span></h3>
-              <a href="delivery/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">🛵 Open Rider Portal (/delivery)</a>
-            </div>
-            <div class="card-body">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Deposit ID</th>
-                      <th>Date / Time</th>
-                      <th>Delivery Boy</th>
-                      <th>Amount</th>
-                      <th>Note</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="riderCashDepositsTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🛒</span> <span id="onlineOrdersHeading">Online Portal Orders (shop.html)</span></h3>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <select id="deliveryBoyFilter" class="form-control" style="width: 165px;" onchange="renderOnlineOrdersTab()">
-                  <option value="all">All Delivery Boys</option>
-                </select>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="openRouteSheetModal()">🚚 Route Delivery Sheet</button>
-                <select id="onlineCityFilter" class="form-control" style="width: 155px;" onchange="renderOnlineOrdersTab()">
-                  <option value="all">🏙️ All Cities</option>
-                  <option value="Bhubaneswar">Bhubaneswar</option>
-                  <option value="Cuttack">Cuttack</option>
-                  <option value="Rourkela">Rourkela</option>
-                  <option value="Sambalpur">Sambalpur</option>
-                  <option value="Puri">Puri</option>
-                </select>
-                <select id="deliverySlotFilter" class="form-control" style="width: 160px;" onchange="renderOnlineOrdersTab()">
-                  <option value="all">All Slots</option>
-                  <option value="Morning">Morning Slot</option>
-                  <option value="Evening">Evening Slot</option>
-                </select>
-                <select id="onlineStatusFilter" class="form-control" style="width: 180px;" onchange="renderOnlineOrdersTab()">
-                <option value="all">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Confirmed">Confirmed</option>
-                <option value="Out for Delivery">Out for Delivery</option>
-                <option value="Delivered">Delivered</option>
-                <option value="Cancelled">Cancelled</option>
-              </select>
-              </div>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Order ID &amp; Date</th>
-                      <th>Buyer &amp; Phone</th>
-                      <th>Items</th>
-                      <th>Slot &amp; Payment</th>
-                      <th>Address / GPS</th>
-                      <th>Total (₹)</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="onlineOrdersTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="onlineSubscriptionsPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📅</span> <span>Daily Milk Subscriptions &amp; Today's Dispatch</span></h3>
-              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <span class="badge badge-blue" id="subDispatchSummaryBadge">0 Active</span>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="generateTodaysSubscriptionDispatch()">⚡ Generate Today's Dispatch</button>
-              </div>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Sub ID</th>
-                      <th>Buyer &amp; Phone</th>
-                      <th>Product &amp; Qty</th>
-                      <th>Frequency &amp; Slot</th>
-                      <th>Address / GPS</th>
-                      <th>Today Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="onlineSubsTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="onlineBuyersPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>👥</span> <span>Registered Buyers &amp; Monthly Khata Approval</span></h3>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Buyer ID</th>
-                      <th>Name &amp; Phone</th>
-                      <th>Allow Monthly Khata</th>
-                      <th>Khata Billed</th>
-                      <th>Khata Paid</th>
-                      <th>Balance Due</th>
-                      <th>Record Payment</th>
-                    </tr>
-                  </thead>
-                  <tbody id="onlineBuyersTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 11: ACCOUNTS & JOURNAL ================= -->
-      <section id="tab-accounts" class="tab-pane">
-        <div class="kpi-grid" id="accountBalancesGrid"></div>
-
-        <div class="sub-tabs">
-          <button type="button" class="sub-tab-btn active" onclick="setAccountsSubTab('vouchers')">📝 Journal Vouchers (Dr./Cr.)</button>
-          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('wallets')">🏦 Cash / Bank / Wallet Master</button>
-          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('ledgers')">📚 Ledger Heads (Assets/Liabilities)</button>
-          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('credit-buyers')">💳 Credit Buyers (Khata Received)</button>
-          <button type="button" class="sub-tab-btn" onclick="setAccountsSubTab('cod-collection')">💵 COD Collection</button>
-        </div>
-
-        <!-- Vouchers Sub-tab -->
-        <div id="accVouchersPanel">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📝</span> <span id="voucherFormTitle">New Journal Entry (Expense Dr. / Receipt Cr. / Contra)</span></h3>
-            </div>
-            <div class="card-body">
-              <form id="journalVoucherForm" onsubmit="handleSaveJournalEntry(event)">
-                <input type="hidden" id="editVoucherId" value="">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="vDate">Date</label>
-                    <input type="date" id="vDate" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="vType">Entry Type</label>
-                    <select id="vType" class="form-control" onchange="populateVoucherDropdowns()" required>
-                      <option value="Expense">💸 Expense / Payment (Dr.)</option>
-                      <option value="Receipt">💰 Receipt / Income (Cr.)</option>
-                      <option value="Contra">🔄 Contra / Transfer</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="vLedger" id="vLedgerLabel">Ledger Head (Expense/Income)</label>
-                    <select id="vLedger" class="form-control" onchange="onVoucherLedgerChange()" required></select>
-                  </div>
-                  <div class="form-group" id="vStaffGroup" style="display:none;">
-                    <label for="vStaffSelect">Staff / Employee (Sub-Ledger)</label>
-                    <select id="vStaffSelect" class="form-control" onchange="onVoucherStaffChange()"></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="vAccount" id="vAccountLabel">Payment Mode (Cash/Bank/Wallet)</label>
-                    <select id="vAccount" class="form-control" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="vAmount">Amount (₹)</label>
-                    <input type="number" step="0.01" min="0.01" id="vAmount" class="form-control" placeholder="0.00" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="vParty">Party / Reference</label>
-                    <input type="text" id="vParty" class="form-control" placeholder="e.g. Petrol Pump / Staff">
-                  </div>
-                  <div class="form-group">
-                    <label for="vNarration">Narration / Note</label>
-                    <input type="text" id="vNarration" class="form-control" placeholder="Details...">
-                  </div>
-                </div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                  <button type="submit" id="saveVoucherBtn" class="btn btn-primary">💾 Save Journal Entry</button>
-                  <button type="button" id="cancelVoucherEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelVoucherEdit()">Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📜</span> <span>Journal Register</span></h3>
-              <input type="text" id="searchVoucherInput" class="form-control" style="width:220px;" placeholder="Search ledger, party..." oninput="renderAccountsTab()">
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Voucher</th>
-                      <th>Type</th>
-                      <th>Ledger / To A/c</th>
-                      <th>Cash / Bank / Wallet</th>
-                      <th>Amount (₹)</th>
-                      <th>Party &amp; Narration</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="journalEntriesTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Cash / Bank / Wallet Master Sub-tab -->
-        <div id="accWalletsPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🏦</span> <span id="walletFormTitle">Add / Edit Cash, Bank Account or Wallet</span></h3>
-            </div>
-            <div class="card-body">
-              <form id="walletAccountForm" onsubmit="handleSaveAccountMaster(event)">
-                <input type="hidden" id="editAccountMasterId" value="">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="accMasterName">Account Name</label>
-                    <input type="text" id="accMasterName" class="form-control" placeholder="e.g. SBI Current / PhonePe Wallet" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="accMasterType">Account Type</label>
-                    <select id="accMasterType" class="form-control" required>
-                      <option value="Cash">Cash</option>
-                      <option value="Bank">Bank Account</option>
-                      <option value="Wallet">Digital Wallet (UPI/Paytm)</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="accMasterNo">Account No / UPI ID (Optional)</label>
-                    <input type="text" id="accMasterNo" class="form-control" placeholder="e.g. A/c 1234 or dairy@upi">
-                  </div>
-                  <div class="form-group">
-                    <label for="accMasterOpening">Opening Balance (₹)</label>
-                    <input type="number" step="0.01" id="accMasterOpening" class="form-control" value="0" required>
-                  </div>
-                </div>
-                <div style="display:flex; gap:10px;">
-                  <button type="submit" id="saveAccountMasterBtn" class="btn btn-primary">💾 Save Account</button>
-                  <button type="button" id="cancelAccountMasterBtn" class="btn btn-outline" style="display:none;" onclick="cancelAccountMasterEdit()">Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr><th>Account Name</th><th>Type</th><th>A/c / UPI</th><th>Opening (₹)</th><th>Closing Balance (₹)</th><th>Action</th></tr>
-                  </thead>
-                  <tbody id="accountsMasterTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Ledger Heads Sub-tab -->
-        <div id="accLedgersPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📚</span> <span id="ledgerFormTitle">Add / Edit Ledger Head (Assets, Liabilities, Income, Expenses)</span></h3>
-            </div>
-            <div class="card-body">
-              <form id="ledgerHeadForm" onsubmit="handleSaveLedgerHead(event)">
-                <input type="hidden" id="editLedgerHeadId" value="">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="lhName">Ledger Head Name</label>
-                    <input type="text" id="lhName" class="form-control" placeholder="e.g. Delivery Petrol / Cattle Feed" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="lhGroup">Accounting Group</label>
-                    <select id="lhGroup" class="form-control" required>
-                      <option value="Expenses">Expenses</option>
-                      <option value="Income">Income</option>
-                      <option value="Assets">Assets</option>
-                      <option value="Liabilities">Liabilities</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="lhOpening">Opening Balance (₹)</label>
-                    <input type="number" step="0.01" id="lhOpening" class="form-control" value="0" required>
-                  </div>
-                </div>
-                <div style="display:flex; gap:10px;">
-                  <button type="submit" id="saveLedgerHeadBtn" class="btn btn-primary">💾 Save Ledger Head</button>
-                  <button type="button" id="cancelLedgerHeadBtn" class="btn btn-outline" style="display:none;" onclick="cancelLedgerHeadEdit()">Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr><th>Ledger Head</th><th>Group</th><th>Opening (₹)</th><th>Net Dr/Cr Activity (₹)</th><th>Action</th></tr>
-                  </thead>
-                  <tbody id="ledgerHeadsTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Credit Buyers (Khata Received) Sub-tab -->
-        <div id="accCreditBuyersPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>💳</span> <span>Receive Credit Buyer Payment (Adjust Credit Balance &amp; Sync Journal)</span></h3>
-            </div>
-            <div class="card-body">
-              <form id="creditRecoveryForm" onsubmit="handleSaveCreditBuyerReceipt(event)">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="cbSearchInput">🔍 Search Buyer (ID, Name, Phone)</label>
-                    <input type="text" id="cbSearchInput" class="form-control" placeholder="Type BUY-..., Name, or Phone..." oninput="renderCreditBuyersPanel()">
-                  </div>
-                  <div class="form-group">
-                    <label for="cbBuyerSelect">Select Credit Buyer</label>
-                    <select id="cbBuyerSelect" class="form-control" onchange="onCreditBuyerSelectChange()" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="cbAmount">Received Amount (₹)</label>
-                    <input type="number" step="0.01" min="0.01" id="cbAmount" class="form-control" placeholder="0.00" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="cbDate">Receipt Date</label>
-                    <input type="date" id="cbDate" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="cbAccountSelect">Received In (Cash / Bank / Wallet)</label>
-                    <select id="cbAccountSelect" class="form-control" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="cbNote">Note / Ref (Optional)</label>
-                    <input type="text" id="cbNote" class="form-control" placeholder="e.g. UPI Ref / Cash received">
-                  </div>
-                </div>
-                <button type="submit" class="btn btn-secondary">💰 Save Credit Receipt &amp; Sync Journal</button>
-              </form>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📋</span> <span>Credit Buyers &amp; Khata Ledger Summary</span></h3>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Buyer ID</th>
-                      <th>Name &amp; Phone</th>
-                      <th>In-House Credit (₹)</th>
-                      <th>Online Khata (₹)</th>
-                      <th>Total Credit (₹)</th>
-                      <th>Paid / Received (₹)</th>
-                      <th>Balance Due (₹)</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="creditBuyersSummaryTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- V31.24.4 COD Collection Receivables (Sundry Debtors -> LH-COD-RECV) -->
-        <div id="accCodCollectionPanel" style="display:none;">
-          <div class="kpi-grid" id="codCollectionKpiGrid" style="margin-bottom:14px;"></div>
-          <div class="card" style="margin-bottom:14px;">
-            <div class="card-header">
-              <h3><span>🛵</span> <span>Rider-Wise COD Collection Receivables (Parent: LH-SNDBT → LH-COD-RECV)</span></h3>
-            </div>
-            <div class="card-body">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>COD Sub-Ledger</th>
-                      <th>Rider Name</th>
-                      <th>Orders</th>
-                      <th>Collected COD (Dr)</th>
-                      <th>Pending Verify</th>
-                      <th>Verified Cash (Cr)</th>
-                      <th>Balance Due</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="codRiderSummaryTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🧾</span> <span>Deposit Requests &amp; Order Breakdown (Verify → ACC-CASH Dr / LH-COD-RECV Cr)</span></h3>
-            </div>
-            <div class="card-body">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Deposit ID</th>
-                      <th>Date / Time</th>
-                      <th>Rider &amp; Sub-Ledger</th>
-                      <th>Order IDs</th>
-                      <th>Amount (₹)</th>
-                      <th>Note</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="codDepositsAdminTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 12: HRM & PAYROLL (MODULAR) ================= -->
-      <section id="tab-hrm" class="tab-pane">
-        <div class="kpi-grid">
-          <div class="kpi-card" style="--card-accent: #3b82f6;">
-            <div class="kpi-label">Active / Total Staff</div>
-            <div class="kpi-val" id="hrmKpiStaffCount">0 / 0</div>
-            <div class="kpi-sub">Registered dairy employees</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #10b981;">
-            <div class="kpi-label">Today Present</div>
-            <div class="kpi-val" id="hrmKpiTodayPresent">0</div>
-            <div class="kpi-sub">Marked Present / Half-Day</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #f59e0b;">
-            <div class="kpi-label">Pending Staff Advance</div>
-            <div class="kpi-val" id="hrmKpiPendingAdv">₹0</div>
-            <div class="kpi-sub">To deduct in payroll</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #8b5cf6;">
-            <div class="kpi-label">This Month Salary Paid</div>
-            <div class="kpi-val" id="hrmKpiMonthPaid">₹0</div>
-            <div class="kpi-sub">Synced with Accounts &amp; Journal</div>
-          </div>
-        </div>
-
-        <div class="sub-tabs no-print" id="hrmSubTabs">
-          <button type="button" class="sub-tab-btn active" onclick="setHrmSubTab('staff')">👥 Staff Directory (Add / Edit)</button>
-          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('attendance')">📅 Daily Attendance &amp; OT</button>
-          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('advance')">💸 Staff Advance / Udhaar</button>
-          <button type="button" class="sub-tab-btn" onclick="setHrmSubTab('payroll')">🧾 Monthly Payroll &amp; Salary Slip</button>
-        </div>
-
-        <!-- HRM Sub-Tab 1: Staff Directory -->
-        <div id="hrmPanel-staff">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>👥</span> <span id="hrmStaffFormTitle">Add / Edit Staff Member</span></h3>
-            </div>
-            <div class="card-body">
-              <form id="hrmStaffForm" onsubmit="handleSaveHrmStaff(event)">
-                <input type="hidden" id="hrmEditStaffOldId" value="">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="hrmStaffId">Staff ID</label>
-                    <input type="text" id="hrmStaffId" class="form-control" placeholder="EMP-101" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffName">Full Name</label>
-                    <input type="text" id="hrmStaffName" class="form-control" placeholder="e.g. Rakesh Verma" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffPhone">Mobile Number</label>
-                    <input type="tel" id="hrmStaffPhone" class="form-control" placeholder="e.g. 9876543210" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffRole">Role / Designation</label>
-                    <select id="hrmStaffRole" class="form-control">
-                      <option value="Delivery Boy">Delivery Boy</option>
-                      <option value="Milk Collector">Milk Collector</option>
-                      <option value="Plant Helper">Plant Helper</option>
-                      <option value="Manager">Manager</option>
-                      <option value="Accountant">Accountant</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffShift">Shift</label>
-                    <select id="hrmStaffShift" class="form-control">
-                      <option value="Full Day">Full Day</option>
-                      <option value="Morning">Morning</option>
-                      <option value="Evening">Evening</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffSalaryType">Salary Type</label>
-                    <select id="hrmStaffSalaryType" class="form-control">
-                      <option value="Monthly Fixed">Monthly Fixed</option>
-                      <option value="Daily Wage">Daily Wage</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffSalary">Basic Salary / Daily Rate (₹)</label>
-                    <input type="number" step="1" min="0" id="hrmStaffSalary" class="form-control" placeholder="e.g. 12000" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffJoinDate">Joining Date</label>
-                    <input type="date" id="hrmStaffJoinDate" class="form-control">
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffBank">Bank A/c or UPI ID</label>
-                    <input type="text" id="hrmStaffBank" class="form-control" placeholder="e.g. SBI 1234 / rakesh@upi">
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffHub">Assigned City / Hub (Service_Locations)</label>
-                    <select id="hrmStaffHub" class="form-control" onchange="onHrmStaffHubChange()">
-                      <option value="">-- Select City / Hub --</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffRoute">Assigned Area / Route (Service_Locations)</label>
-                    <select id="hrmStaffRoute" class="form-control">
-                      <option value="All">All Areas</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffPin">Rider Login PIN (4-Digit)</label>
-                    <input type="text" id="hrmStaffPin" class="form-control" maxlength="4" inputmode="numeric" placeholder="e.g. 1234">
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmStaffStatus">Status</label>
-                    <select id="hrmStaffStatus" class="form-control">
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- PF / ESIC Statutory Deductions -->
-                <div class="hrm-statutory-box">
-                  <div class="hrm-statutory-title">🏛️ PF &amp; ESIC Statutory Settings (Optional Per-Staff)</div>
-                  <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:10px;">
-                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
-                      <input type="checkbox" id="hrmPfApplicable" onchange="toggleHrmPfEsicInputs()"> PF Applicable
-                    </label>
-                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
-                      <input type="checkbox" id="hrmEsicApplicable" onchange="toggleHrmPfEsicInputs()"> ESIC Applicable
-                    </label>
-                  </div>
-                  <div id="hrmPfFields" class="form-grid" style="display:none; margin-bottom:10px;">
-                    <div class="form-group">
-                      <label for="hrmPfPct">Employee PF Deduction (%)</label>
-                      <input type="number" step="0.1" min="0" max="50" id="hrmPfPct" class="form-control" value="12">
-                    </div>
-                    <div class="form-group">
-                      <label for="hrmUanNo">UAN Number (Optional)</label>
-                      <input type="text" id="hrmUanNo" class="form-control" placeholder="e.g. 100123456789">
-                    </div>
-                  </div>
-                  <div id="hrmEsicFields" class="form-grid" style="display:none; margin-bottom:0;">
-                    <div class="form-group">
-                      <label for="hrmEsicPct">Employee ESIC Deduction (%)</label>
-                      <input type="number" step="0.05" min="0" max="20" id="hrmEsicPct" class="form-control" value="0.75">
-                    </div>
-                    <div class="form-group">
-                      <label for="hrmEsicNo">ESIC IP Number (Optional)</label>
-                      <input type="text" id="hrmEsicNo" class="form-control" placeholder="e.g. 3100123456">
-                    </div>
-                  </div>
-                </div>
-
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                  <button type="submit" id="hrmSaveStaffBtn" class="btn btn-primary">➕ Save Staff Member</button>
-                  <button type="button" id="hrmCancelStaffBtn" class="btn btn-outline" style="display:none;" onclick="cancelHrmStaffEdit()">Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📋</span> <span>Staff Directory</span></h3>
-              <input type="text" id="hrmStaffSearch" class="form-control" style="width:240px; padding:6px 12px;" placeholder="Search ID, Name, Role, Route..." oninput="renderHrmTab()">
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Name &amp; Phone</th>
-                      <th>Role &amp; Shift</th>
-                      <th>Salary</th>
-                      <th>PF / ESIC</th>
-                      <th>Route</th>
-                      <th>Bank / UPI</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmStaffTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- HRM Sub-Tab 2: Daily Attendance & Overtime -->
-        <div id="hrmPanel-attendance" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📅</span> <span>Daily Attendance &amp; Overtime</span></h3>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <input type="date" id="hrmAttDate" class="form-control" style="width:160px;" onchange="renderHrmTab()">
-                <button type="button" class="btn btn-outline btn-sm" onclick="markAllHrmPresent()">✅ Mark All Present</button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="saveDayAttendance()">💾 Save Day Attendance</button>
-              </div>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Staff Member</th>
-                      <th>Shift</th>
-                      <th>Attendance (P / HD / A / PL)</th>
-                      <th>Overtime (Hrs)</th>
-                      <th>Note</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmAttDailyTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📊</span> <span>Monthly Attendance Summary</span></h3>
-              <input type="month" id="hrmAttSummaryMonth" class="form-control" style="width:170px;" onchange="renderHrmTab()">
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Staff Member</th>
-                      <th>Present (P)</th>
-                      <th>Half-Day (HD)</th>
-                      <th>Absent (A)</th>
-                      <th>Paid Leave (PL)</th>
-                      <th>Payable Days</th>
-                      <th>Total OT (Hrs)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmAttSummaryTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- HRM Sub-Tab 3: Staff Advance / Udhaar -->
-        <div id="hrmPanel-advance" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>💸</span> <span>Give Staff Advance / Udhaar (Auto-Syncs with Accounts)</span></h3>
-            </div>
-            <div class="card-body">
-              <form onsubmit="handleSaveHrmAdvance(event)">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="hrmAdvDate">Date</label>
-                    <input type="date" id="hrmAdvDate" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmAdvStaffSelect">Select Staff Member</label>
-                    <select id="hrmAdvStaffSelect" class="form-control" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmAdvAmount">Advance Amount (₹)</label>
-                    <input type="number" step="1" min="1" id="hrmAdvAmount" class="form-control" placeholder="e.g. 2000" required>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmAdvAccount">Payment Mode (Cash/Bank/Wallet)</label>
-                    <select id="hrmAdvAccount" class="form-control" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="hrmAdvNote">Note (Optional)</label>
-                    <input type="text" id="hrmAdvNote" class="form-control" placeholder="e.g. Medical / Personal">
-                  </div>
-                </div>
-                <button type="submit" class="btn btn-primary">💸 Save Advance &amp; Sync Journal</button>
-              </form>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📋</span> <span>Staff Advance Register</span></h3>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Staff Member</th>
-                      <th>Payment Mode</th>
-                      <th>Amount (₹)</th>
-                      <th>Note</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmAdvTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- HRM Sub-Tab 4: Monthly Payroll & Salary Slip -->
-        <div id="hrmPanel-payroll" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🧾</span> <span>Monthly Payroll &amp; PF/ESIC Salary Calculation</span></h3>
-              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                <label style="font-size:0.82rem;font-weight:700;">Month:</label>
-                <input type="month" id="hrmPayMonth" class="form-control" style="width:165px;" onchange="renderHrmTab()">
-                <label style="font-size:0.82rem;font-weight:700;">OT ₹/Hr:</label>
-                <input type="number" step="5" min="0" id="hrmOtRateInput" class="form-control" style="width:85px;" value="50" oninput="renderHrmTab()">
-                <label style="font-size:0.82rem;font-weight:700;">Pay Mode:</label>
-                <select id="hrmPayAccountSelect" class="form-control" style="width:190px;"></select>
-              </div>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Staff Member</th>
-                      <th>Payable Days</th>
-                      <th>Earned + OT</th>
-                      <th>Bonus (₹)</th>
-                      <th>PF (₹)</th>
-                      <th>ESIC (₹)</th>
-                      <th>Adv Deduct (₹)</th>
-                      <th>Net Payable</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmPayrollCalcTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📜</span> <span>Paid Salary Register &amp; Slips</span></h3>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Month / Date</th>
-                      <th>Staff Member</th>
-                      <th>Gross (₹)</th>
-                      <th>PF / ESIC</th>
-                      <th>Adv Deducted</th>
-                      <th>Net Paid (₹)</th>
-                      <th>Payment Mode</th>
-                      <th>Slip / Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hrmPayrollHistTbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-      <!-- ================= TAB 13: HELP & SUPPORT (MODULAR) ================= -->
-      <section id="tab-support" class="tab-pane">
-        <div class="kpi-grid">
-          <div class="kpi-card" style="--card-accent: #f59e0b;">
-            <div class="kpi-label">Open / Awaiting Reply</div>
-            <div class="kpi-value" id="supKpiOpen">0</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #10b981;">
-            <div class="kpi-label">Replied (12h Auto-Close)</div>
-            <div class="kpi-value" id="supKpiReplied">0</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #64748b;">
-            <div class="kpi-label">Closed / Resolved</div>
-            <div class="kpi-value" id="supKpiClosed">0</div>
-          </div>
-          <div class="kpi-card" style="--card-accent: #8b5cf6;">
-            <div class="kpi-label">Avg Buyer Rating</div>
-            <div class="kpi-value" id="supKpiRating">—</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title"><span>🎧</span> <span>Customer Helpdesk &amp; Support Tickets</span></h3>
-          </div>
-          <div class="card-body">
-            <div class="support-filter-bar">
-              <div class="support-filter-pills" id="supportFilterPills">
-                <button type="button" class="sup-pill active" onclick="setSupportFilter('All')">All Tickets</button>
-                <button type="button" class="sup-pill" onclick="setSupportFilter('Open')">🟡 Open</button>
-                <button type="button" class="sup-pill" onclick="setSupportFilter('Replied')">🟢 Replied (12h)</button>
-                <button type="button" class="sup-pill" onclick="setSupportFilter('Closed')">⚫ Closed</button>
-              </div>
-              <input type="text" id="supSearchInput" class="form-control" style="max-width:300px;" placeholder="Search Ticket ID, Buyer, Order ID..." oninput="renderSupportTab()">
-            </div>
-
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Ticket &amp; Updated</th>
-                    <th>Buyer</th>
-                    <th>Order / Sub</th>
-                    <th>Subject &amp; Issue</th>
-                    <th>Status / Timer</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="supportTicketsTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 9: SETTINGS (ADMIN PASSCODE MANAGEMENT) ================= -->
-      <section id="tab-settings" class="tab-pane">
-        <div class="sub-tabs" id="settingsSubTabs">
-          <button type="button" class="sub-tab-btn active" onclick="setSettingsSubTab('admin')">🔐 Admin &amp; Passcode Settings</button>
-          <button type="button" class="sub-tab-btn" onclick="setSettingsSubTab('shop')">🏪 Shop Settings (Header, Footer &amp; Policies)</button>
-          <button type="button" class="sub-tab-btn" onclick="setSettingsSubTab('branding')">🎨 Admin Branding (Add / Update)</button>
-        </div>
-        <div id="settingsAdminPanel">
-        <div class="card">
-          <div class="card-header">
-            <h3><span>🔐</span> <span id="adminFormTitle" data-i18n="adminMgrTitle">Admin Passcode Management (Add / Edit)</span></h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="lockAppNow()">🔒 <span data-i18n="btnLockNow">Lock App Now</span></button>
-          </div>
-          <div class="card-body">
-            <div class="idle-lock-bar" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; margin-bottom:16px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+            <div class="use-item">
+              <div class="use-ico" style="background:#dcfce7">🛒</div>
               <div>
-                <div style="font-weight:700; font-size:0.92rem; color:var(--text);">⏱️ Idle Auto-Lock (Inactivity Timeout)</div>
-                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Automatically locks Admin ERP if there is no click, scroll, or keypress (sleep &amp; tab-switch proof, with 30s warning).</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <select id="adminIdleLockMinutes" class="form-control" style="width:auto; min-width:170px; padding:7px 10px; font-weight:600;" onchange="handleIdleLockMinutesChange(this.value)" aria-label="Idle Auto-Lock Timeout">
-                  <option value="0">Off (Disabled)</option>
-                  <option value="5">5 Minutes</option>
-                  <option value="10" selected>10 Minutes (Default)</option>
-                  <option value="15">15 Minutes</option>
-                  <option value="30">30 Minutes</option>
-                </select>
+                <h4 data-i18n="use2_t">Buyer Shop &amp; Subscriptions</h4>
+                <p data-i18n="use2_d">Customers ke liye daily doodh, ghee aur online UPI store.</p>
               </div>
             </div>
-            <form id="adminPasscodeForm" onsubmit="handleSaveAdminPasscode(event)">
-              <input type="hidden" id="editAdminId" value="">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="adminNameInput" data-i18n="lblAdminName">Admin Name</label>
-                  <input type="text" id="adminNameInput" class="form-control" data-i18n-placeholder="phAdminName" placeholder="e.g. Rajesh Kumar" required>
-                </div>
-                <div class="form-group">
-                  <label for="adminRoleInput" data-i18n="lblAdminRole">Role</label>
-                  <select id="adminRoleInput" class="form-control" required>
-                    <option value="Owner / Admin">Owner / Admin</option>
-                    <option value="Manager">Manager</option>
-                    <option value="Operator">Operator</option>
-                    <option value="Accountant">Accountant</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="adminPasscodeInput" data-i18n="lblAdminPasscode">Strong Passcode (8+ chars: Letter + Number + Symbol)</label>
-                  <div class="passcode-input-wrap" style="margin:0;">
-                    <input type="password" id="adminPasscodeInput" class="form-control" style="padding-right:42px;" inputmode="text" minlength="8" maxlength="32" placeholder="e.g. Strong@1234" autocomplete="new-password" required>
-                    <button type="button" id="toggleAdminPassBtn" class="passcode-eye-btn" onclick="togglePasscodeVisibility('adminPasscodeInput', this)" title="Show / Hide Passcode" aria-label="Show or hide passcode">👁️</button>
-                  </div>
-                  <small style="color:var(--text-muted); font-size:0.75rem;">Stored securely as SHA-256 hash only (never plaintext). 5 wrong tries = 15-min lock.</small>
-                </div>
+            <div class="use-item">
+              <div class="use-ico" style="background:#ffedd5">🛵</div>
+              <div>
+                <h4 data-i18n="use3_t">Rider Routing &amp; COD Ledger</h4>
+                <p data-i18n="use3_d">Delivery boy status updates aur daily cash deposit hisaab.</p>
               </div>
-              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button type="submit" id="saveAdminBtn" class="btn btn-primary" data-i18n="btnSaveAdmin">💾 Save Passcode</button>
-                <button type="button" id="cancelAdminEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAdminEdit()" data-i18n="btnCancel">Cancel</button>
+            </div>
+            <div class="use-item">
+              <div class="use-ico" style="background:#f1f5f9">📊</div>
+              <div>
+                <h4 data-i18n="use4_t">Accounting, GST &amp; Payouts</h4>
+                <p data-i18n="use4_d">Khata ledger, expense reports aur 10-day farmer bills.</p>
               </div>
-            </form>
+            </div>
+          </div>
+          <div class="steps-strip">
+            <span>1. Demo Book</span><span>→</span><span>2. Setup &amp; Sheet Link</span><span>→</span><span>3. Go Live</span>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3><span>🛡️</span> <span data-i18n="adminListTitle">Registered Admin Passcodes</span></h3>
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="thAdminName">Admin Name</th>
-                    <th data-i18n="thRole">Role</th>
-                    <th data-i18n="thPasscode">Passcode</th>
-                    <th data-i18n="thAction">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="adminPasscodesTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top: 18px;">
-          <div class="card-header">
-            <h3><span>🛡️</span> <span>Security Audit Log (Admin &amp; Rider Logins)</span></h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="loadSecurityAuditLog()">🔄 Refresh Log</button>
-          </div>
-          <div class="card-body">
-            <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Timestamp</th>
-                    <th>Role</th>
-                    <th>Actor ID</th>
-                    <th>Name</th>
-                    <th>Action</th>
-                    <th>Status</th>
-                    <th>Detail</th>
-                  </tr>
-                </thead>
-                <tbody id="securityAuditLogTbody">
-                  <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:18px;">Click 🔄 Refresh Log to load recent Admin &amp; Rider security events from Google Sheet.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-        </div><!-- end #settingsAdminPanel -->
-
-        <div id="settingsShopPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🏪</span> <span>Shop Settings — Header, Footer, Policies &amp; Legal (shop.html)</span></h3>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
-            </div>
-            <div class="card-body">
-              <h4 style="margin-bottom:10px; color:var(--primary);">1. Header &amp; Store Branding</h4>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="sfDairyName">Dairy / Store Name</label>
-                  <input type="text" id="sfDairyName" class="form-control" placeholder="Dairy Mitra Fresh">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeaderTagline">Header Tagline / Subtitle</label>
-                  <input type="text" id="sfHeaderTagline" class="form-control" placeholder="100% Pure Farm Fresh Dairy">
-                </div>
-                <div class="form-group">
-                  <label for="sfLogoUrl">Logo Image URL (or leave blank for 🥛)</label>
-                  <input type="url" id="sfLogoUrl" class="form-control" placeholder="https://.../logo.png">
-                </div>
-                <div class="form-group">
-                  <label for="sfAnnouncement">Top Announcement Bar</label>
-                  <input type="text" id="sfAnnouncement" class="form-control" placeholder="Fresh Farm Milk Delivered Daily!">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeroTitle">Hero Banner Headline</label>
-                  <input type="text" id="sfHeroTitle" class="form-control" placeholder="Pure Farm-Fresh A2 Milk">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeroSubtitle">Hero Banner Subtitle</label>
-                  <input type="text" id="sfHeroSubtitle" class="form-control" placeholder="From free-grazing Gir cows straight to your glass every morning.">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeroImg1">Slide 1 Image URL (Blank = Milk Pour)</label>
-                  <input type="text" id="sfHeroImg1" class="form-control" placeholder="images/hero-milk-pour.jpg">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeroImg2">Slide 2 Image URL (Blank = Gir Cows)</label>
-                  <input type="text" id="sfHeroImg2" class="form-control" placeholder="images/gir-cows-grazing.jpg">
-                </div>
-                <div class="form-group">
-                  <label for="sfHeroImg3">Slide 3 Image URL (Blank = Evening Return)</label>
-                  <input type="text" id="sfHeroImg3" class="form-control" placeholder="images/evening-cows-return.jpg">
-                </div>
+        <!-- Contact / Request Demo Card -->
+        <div class="form-card" id="contact">
+          <h3 data-i18n="form_title">Contact Us / Request Free Demo</h3>
+          <p data-i18n="form_sub">Form bharein — aapki inquiry seedha Owner Admin Leads Inbox mein save hogi.</p>
+          <form id="leadForm" onsubmit="submitLead(event)">
+            <div class="form-row">
+              <div class="field">
+                <label for="fName" data-i18n="lbl_name">Name *</label>
+                <input id="fName" class="input" type="text" placeholder="Aapka naam" required />
               </div>
-
-              <h4 style="margin:18px 0 10px; color:var(--primary);">2. Footer, Contact Us, Map &amp; Licenses (FSSAI / GST)</h4>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="sfContactPhone">Contact Us Phone</label>
-                  <input type="text" id="sfContactPhone" class="form-control" placeholder="+91 98765 43210">
-                </div>
-                <div class="form-group">
-                  <label for="sfContactEmail">Contact Us Email</label>
-                  <input type="email" id="sfContactEmail" class="form-control" placeholder="support@dairymitra.in">
-                </div>
-                <div class="form-group">
-                  <label for="sfStoreAddress">Store / Dairy Address</label>
-                  <input type="text" id="sfStoreAddress" class="form-control" placeholder="Main Dairy Road, Jaipur, Rajasthan">
-                </div>
-                <div class="form-group">
-                  <label for="sfMapUrl">Google Maps Location URL</label>
-                  <input type="url" id="sfMapUrl" class="form-control" placeholder="https://maps.google.com/?q=...">
-                </div>
-                <div class="form-group">
-                  <label for="sfFssaiNo">FSSAI Certificate / License No.</label>
-                  <input type="text" id="sfFssaiNo" class="form-control" placeholder="e.g. 12224026000123">
-                </div>
-                <div class="form-group">
-                  <label for="sfGstNo">GST Number (GSTIN)</label>
-                  <input type="text" id="sfGstNo" class="form-control" placeholder="e.g. 08ABCDE1234F1Z5">
-                </div>
-                <div class="form-group">
-                  <label for="sfFooterText">Footer Copyright Text</label>
-                  <input type="text" id="sfFooterText" class="form-control" placeholder="© 2026 Dairy Mitra Fresh. All rights reserved.">
-                </div>
-                <div class="form-group">
-                  <label for="sfAboutText">Footer About / Quality Note</label>
-                  <input type="text" id="sfAboutText" class="form-control" placeholder="Farm-fresh A2 cow & buffalo milk delivered every morning.">
-                </div>
-              </div>
-
-              <h4 style="margin:18px 0 10px; color:var(--primary);">3. E-Commerce Policies (Shown in Footer Modals)</h4>
-              <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
-                <div class="form-group">
-                  <label for="sfReturnPolicy">Return &amp; Refund Policy</label>
-                  <textarea id="sfReturnPolicy" class="form-control" rows="4" placeholder="Spoiled or damaged dairy items can be reported within 4 hours of delivery for instant replacement or refund..."></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="sfTermsConditions">Terms &amp; Conditions</label>
-                  <textarea id="sfTermsConditions" class="form-control" rows="4" placeholder="Orders placed before 9 PM are eligible for next morning slot..."></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="sfPrivacyPolicy">Privacy Policy</label>
-                  <textarea id="sfPrivacyPolicy" class="form-control" rows="4" placeholder="Your phone number and delivery address are used strictly for order fulfillment..."></textarea>
-                </div>
-              </div>
-
-              <h4 style="margin:18px 0 10px; color:var(--primary);">4. Delivery Slots, Pricing, UPI &amp; Feature Toggles</h4>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="sfWhatsapp">Order WhatsApp Number (with 91)</label>
-                  <input type="text" id="sfWhatsapp" class="form-control" placeholder="919876543210">
-                </div>
-                <div class="form-group">
-                  <label for="sfUpiId">Dairy UPI ID (for QR Checkout)</label>
-                  <input type="text" id="sfUpiId" class="form-control" placeholder="dairy@okaxis">
-                </div>
-                <div class="form-group">
-                  <label for="sfMorningSlot">Morning Delivery Slot</label>
-                  <input type="text" id="sfMorningSlot" class="form-control" placeholder="Morning (6:00 AM - 9:00 AM)">
-                </div>
-                <div class="form-group">
-                  <label for="sfEveningSlot">Evening Delivery Slot</label>
-                  <input type="text" id="sfEveningSlot" class="form-control" placeholder="Evening (5:00 PM - 8:00 PM)">
-                </div>
-                <div class="form-group">
-                  <label for="sfMinOrder">Minimum Order Value (₹)</label>
-                  <input type="number" id="sfMinOrder" class="form-control" value="50">
-                </div>
-                <div class="form-group">
-                  <label for="sfDeliveryFee">Delivery Charge (₹)</label>
-                  <input type="number" id="sfDeliveryFee" class="form-control" value="20">
-                </div>
-                <div class="form-group">
-                  <label for="sfFreeAbove">Free Delivery Above (₹)</label>
-                  <input type="number" id="sfFreeAbove" class="form-control" value="300">
-                </div>
-                <div class="form-group">
-                  <label for="sfCoupons">Coupons (CODE:PERCENT, comma-separated)</label>
-                  <input type="text" id="sfCoupons" class="form-control" placeholder="MILK10:10, FRESH5:5">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubDailyDays">Daily (Every Day) — Pre-Paid Days</label>
-                  <input type="number" min="1" id="sfSubDailyDays" class="form-control" value="30" placeholder="30">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubDailyDisc">Daily (Every Day) — Discount (%)</label>
-                  <input type="number" step="0.5" min="0" max="90" id="sfSubDailyDisc" class="form-control" value="10" placeholder="10">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubAltDays">Alternate Days — Pre-Paid Days</label>
-                  <input type="number" min="1" id="sfSubAltDays" class="form-control" value="15" placeholder="15">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubAltDisc">Alternate Days — Discount (%)</label>
-                  <input type="number" step="0.5" min="0" max="90" id="sfSubAltDisc" class="form-control" value="5" placeholder="5">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubWeekendDays">Weekends Only — Pre-Paid Days</label>
-                  <input type="number" min="1" id="sfSubWeekendDays" class="form-control" value="8" placeholder="8">
-                </div>
-                <div class="form-group">
-                  <label for="sfSubWeekendDisc">Weekends Only — Discount (%)</label>
-                  <input type="number" step="0.5" min="0" max="90" id="sfSubWeekendDisc" class="form-control" value="5" placeholder="5">
-                </div>
-                <div class="form-group">
-                  <label for="sfCashfreeMode">Cashfree Gateway Mode</label>
-                  <select id="sfCashfreeMode" class="form-control">
-                    <option value="sandbox">Sandbox (Testing)</option>
-                    <option value="production">Production (Live)</option>
-                  </select>
-                </div>
-              </div>
-              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px;">
-                <label class="switch-row" style="margin:0;"><span>🥛 Daily Subscriptions</span><input type="checkbox" id="sfToggleSubs" checked></label>
-                <label class="switch-row" style="margin:0;"><span>📱 UPI QR Checkout</span><input type="checkbox" id="sfToggleUpi" checked></label>
-                <label class="switch-row" style="margin:0;"><span>📒 Monthly Khata</span><input type="checkbox" id="sfToggleKhata" checked></label>
-                <label class="switch-row" style="margin:0;"><span>🏷️ Coupon Codes</span><input type="checkbox" id="sfToggleCoupons" checked></label>
-                <label class="switch-row" style="margin:0;"><span>💬 WhatsApp Order Btn</span><input type="checkbox" id="sfToggleWa" checked></label>
-                <label class="switch-row" style="margin:0;"><span>🌾 Farm Hero &amp; Story Theme</span><input type="checkbox" id="sfToggleHeroTheme" checked></label>
-                <label class="switch-row" style="margin:0;"><span>💳 Pre-Paid Subscription Option</span><input type="checkbox" id="sfToggleSubPrepaid" checked></label>
-                <label class="switch-row" style="margin:0;"><span>💳 Cashfree UPI / Online PG</span><input type="checkbox" id="sfToggleCashfree" checked></label>
-              </div>
-              <!-- V31.24.4: Section 5 — Free WhatsApp Slip Settings (wa.me Click-to-Chat) -->
-              <div class="card" style="margin-top:16px; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                  <div>
-                    <h4 style="margin:0; font-size:15px; color:#14532d;">💬 5. Free WhatsApp Slip, Drive PDF Link &amp; Gmail Alert Settings (₹0 Cost)</h4>
-                    <div style="font-size:12px; color:#166534; margin-top:2px;">100% Free daily Milk Slip &amp; Counter Bill with Auto Google Drive PDF link (Dairy_Mitra_Slips) + Free Gmail New Order Confirmation Email.</div>
-                  </div>
-                </div>
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px; margin-bottom:12px;">
-                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
-                    <span>🥛 Auto-Trigger Milk Slip on Save</span>
-                    <input type="checkbox" id="sfWaAutoMilkSlip" checked>
-                  </label>
-                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
-                    <span>🧾 Auto-Trigger Counter Bill on Save</span>
-                    <input type="checkbox" id="sfWaAutoSaleBill">
-                  </label>
-                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
-                    <span>📄 Auto Google Drive PDF Link in WhatsApp Slip</span>
-                    <input type="checkbox" id="sfWaAttachPdfLink" checked>
-                  </label>
-                  <label class="switch-row" style="margin:0; background:#fff; border:1px solid #dcfce7;">
-                    <span>📧 Free Gmail New Order Email (Buyer + Admin)</span>
-                    <input type="checkbox" id="sfEmailNewOrderAlert" checked>
-                  </label>
-                </div>
-                <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfWaMilkTriggerMode">Trigger Mode (Popup-Blocker Safe)</label>
-                    <select id="sfWaMilkTriggerMode" class="form-control">
-                      <option value="popup">OK Popup + 1-Click 💬 Send Button (Recommended)</option>
-                      <option value="direct">Direct Auto-Open WhatsApp on Save</option>
-                    </select>
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfWaCountryCode">Default Country Code</label>
-                    <input type="text" id="sfWaCountryCode" class="form-control" value="91" placeholder="91" maxlength="5">
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfWaSlipLang">Slip Language</label>
-                    <select id="sfWaSlipLang" class="form-control">
-                      <option value="hinglish">Hinglish (Recommended)</option>
-                      <option value="hi">हिंदी (Hindi)</option>
-                      <option value="en">English</option>
-                    </select>
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfWaFooterNote">Custom Slip Footer Note</label>
-                    <input type="text" id="sfWaFooterNote" class="form-control" placeholder="Dhanyawad — Dairy Mitra Fresh">
-                  </div>
-                </div>
-              </div>
-              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:12px; padding:14px;">
-                <h4 style="margin:0 0 8px 0; color:#1e40af; font-size:0.95rem;">🎬 6. Buyer Loading Animation (Lottie JSON via Google Drive)</h4>
-                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Buyer Storefront (shop.html) khulte waqt instant Cow Drink Milk Lottie animation dikhegi. Aap Google Drive share link paste karke kabhi bhi nayi Lottie JSON animation live badal sakte hain (blank chhodne par built-in Cow Drink Milk animation chalegi).</p>
-                <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:10px;">
-                  <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:0.84rem; cursor:pointer;">
-                    <input type="checkbox" id="sfEnableLottieLoader" checked> Enable Buyer Loading Animation (ON / OFF)
-                  </label>
-                </div>
-                <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px;">
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfLottieDriveUrl">Google Drive Share Link / Direct JSON URL</label>
-                    <input type="text" id="sfLottieDriveUrl" class="form-control" placeholder="https://drive.google.com/file/d/.../view (Blank = Default Cow)">
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfLoaderText">Loading Screen Text</label>
-                    <input type="text" id="sfLoaderText" class="form-control" placeholder="Pure Farm Milk Loading...">
-                  </div>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center;">
-                  <button type="button" class="btn btn-primary btn-sm" onclick="previewAdminLottieLoader()">▶️ Live Preview</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="resetAdminLottieDefault()">🔄 Use Default Cow</button>
-                  <span id="adminLottiePreviewStatus" style="font-size:0.78rem; color:#334155;"></span>
-                </div>
-                <div id="adminLottiePreviewBox" class="lottie-preview-box" style="display:none;">
-                  <div id="adminLottiePreviewStage" style="width:180px; height:120px; margin:0 auto;"></div>
-                </div>
-              </div>
-
-              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #ddd6fe; background:#f5f3ff; border-radius:12px; padding:14px;">
-                <h4 style="margin:0 0 8px 0; color:#5b21b6; font-size:0.95rem;">🎨 7. Buyer Theme Color Studio (Live Storefront Colors)</h4>
-                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Ek click me ready-made theme chunein ya apne brand ke hisaab se custom colors set karein. Save karte hi Buyer Storefront par 0ms me live apply ho jayega (bina kisi Drive delay ke).</p>
-                <input type="hidden" id="sfThemePreset" value="royal-blue">
-                <div class="theme-preset-grid" id="adminThemePresetGrid">
-                  <button type="button" class="theme-preset-btn" data-preset="royal-blue" onclick="applyAdminThemePreset('royal-blue')">🥛 Royal Milk Blue</button>
-                  <button type="button" class="theme-preset-btn" data-preset="fresh-green" onclick="applyAdminThemePreset('fresh-green')">🌿 Fresh Dairy Green</button>
-                  <button type="button" class="theme-preset-btn" data-preset="festive-saffron" onclick="applyAdminThemePreset('festive-saffron')">🪔 Festive Saffron</button>
-                  <button type="button" class="theme-preset-btn" data-preset="berry-rose" onclick="applyAdminThemePreset('berry-rose')">🍓 Berry Rose</button>
-                  <button type="button" class="theme-preset-btn" data-preset="dark-navy" onclick="applyAdminThemePreset('dark-navy')">🖤 Modern Dark Navy</button>
-                </div>
-                <div class="theme-picker-grid">
-                  <label class="theme-picker-item">
-                    <span>Primary Color (Buttons)</span>
-                    <div class="theme-picker-ctrl">
-                      <input type="color" id="sfThemePrimary" value="#1e40af" oninput="onAdminThemeColorInput()">
-                      <code id="sfThemePrimaryHex">#1e40af</code>
-                    </div>
-                  </label>
-                  <label class="theme-picker-item">
-                    <span>Accent / Secondary</span>
-                    <div class="theme-picker-ctrl">
-                      <input type="color" id="sfThemeSecondary" value="#059669" oninput="onAdminThemeColorInput()">
-                      <code id="sfThemeSecondaryHex">#059669</code>
-                    </div>
-                  </label>
-                  <label class="theme-picker-item">
-                    <span>Page Background</span>
-                    <div class="theme-picker-ctrl">
-                      <input type="color" id="sfThemeBg" value="#f8fafc" oninput="onAdminThemeColorInput()">
-                      <code id="sfThemeBgHex">#f8fafc</code>
-                    </div>
-                  </label>
-                  <label class="theme-picker-item">
-                    <span>Header Background</span>
-                    <div class="theme-picker-ctrl">
-                      <input type="color" id="sfThemeHeaderBg" value="#ffffff" oninput="onAdminThemeColorInput()">
-                      <code id="sfThemeHeaderBgHex">#ffffff</code>
-                    </div>
-                  </label>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;">
-                  <span style="font-size:0.78rem; font-weight:600; color:#4c1d95;">Live Mini Buyer Preview:</span>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="resetAdminBuyerTheme()">🔄 Reset Default Theme</button>
-                </div>
-                <div id="adminThemeLivePreview" class="theme-live-preview">
-                  <div id="adminThemePrevBar" class="theme-prev-bar">Fresh Farm Milk &amp; Pure Dairy Delivered Daily!</div>
-                  <div id="adminThemePrevHeader" class="theme-prev-header">
-                    <strong>🥛 Dairy Mitra Fresh</strong>
-                    <span id="adminThemePrevBadge" class="theme-prev-badge">PURE A2</span>
-                  </div>
-                  <div id="adminThemePrevBody" class="theme-prev-body">
-                    <div class="theme-prev-card">
-                      <div>
-                        <div style="font-weight:700; font-size:0.84rem; color:#0f172a;">Fresh Cow Milk (1 Ltr)</div>
-                        <div style="font-size:0.74rem; color:#64748b;">₹55 / Ltr</div>
-                      </div>
-                      <span id="adminThemePrevBtn" class="theme-prev-btn">+ Add to Cart</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="wa-slip-settings-box" style="margin-top:14px; border:1px solid #bae6fd; background:#f0f9ff; border-radius:12px; padding:14px;">
-                <h4 style="margin:0 0 8px 0; color:#0369a1; font-size:0.95rem;">🗺️ 8. Service Cities, 9 PM Cutoff, 7-Day Window &amp; GPS Radius Control</h4>
-                <p style="font-size:0.78rem; color:#475569; margin:0 0 10px 0;">Control global order cutoff (No Same-Day), 7-day rolling advance cart chips, GPS auto-detect radius guard (10/20/35 km), and COD switch — synced live with Google Sheet <code>Store_Settings</code> &amp; <code>Service_Locations</code>.</p>
-                <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px;">
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfOrderCutoffTime">Daily Cutoff Time (IST, 24h)</label>
-                    <input type="time" id="sfOrderCutoffTime" class="form-control" value="21:00">
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfAdvanceOrderDays">Advance Cart Window (Days)</label>
-                    <input type="number" id="sfAdvanceOrderDays" class="form-control" min="1" max="30" value="7">
-                  </div>
-                  <div class="form-group" style="margin:0;">
-                    <label for="sfGpsRadiusKm">GPS Auto-Detect Radius</label>
-                    <select id="sfGpsRadiusKm" class="form-control">
-                      <option value="10">10 km (Tight City Hub)</option>
-                      <option value="20">20 km (City + Suburbs)</option>
-                      <option value="35" selected>35 km (Metro / Odisha Hub)</option>
-                    </select>
-                  </div>
-                </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-top:10px;">
-                  <label class="switch-row" style="margin:0; background:#fff;"><span>🎯 Enable GPS Radius Guard (ON/OFF)</span><input type="checkbox" id="sfGpsRadiusEnabled" checked></label>
-                  <label class="switch-row" style="margin:0; background:#fff;"><span>💵 Enable COD (Cash on Delivery)</span><input type="checkbox" id="sfEnableCod"></label>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
-                  <button type="button" class="btn btn-primary btn-sm" onclick="openV3124ControlCenter('locations')">🏙️ Manage Cities (Service_Locations)</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('holidays')">🎉 Manage Store_Holidays</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('engine')">⚡ Auto-Order Engine &amp; Forecast</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="openV3124ControlCenter('wallet')">💰 Buyers Wallet &amp; Postpaid</button>
-                </div>
-              </div>
-              <div class="pay-admin-test-row">
-                <div class="pay-admin-test-info">
-                  <div class="pay-admin-test-title">🔌 Cashfree Gateway Health Check</div>
-                  <span id="cfTestConnStatus" class="pay-status-pill pay-status-idle">Not tested yet</span>
-                </div>
-                <button type="button" id="cfTestConnBtn" class="btn btn-outline btn-sm" onclick="testAdminCashfreeConnection()">🔌 Test Cashfree Connection</button>
-              </div>
-              <div style="margin-top:16px; display:flex; justify-content:flex-end;">
-                <button type="button" class="btn btn-secondary" onclick="saveStorefrontSettings()">💾 Save &amp; Sync Shop Settings</button>
+              <div class="field">
+                <label for="fPhone" data-i18n="lbl_phone">Phone (10 digits) *</label>
+                <input id="fPhone" class="input tabular" type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="98XXXXXXXX" required />
               </div>
             </div>
-          </div>
-        </div><!-- end #settingsShopPanel -->
-
-        <div id="settingsBrandingPanel" style="display:none;">
-          <div class="card">
-            <div class="card-header">
-              <h3><span>🎨</span> <span id="brandingFormTitle">Admin Branding — Logo &amp; Name (Add / Update)</span></h3>
-              <button type="button" class="btn btn-outline btn-sm" onclick="resetDefaultAdminBranding()">🔄 Reset Default</button>
-            </div>
-            <div class="card-body">
-              <form id="adminBrandingForm" onsubmit="handleSaveAdminBranding(event)">
-                <input type="hidden" id="editBrandingId" value="">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="brandAdminTitleInput">Admin Panel Name / Title</label>
-                    <input type="text" id="brandAdminTitleInput" class="form-control" placeholder="e.g. Dairy Mitra ERP" required oninput="updateAdminBrandingPreview()">
-                  </div>
-                  <div class="form-group">
-                    <label for="brandAdminSubtitleInput">Subtitle / Tagline</label>
-                    <input type="text" id="brandAdminSubtitleInput" class="form-control" placeholder="e.g. Smart Dairy Management" oninput="updateAdminBrandingPreview()">
-                  </div>
-                  <div class="form-group">
-                    <label for="brandAdminLogoInput">Logo Image URL (Drive / Photos) or Emoji (Blank = 🥛)</label>
-                    <input type="text" id="brandAdminLogoInput" class="form-control" placeholder="Paste Google Drive, Photos direct link, or 🥛" oninput="updateAdminBrandingPreview()">
-                    <small id="brandLogoHint" style="color:#d97706; display:none; font-size:0.76rem; margin-top:2px;"></small>
-                  </div>
-                  <div class="form-group">
-                    <label for="brandAdminLogoFile">Or Upload Logo Image (PNG/JPG)</label>
-                    <input type="file" id="brandAdminLogoFile" class="form-control" accept="image/*" onchange="handleAdminLogoUpload(event)">
-                  </div>
-                </div>
-
-                <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px 16px; display:inline-flex; align-items:center; gap:12px; margin-bottom:16px; min-width:260px;">
-                  <div id="brandAdminPreviewIcon" class="brand-icon" style="flex-shrink:0;">🥛</div>
-                  <div>
-                    <div id="brandAdminPreviewTitle" style="font-weight:700; font-size:1.05rem;">Dairy Mitra ERP</div>
-                    <div id="brandAdminPreviewSub" style="font-size:0.75rem; color:#94a3b8;">Smart Dairy Management</div>
-                  </div>
-                  <span class="badge badge-green" style="margin-left:auto;">Live Preview</span>
-                </div>
-
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                  <button type="submit" id="saveBrandingBtn" class="btn btn-primary">➕ Add &amp; Activate Branding</button>
-                  <button type="button" id="cancelBrandingEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAdminBrandingEdit()">Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3><span>📋</span> <span>Saved Admin Branding Profiles</span></h3>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <div class="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Logo</th>
-                      <th>Admin Name / Title</th>
-                      <th>Subtitle / Tagline</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="adminBrandingTbody"></tbody>
-                </table>
+            <div class="form-row">
+              <div class="field">
+                <label for="fBiz" data-i18n="lbl_biz">Dairy / Business Name</label>
+                <input id="fBiz" class="input" type="text" placeholder="e.g. Shree Krishna Dairy" />
+              </div>
+              <div class="field">
+                <label for="fPlan" data-i18n="lbl_plan">Interested Plan</label>
+                <select id="fPlan" class="input"></select>
               </div>
             </div>
-          </div>
-        </div><!-- end #settingsBrandingPanel -->
-      </section>
-
-    </main>
-  </div>
-
-  
-  <!-- Google Sheet Auto-Sync Modal -->
-  <div id="sheetSyncModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSyncModal()">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 style="font-size: 1.1rem; font-weight: 700;" data-i18n="syncModalTitle">📊 Google Sheet Auto-Sync सेटअप</h3>
-        <button class="btn btn-outline btn-sm" onclick="closeSyncModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 14px;" data-i18n="syncModalDesc">
-          अपना डेटा सीधे Google Sheet में ऑटो-सिंक करने के लिए नीचे अपनी Google Apps Script Web App URL जोड़ें। हर नई एंट्री अपने-आप Sheet में सेव होगी।
-        </p>
-
-        <div style="margin-bottom: 14px;">
-          <a href="https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-            🔗 <span data-i18n="btnOpenSheet">अपनी Google Sheet खोलें</span>
+            <div class="field">
+              <label for="fMsg" data-i18n="lbl_msg">Message</label>
+              <textarea id="fMsg" class="input" placeholder="Kitne farmers / kitne litre doodh / kya requirement hai..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-blue" style="width:100%;" data-i18n="btn_submit">Inquiry Bhejein</button>
+            <div class="form-ok" id="leadOk">
+              ✅ Dhanyavad! Aapki inquiry save ho gayi hai. Hum jaldi contact karenge.
+              <div style="margin-top:6px;">
+                <a id="leadWaQuick" href="#" target="_blank" rel="noopener" style="color:#15803d;text-decoration:underline;font-weight:700;">→ WhatsApp par direct bhejein</a>
+              </div>
+            </div>
+          </form>
+          <a id="contactWaBtn" class="btn btn-wa" style="width:100%;margin-top:10px;" href="#" target="_blank" rel="noopener">
+            💬 <span data-i18n="btn_wa_chat">WhatsApp par Baat Karein</span>
           </a>
         </div>
-
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label for="gsWebhookUrl" data-i18n="lblGsUrl">Google Apps Script Web App URL</label>
-          <input type="url" id="gsWebhookUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
-        </div>
-
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label for="gsPollIntervalSelect">⚡ Auto-Sync Speed (Google Sheet ↔ Admin &amp; Buyer)</label>
-          <select id="gsPollIntervalSelect" class="form-control">
-            <option value="5000">⚡ 5 Seconds (Fast Live)</option>
-            <option value="8000" selected>🚀 8 Seconds (Recommended)</option>
-            <option value="15000">⚖️ 15 Seconds (Balanced)</option>
-          </select>
-        </div>
-
-        <div class="switch-row">
-          <div>
-            <strong style="font-size: 0.92rem;" data-i18n="lblAutoSync">Auto-Sync चालू रखें (हर एंट्री पर ऑटो सेव)</strong>
-            <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="lblAutoSyncSub">नया सदस्य, दूध खरीद या बिक्री जोड़ते ही Google Sheet अपडेट होगी</div>
-          </div>
-          <input type="checkbox" id="gsAutoSyncToggle" style="width: 20px; height: 20px; cursor: pointer;" checked>
-        </div>
-
-        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="saveSyncSettings()">💾 <span data-i18n="btnSaveSync">सेव व सिंक करें</span></button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="pushAllToGoogleSheet()">⬆️ <span data-i18n="btnPushSheet">अभी पूरा डेटा भेजें (Push)</span></button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="pullFromGoogleSheet()">⬇️ <span data-i18n="btnPullSheet">Sheet से डेटा लाएं (Pull)</span></button>
-        </div>
-
-        <details style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
-          <summary style="cursor: pointer; font-weight: 700; font-size: 0.9rem;" data-i18n="setupStepsTitle">🛠️ 2-मिनट सेटअप गाइड (Google Apps Script कोड)</summary>
-          <ol style="margin: 10px 0 10px 20px; font-size: 0.84rem; color: #334155; line-height: 1.55;">
-            <li data-i18n="step1">ऊपर "अपनी Google Sheet खोलें" पर क्लिक करें → <b>Extensions &gt; Apps Script</b> चुनें।</li>
-            <li data-i18n="step2">नीचे दिया गया कोड कॉपी करके वहां पेस्ट करें और Save करें।</li>
-            <li data-i18n="step3"><b>Deploy &gt; New deployment &gt; Web app</b> चुनें (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>)।</li>
-            <li data-i18n="step4">मिली हुई Web App URL ऊपर बॉक्स में पेस्ट करके "सेव व सिंक करें" दबाएं।</li>
-          </ol>
-          <button type="button" class="btn btn-outline btn-sm" onclick="copyAppsScriptCode()">📋 <span data-i18n="btnCopyScript">Apps Script कोड कॉपी करें</span></button>
-          <pre id="appsScriptCodePre" class="code-box"></pre>
-        </details>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- In-page Confirm / Alert Modal (Sandbox Safe) -->
-  <div id="confirmModal" class="modal-backdrop no-print" onclick="if(event.target===this) resolveConfirm(false)">
-    <div class="modal-box" style="max-width: 420px;">
-      <div class="modal-header">
-        <h3 id="confirmModalTitle" style="font-size: 1.05rem; font-weight: 700;">पुष्टि करें</h3>
-        <button class="btn btn-outline btn-sm" onclick="resolveConfirm(false)">✕</button>
-      </div>
-      <div class="modal-body">
-        <p id="confirmModalMsg" style="font-size: 0.95rem; margin-bottom: 18px; color: #334155;"></p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button id="confirmCancelBtn" class="btn btn-outline btn-sm" onclick="resolveConfirm(false)">रद्द करें</button>
-          <button id="confirmOkBtn" class="btn btn-primary btn-sm" onclick="resolveConfirm(true)">ठीक है</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Thermal Receipt Modal (58mm/80mm Print) -->
-  <div id="thermalReceiptModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeThermalModal()">
-    <div class="modal-box" style="max-width: 360px;">
-      <div class="modal-header">
-        <h3 style="font-size: 1rem; font-weight: 700;">🧾 Thermal Receipt (58mm/80mm)</h3>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeThermalModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div id="thermalReceiptContent" class="thermal-paper"></div>
-        <div style="display:flex; gap:8px; margin-top:14px;">
-          <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="printThermalNow()">🖨️ Print Receipt</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="closeThermalModal()">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="thermalPrintArea" class="thermal-print-only"></div>
-
-  <!-- HRM Salary Slip Modal -->
-  <div id="hrmSalarySlipModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeHrmSlipModal()">
-    <div class="modal-box" style="max-width: 640px;">
-      <div class="modal-header">
-        <h3 style="font-size: 1.05rem; font-weight: 700;">🧾 Branded Staff Salary Slip</h3>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeHrmSlipModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div id="hrmSlipContent" class="hrm-slip-paper"></div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printHrmSalarySlipNow()">🖨️ Print Slip</button>
-          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="downloadHrmSalarySlipPdf()">📥 Download PDF</button>
-          <button type="button" class="btn btn-outline" onclick="sendHrmSalaryWhatsApp()">💬 WhatsApp</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="hrmSlipPrintArea" class="hrm-print-only"></div>
-
-  <!-- Delivery Boy Route Delivery Sheet Modal -->
-  <div id="routeDeliverySheetModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeRouteSheetModal()">
-    <div class="modal-box" style="max-width: 820px;">
-      <div class="modal-header">
-        <h3 style="font-size: 1.05rem; font-weight: 700;">🚚 Delivery Boy Route Sheet &amp; COD Summary</h3>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeRouteSheetModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-          <select id="routeSheetBoyFilter" class="form-control" style="flex:1; min-width:160px;" onchange="renderRouteSheetPreview()"></select>
-          <input type="text" id="routeSheetRouteFilter" class="form-control" style="flex:1; min-width:150px;" placeholder="Filter by Route Name..." oninput="renderRouteSheetPreview()">
-          <select id="routeSheetSlotFilter" class="form-control" style="width:150px;" onchange="renderRouteSheetPreview()">
-            <option value="all">All Slots</option>
-            <option value="Morning">Morning</option>
-            <option value="Evening">Evening</option>
-          </select>
-        </div>
-        <div id="routeSheetPreviewContent" class="route-sheet-paper"></div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printRouteSheetNow()">🖨️ Print Route Sheet</button>
-          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="sendRouteSheetWhatsApp()">💬 Send to Boy (WhatsApp)</button>
-          <button type="button" class="btn btn-outline" onclick="closeRouteSheetModal()">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="routeSheetPrintArea" class="hrm-print-only"></div>
-
-  <!-- Toast Notification -->
-  <div id="toast" class="toast">
-    <span id="toastIcon">✅</span>
-    <span id="toastMsg">ऑपरेशन सफल रहा!</span>
-  </div>
-
-  <!-- JAVASCRIPT APP LOGIC (Database + Controller) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js" defer></script>
-  <script src="js/config.js?v=31.24.4"></script>
-  <script src="js/admin.js?v=31.24.4"></script>
-
-  <!-- SUPPORT TICKET DETAIL & REPLY MODAL -->
-  <div id="supportDetailModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportDetailModal()">
-    <div class="modal-card" style="max-width:740px; width:95%;">
-      <div class="modal-header">
-        <h3 id="supModalTitle">🎫 Ticket Details</h3>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeSupportDetailModal()">✕</button>
-      </div>
-      <div class="modal-body" style="max-height:78vh; overflow-y:auto;">
-        <div id="supModalInfoGrid" class="sup-detail-grid"></div>
-
-        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">💬 Conversation Thread</div>
-        <div id="supModalThread" class="sup-thread-box"></div>
-
-        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">⚡ Quick Replies</div>
-        <div class="sup-quick-replies">
-          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('We are checking with our delivery team and will update you shortly.')">🚚 Checking Delivery</button>
-          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Replacement / extra quantity will be sent in your next delivery slot.')">🥛 Replacement Scheduled</button>
-          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Refund / Credit has been added to your Dairy Khata account.')">💰 Credit Added</button>
-          <button type="button" class="sup-quick-btn" onclick="useQuickSupportReply('Payment verified! Your order is confirmed.')">✅ Payment Verified</button>
-        </div>
-
-        <textarea id="supAdminReplyText" class="form-control" rows="3" placeholder="Type your reply to the buyer (starts 12-hour auto-close countdown)..."></textarea>
-        <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-          <div>
-            <label style="font-size:12px; font-weight:600; cursor:pointer; color:#334155;">
-              📷 Attach Photo Proof (Optional JPG):
-              <input type="file" id="supAdminPhotoInput" accept="image/*" onchange="handleAdminSupportPhotoSelect(event)" style="display:block; margin-top:4px; font-size:12px;">
-            </label>
-            <div id="supAdminPhotoPreview"></div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" onclick="submitAdminSupportReply()">📤 Send Reply (12h Timer)</button>
-            <button type="button" id="supAdminCloseBtn" class="btn btn-outline" onclick="adminCloseSupportTicket()">✅ Close Ticket</button>
-            <button type="button" id="supAdminReopenBtn" class="btn btn-outline" style="display:none;" onclick="adminReopenSupportTicket()">🔄 Reopen Ticket</button>
+    <!-- 6. PRICING PLANS -->
+    <section id="plans" class="reveal">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow" data-i18n="plan_eye">Pricing Plans</div>
+          <h2 data-i18n="plan_title">Apne Business ke Hisaab se Plan</h2>
+          <p data-i18n="plan_sub">Demo dekhne ke baad hi decide karein. Neeche sample pricing hai.</p>
+          <div class="billing-toggle" role="group" aria-label="Billing cycle">
+            <button type="button" id="billYearly" class="active" onclick="setBilling('yearly')">Yearly <span class="save-tag">Save 20%</span></button>
+            <button type="button" id="billMonthly" onclick="setBilling('monthly')">Monthly</button>
           </div>
         </div>
+        <div class="plan-grid" id="planGrid"></div>
+      </div>
+    </section>
 
-        <div class="sup-credit-box">
-          <span style="font-size:13px; font-weight:700; color:#166534;">💰 1-Click Buyer Khata Credit:</span>
-          <input type="number" id="supCreditAmount" class="form-control" style="max-width:130px;" placeholder="Amount ₹" min="1" step="1">
-          <button type="button" class="btn btn-success btn-sm" onclick="issueSupportBuyerCredit()">Credit Account &amp; Sync Journal</button>
-          <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="sendSupportWhatsApp()">📲 WhatsApp Update</button>
+    <!-- 7. LEADERSHIP (CEO & MANAGER) -->
+    <section id="team" class="white-sec reveal">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow" data-i18n="team_eye">Leadership</div>
+          <h2 data-i18n="team_title">CEO &amp; Operations Manager</h2>
+          <p data-i18n="team_sub">Fastgrow team se seedha connect karein.</p>
+        </div>
+        <div class="team-grid" id="teamGrid"></div>
+        <div class="lock-note">🔒 <span data-i18n="lock_note">Protected — Sirf Owner Admin (PIN lock) se editable</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 8. PURE BLACK FOOTER (Matching Reference Menu) -->
+  <footer>
+    <div class="wrap">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <svg height="28" viewBox="0 0 180 42" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fastgrow white logo">
+            <path d="M5 17C6 9 13 6 22 6C27 6 31 4.5 34 2C33 10 27 14 19 14H13C9.5 14 7 15.2 5 17Z" fill="#2575d6" />
+            <path d="M4 26.5C5 20.5 10.5 17.5 18 17.5H27C25.5 22.5 20.5 25 14 25H10C7.5 25 5.5 25.6 4 26.5Z" fill="#2bc674" />
+            <path d="M5 38C5.5 31 10.5 27.5 16.5 27.5C15.5 34 11 38 5 38Z" fill="#56d37b" />
+            <text x="42" y="29" fill="#ffffff" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="800" letter-spacing="0.4">FASTGROW</text>
+          </svg>
+          <p id="footerTagline">Pure Milk, Healthy Life. Complete Dairy ERP, Online Shop &amp; Delivery Suite.</p>
+        </div>
+
+        <!-- Exact requested footer links -->
+        <div class="footer-links">
+          <button type="button" onclick="openInfoModal('Preference Center')">Preference Center</button>
+          <button type="button" onclick="openInfoModal('Careers')">Careers</button>
+          <button type="button" onclick="openInfoModal('About Us')">About Us</button>
+          <a href="#contact">Contact Us</a>
+          <button type="button" onclick="openInfoModal('Locations')">Locations</button>
+          <button type="button" onclick="openInfoModal('Sitemap')">Sitemap</button>
+          <button type="button" onclick="openInfoModal('Privacy Statement')">Privacy Statement</button>
+          <button type="button" onclick="openInfoModal('Terms & Conditions')">Terms &amp; Conditions</button>
+          <button type="button" onclick="openInfoModal('Cookie Policy/Settings')">Cookie Policy/Settings</button>
+          <button type="button" onclick="openInfoModal('Accessibility Statement')">Accessibility Statement</button>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- SUPPORT PHOTO ZOOM LIGHTBOX -->
-  <div id="supportPhotoLightbox" class="modal-backdrop no-print" onclick="if(event.target===this) closeSupportPhotoZoom()" style="z-index:10050;">
-    <div class="modal-card" style="max-width:90vw; width:auto; background:#0f172a; padding:12px; text-align:center;">
-      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
-        <button type="button" class="btn btn-outline btn-sm" style="color:#fff;border-color:#475569;" onclick="closeSupportPhotoZoom()">✕ Close</button>
-      </div>
-      <img id="supportZoomImg" src="" alt="Support Photo Zoom" style="max-width:85vw; max-height:78vh; border-radius:8px; object-fit:contain;">
-    </div>
-  </div>
-
-  <script src="modules/hrm/hrm.js?v=31.24.4"></script>
-  <script src="modules/support/support.js"></script>
-  <script src="modules/payment/admin-payment.js"></script>
-  <!-- V31.24.4: UNIVERSAL OK, SUCCESSFULLY MODAL -->
-  <div id="adminOkModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeAdminOkPopup()">
-    <div class="modal-box" style="max-width:360px; text-align:center; padding:26px 22px 20px;">
-      <div style="width:56px;height:56px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;margin:0 auto 12px;">✓</div>
-      <h3 style="margin:0 0 8px;color:#14532d;font-size:18px;">OK, Successfully!</h3>
-      <p id="adminOkModalMsg" style="margin:0 0 12px;color:#334155;font-size:14px;line-height:1.45;"></p>
-      <div id="adminOkModalPdfStatus" style="display:none; margin:0 0 12px; padding:7px 12px; border-radius:8px; background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:600; border:1px solid #bfdbfe;">⏳ Generating Google Drive PDF link...</div>
-      <div style="display:flex; flex-direction:column; gap:10px; align-items:center;">
-        <a id="adminOkModalWaBtn" href="#" target="_blank" rel="noopener noreferrer" onclick="closeAdminOkPopup()" style="display:none; width:100%; justify-content:center; align-items:center; gap:8px; padding:11px 16px; border-radius:10px; background:#16a34a; color:#ffffff; font-weight:700; font-size:14px; text-decoration:none; box-shadow:0 4px 12px rgba(22,163,74,0.28);">💬 Send WhatsApp Slip</a>
-        <a id="adminOkModalPdfLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; width:100%; justify-content:center; align-items:center; gap:6px; padding:9px 14px; border-radius:10px; background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:13px; text-decoration:none; border:1px solid #93c5fd;">📄 Open / Download PDF Slip</a>
-        <button type="button" class="btn btn-success" style="min-width:120px;font-weight:700;" onclick="closeAdminOkPopup()">✓ OK</button>
+      <div class="footer-bottom">
+        <span>© 2026 fastgrow.online. All rights reserved.</span>
+        <span id="footerMeta">fastgrow.online • /erp/ • /shop/ • /delivery/</span>
       </div>
     </div>
+  </footer>
+
+  <!-- 9. FLOATING WHATSAPP & BACK-TO-TOP -->
+  <button type="button" class="fab-top" id="fabTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑</button>
+  <a class="fab-wa" id="fabWa" href="#" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" title="WhatsApp">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.4 1.3-1.93 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.15-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.27-.29.59-.36.79-.36h.57c.18 0 .43-.07.67.51.24.58.82 2 .89 2.15.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
+  </a>
+
+  <!-- SOFTWARE DETAILS MODAL -->
+  <div class="modal-backdrop" id="detailsModal" onclick="if(event.target===this)closeModal('detailsModal')">
+    <div class="modal-box md">
+      <div class="modal-head">
+        <h3 id="detTitle">Software Details</h3>
+        <button type="button" class="close-btn" onclick="closeModal('detailsModal')">×</button>
+      </div>
+      <div class="modal-body" id="detBody"></div>
+    </div>
   </div>
 
-  <!-- V31.24.4: FLOATING QUICK SCROLL UP / DOWN -->
-  <div id="adminScrollFloat" class="erp-scroll-float no-print" aria-label="Quick scroll controls">
-    <button type="button" class="erp-scroll-btn" title="Scroll to Top" onclick="scrollAdminPage('top')">▲</button>
-    <button type="button" class="erp-scroll-btn" title="Scroll to Bottom" onclick="scrollAdminPage('bottom')">▼</button>
+  <!-- FOOTER INFO / LEGAL MODAL -->
+  <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this)closeModal('infoModal')">
+    <div class="modal-box md">
+      <div class="modal-head">
+        <h3 id="infoTitle">Information</h3>
+        <button type="button" class="close-btn" onclick="closeModal('infoModal')">×</button>
+      </div>
+      <div class="modal-body" id="infoBody" style="font-size:13.5px;color:var(--muted);line-height:1.65;"></div>
+    </div>
   </div>
+
+  <!-- 10. OWNER ADMIN PIN & CONTROL CENTER -->
+  <div class="modal-backdrop" id="adminModal" onclick="if(event.target===this)closeModal('adminModal')">
+    <!-- PIN Lock Screen (Server SHA-256 Verified via Admin ERP Passcode) -->
+    <div class="modal-box" id="pinBox">
+      <div class="modal-head">
+        <h3>⚙️ Profile Admin Login</h3>
+        <button type="button" class="close-btn" onclick="closeModal('adminModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">
+          Company Profile, Policies (Privacy / Terms), Software showcase aur Leads manage karne ke liye apna <strong>Admin ERP Passcode</strong> daalein.
+        </p>
+        <input id="pinInput" type="password" autocomplete="current-password" maxlength="20" class="input tabular" placeholder="Enter Admin ERP Passcode" onkeydown="if(event.key==='Enter')verifyPin();" />
+        <div id="pinError" style="display:none;color:#dc2626;font-size:12px;font-weight:600;margin-top:6px;">Galat Passcode! Kripya sahi Admin ERP passcode daalein.</div>
+        <button type="button" id="pinSubmitBtn" class="btn btn-blue" style="width:100%;margin-top:12px;" onclick="verifyPin()">Unlock Profile Admin</button>
+      </div>
+    </div>
+
+    <!-- Unlocked Control Center -->
+    <div class="modal-box lg" id="adminPanel" style="display:none;">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h3>Profile Admin Control Center</h3>
+          <span class="status-pill st-ok">● Unlocked</span>
+          <span class="sync-pill ok" id="cloudSyncBadge">☁️ Sheet Synced</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="btn btn-xs btn-danger" onclick="lockAdmin()">🔒 Lock Now</button>
+          <button type="button" class="close-btn" onclick="closeModal('adminModal')">×</button>
+        </div>
+      </div>
+
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab active" data-tab="software" onclick="switchAdminTab('software')">Software &amp; Photos</button>
+        <button type="button" class="admin-tab" data-tab="leadership" onclick="switchAdminTab('leadership')">Leadership</button>
+        <button type="button" class="admin-tab" data-tab="company" onclick="switchAdminTab('company')">Company &amp; Plans</button>
+        <button type="button" class="admin-tab" data-tab="policies" onclick="switchAdminTab('policies')">Policies &amp; Legal</button>
+        <button type="button" class="admin-tab" data-tab="leads" onclick="switchAdminTab('leads')">Leads Inbox <span class="badge-count" id="leadCountBadge">0</span></button>
+        <button type="button" class="admin-tab" data-tab="security" onclick="switchAdminTab('security')">Security &amp; Data</button>
+      </div>
+
+      <div class="modal-body" id="adminTabBody" style="background:#f8fafc;"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-wrap"></div>
+
+  <script src="js/config.js?v=31.25.0"></script>
+  <script src="js/company.js?v=31.25.0"></script>
 </body>
 </html>

@@ -1,14 +1,18 @@
-// Dairy Mitra Fresh PWA Service Worker (V31.24.4)
-// Network-first for static assets; never caches Google Apps Script API responses.
-const CACHE_NAME = "dairy-mitra-shop-v31.24.4";
+// Smart Dairy Mitra Fresh — Service Worker (V31.25.0)
+const CACHE_NAME = "dairy-mitra-v31.25.0";
 const CORE_ASSETS = [
-  "./shop.html",
-  "./css/shop.css",
-  "./js/config.js",
-  "./js/shop.js",
-  "./manifest.json",
-  "./images/icon-192x192.png",
-  "./images/icon-512x512.png"
+  "/",
+  "/erp/",
+  "/shop/",
+  "/delivery/",
+  "/css/company.css",
+  "/css/shop.css",
+  "/js/config.js",
+  "/js/company.js",
+  "/js/shop.js",
+  "/manifest.json",
+  "/images/icon-192x192.png",
+  "/images/icon-512x512.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -29,15 +33,15 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (!req || req.method !== "GET") return;
+  if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.hostname.includes("script.google.com") || url.hostname.includes("googleusercontent.com")) return;
-
+  if (url.hostname.includes("script.google.com") || url.hostname.includes("cashfree.com") || url.hostname.includes("googleusercontent.com")) {
+    return;
+  }
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
+        if (res && res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }

@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxYnHpg8AegMEsFM
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.24.4 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.25.0 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -149,7 +149,9 @@ var SHEET_HEADERS = {
   serviceLocations: ["id", "state", "city", "areasJson", "pincodesJson", "hubName", "cutoffTime", "deliveryFee", "status", "updatedAt"],
   deliveryCalendar: ["id", "date", "subscriptionId", "buyerId", "buyerName", "buyerPhone", "city", "area", "productId", "productName", "plannedQty", "overrideQty", "effectiveQty", "rate", "amount", "paymentMode", "status", "orderId", "deliveryBoy", "note", "updatedAt"],
   storeHolidays: ["id", "date", "city", "title", "status", "createdAt"],
-  walletTransactions: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "type", "amount", "balanceAfter", "refId", "mode", "note", "createdAt"]
+  walletTransactions: ["id", "date", "time", "buyerId", "buyerName", "buyerPhone", "type", "amount", "balanceAfter", "refId", "mode", "note", "createdAt"],
+  companyProfile: ["key", "value"],
+  companyLeads: ["id", "date", "name", "phone", "biz", "plan", "msg", "status"]
 };
 
 // Run this function once in the editor to trigger UrlFetchApp authorization
@@ -164,7 +166,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.24.4: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.25.0: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -183,7 +185,7 @@ var SEC_MAX_ATTEMPTS = 5;
 var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 // ============================================================================
-// V31.24.4: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// V31.25.0: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
 // ============================================================================
 function onOpen(e) {
   try {
@@ -419,7 +421,7 @@ function menuCleanLegacyCodDuplicatesWithBackup() {
 }
 
 // ============================================================================
-// V31.24.4: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// V31.25.0: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
 // ============================================================================
 function computeSha256Hex_(text) {
   var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
@@ -760,7 +762,9 @@ function setupAllSheetHeaders() {
     "Service_Locations": SHEET_HEADERS.serviceLocations,
     "Delivery_Calendar": SHEET_HEADERS.deliveryCalendar,
     "Store_Holidays": SHEET_HEADERS.storeHolidays,
-    "Wallet_Transactions": SHEET_HEADERS.walletTransactions
+    "Wallet_Transactions": SHEET_HEADERS.walletTransactions,
+    "Company_Profile": SHEET_HEADERS.companyProfile,
+    "Company_Leads": SHEET_HEADERS.companyLeads
   };
   Object.keys(sheetMap).forEach(function(sheetName) {
     var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
@@ -786,7 +790,7 @@ function setupAllSheetHeaders() {
   ensureDefaultServiceLocations_(ss);
   ensureAdminPasscodesInStoreSettings_(ss);
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.24.4)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.25.0)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1010,6 +1014,9 @@ function doGet(e) {
     if (action === "getSecurityAuditLog") {
       return jsonResponse(getSecurityAuditLog_(SpreadsheetApp.getActiveSpreadsheet(), params));
     }
+    if (action === "getCompanyProfile") {
+      return jsonResponse(getCompanyProfilePublic_(SpreadsheetApp.getActiveSpreadsheet()));
+    }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var result = {
       version: ver,
@@ -1052,7 +1059,7 @@ function doPost(e) {
 
     if (action === "syncAll") {
       var data = payload.data || {};
-      // V31.24.4 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
+      // V31.25.0 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
       var coreIncomingCount =
         (Array.isArray(data.members) ? data.members.length : 0) +
         (Array.isArray(data.milkCollections) ? data.milkCollections.length : 0) +
@@ -1252,7 +1259,7 @@ function doPost(e) {
     }
 
     if (action === "placeOrder" && payload.order) {
-      // V31.24.4: Server-side Paused City Guard (Service_Locations)
+      // V31.25.0: Server-side Paused City Guard (Service_Locations)
       var reqCity = String(payload.order.city || "").trim();
       if (reqCity) {
         var allSvcLocs = ensureDefaultServiceLocations_(ss);
@@ -1269,7 +1276,7 @@ function doPost(e) {
           }
         }
       }
-      // V31.24.4: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
+      // V31.25.0: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
       var cutoffMeta = getCutoffMetaIst_(ss, payload.order.city || "");
       var reqDelDate = String(payload.order.deliveryDate || "").slice(0, 10);
       if (!reqDelDate || reqDelDate < cutoffMeta.earliestDeliveryDate) {
@@ -1286,7 +1293,7 @@ function doPost(e) {
         var maxAllowedDate = addDaysIso_(cutoffMeta.earliestDeliveryDate, (cutoffMeta.advanceOrderDays || 7) - 1);
         payload.order.deliveryDate = (reqDelDate > maxAllowedDate) ? maxAllowedDate : reqDelDate;
       }
-      // V31.24.4: Strict Prepaid Milk Wallet Guard (Column I walletBalance — separate from Column H khataPaid)
+      // V31.25.0: Strict Prepaid Milk Wallet Guard (Column I walletBalance — separate from Column H khataPaid)
       var reqPmLower = String(payload.order.paymentMode || "").toLowerCase();
       if (reqPmLower.indexOf("wallet") !== -1) {
         ensureSheetHeader(ss, "Buyers", "walletBalance");
@@ -1519,6 +1526,29 @@ function doPost(e) {
       return jsonResponse(verifyAdminPasscode_(ss, payload));
     }
 
+    // ========================================================================
+    // V31.25.0 ACTIONS: Fastgrow.online Company Profile CMS & Leads (Server-Verified)
+    // ========================================================================
+    if (action === "submitCompanyLead") {
+      return jsonResponse(submitCompanyLead_(ss, payload));
+    }
+
+    if (action === "verifyCompanyAdminPin") {
+      return jsonResponse(verifyCompanyAdminPin_(ss, payload));
+    }
+
+    if (action === "saveCompanyProfile") {
+      return jsonResponse(saveCompanyProfile_(ss, payload));
+    }
+
+    if (action === "updateCompanyLeadStatus") {
+      return jsonResponse(updateCompanyLeadStatus_(ss, payload));
+    }
+
+    if (action === "deleteCompanyLead") {
+      return jsonResponse(deleteCompanyLead_(ss, payload));
+    }
+
     if (action === "saveAdminPasscodes") {
       return jsonResponse(saveAdminPasscodes_(ss, payload));
     }
@@ -1529,7 +1559,7 @@ function doPost(e) {
     }
 
     // ========================================================================
-    // V31.24.4 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
+    // V31.25.0 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
     // ========================================================================
     if (action === "saveServiceLocation" && payload.location) {
       ensureDefaultServiceLocations_(ss);
@@ -1758,12 +1788,12 @@ function writeKeyValue(ss, sheetName, obj, opts) {
 
 function writeObjects(ss, sheetName, headers, list, opts) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
-  // V31.24.4 PERMANENT EMPTY-SHEET WIPE PROTECTION:
+  // V31.25.0 PERMANENT EMPTY-SHEET WIPE PROTECTION:
   // Never wipe a populated Google Sheet tab with an empty array [] unless opts.forceWipe === true
   var forceWipe = Boolean(opts && opts.forceWipe === true);
   if (!forceWipe && (!list || list.length === 0) && sheet.getLastRow() > 1) {
     try {
-      Logger.log("V31.24.4 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
+      Logger.log("V31.25.0 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
     } catch (logErr) {}
     return;
   }
@@ -2205,7 +2235,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.24.4: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.25.0: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -2560,7 +2590,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.24.4: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.25.0: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -2805,7 +2835,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.24.4: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.25.0: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -3231,7 +3261,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.24.4: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.25.0: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -3274,7 +3304,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.24.4: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.25.0: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
@@ -3328,7 +3358,7 @@ function backfillMissingVerifiedDepositJes() {
 
 
 // ============================================================================
-// V31.24.4 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
+// V31.25.0 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
 // ============================================================================
 function getDefaultOdishaLocations_() {
   var nowIst = getNowIstGs();
@@ -3701,7 +3731,7 @@ function setupNightlySubscriptionTrigger() {
     .nearMinute(30)
     .inTimezone("Asia/Kolkata")
     .create();
-  Logger.log("V31.24.4 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
+  Logger.log("V31.25.0 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
 }
 
 function runNightlySubscriptionEngine() {
@@ -3709,6 +3739,161 @@ function runNightlySubscriptionEngine() {
   var res = generateSubscriptionOrdersForDate_(ss, "");
   Logger.log("Nightly Subscription Run: " + JSON.stringify(res));
   return res;
+}
+
+
+// ============================================================================
+// V31.25.0: FASTGROW.ONLINE COMPANY PROFILE CMS & LEADS HELPERS
+// ============================================================================
+function isAuthorizedAdminHash_(ss, payload) {
+  var raw = payload && (payload.passcodeHash || payload.passcode || "");
+  if (!raw) return null;
+  var providedHash = normalizeSha256Hash_(raw);
+  if (!providedHash) return null;
+  var admins = getStoredAdminList_(ss);
+  for (var i = 0; i < admins.length; i++) {
+    if (String(admins[i].passcodeHash).toLowerCase() === providedHash.toLowerCase()) {
+      return admins[i];
+    }
+  }
+  return null;
+}
+
+function getCompanyProfilePublic_(ss) {
+  try {
+    var sheet = ss.getSheetByName("Company_Profile");
+    if (!sheet) return { status: "success", profile: null };
+    var kv = sheetToKeyValue(sheet);
+    var raw = kv.profileJson || "";
+    if (!raw) return { status: "success", profile: null };
+    var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object") {
+      delete parsed.pin;
+      delete parsed.leads;
+      delete parsed.passcodeHash;
+    }
+    return { status: "success", profile: parsed };
+  } catch (err) {
+    return { status: "error", message: "Could not read Company_Profile: " + err };
+  }
+}
+
+function submitCompanyLead_(ss, payload) {
+  try {
+    var lead = (payload && payload.lead) ? payload.lead : payload;
+    var name = String((lead && lead.name) || "").trim();
+    var phone = String((lead && lead.phone) || "").replace(/\\D/g, "");
+    if (!name || phone.length < 10) {
+      return { status: "error", message: "Valid name and 10-digit phone are required." };
+    }
+    var row = {
+      id: String((lead && lead.id) || ("LD-" + Date.now())),
+      date: String((lead && lead.date) || getNowIstGs()),
+      name: name,
+      phone: phone,
+      biz: String((lead && lead.biz) || "—").trim(),
+      plan: String((lead && lead.plan) || "General").trim(),
+      msg: String((lead && lead.msg) || "—").trim(),
+      status: "New"
+    };
+    upsertRow(ss, "Company_Leads", SHEET_HEADERS.companyLeads, "id", row);
+    bumpSheetVersion();
+    return { status: "success", lead: row };
+  } catch (err) {
+    return { status: "error", message: "Failed to save lead: " + err };
+  }
+}
+
+function verifyCompanyAdminPin_(ss, payload) {
+  var auth = verifyAdminPasscode_(ss, payload);
+  if (!auth || auth.status !== "success") {
+    return auth || { status: "error", message: "Invalid passcode." };
+  }
+  var profRes = getCompanyProfilePublic_(ss);
+  var leads = sheetToObjects(ss.getSheetByName("Company_Leads"));
+  leads.reverse(); // Newest lead first
+  return {
+    status: "success",
+    admin: auth.admin,
+    profile: profRes.profile || null,
+    leads: leads
+  };
+}
+
+function saveCompanyProfile_(ss, payload) {
+  var admin = isAuthorizedAdminHash_(ss, payload);
+  if (!admin) {
+    appendSecurityAuditLog_(ss, "COMPANY_ADMIN", "UNKNOWN", "Company Profile", "SAVE_PROFILE_DENIED", "BLOCKED", "Invalid or missing passcodeHash");
+    return { status: "error", message: "Unauthorized: valid Admin ERP passcode required." };
+  }
+  var profile = payload && payload.profile;
+  if (!profile || typeof profile !== "object") {
+    return { status: "error", message: "Profile payload missing." };
+  }
+  var cleanProfile = {
+    company: profile.company || {},
+    software: Array.isArray(profile.software) ? profile.software : [],
+    plans: Array.isArray(profile.plans) ? profile.plans : [],
+    leadership: profile.leadership || {},
+    policies: profile.policies || {},
+    updatedAt: getNowIstGs(),
+    updatedBy: admin.name || "Admin"
+  };
+  var sheet = ss.getSheetByName("Company_Profile");
+  if (!sheet) {
+    sheet = ss.insertSheet("Company_Profile");
+    sheet.getRange(1, 1, 1, 2).setValues([SHEET_HEADERS.companyProfile]);
+  }
+  writeKeyValue(ss, "Company_Profile", {
+    profileJson: JSON.stringify(cleanProfile),
+    updatedAt: cleanProfile.updatedAt,
+    updatedBy: cleanProfile.updatedBy
+  });
+  appendSecurityAuditLog_(ss, "COMPANY_ADMIN", admin.id, admin.name, "SAVE_COMPANY_PROFILE", "SUCCESS", "Updated Company_Profile CMS");
+  var newVer = bumpSheetVersion();
+  return { status: "success", version: newVer, updatedAt: cleanProfile.updatedAt };
+}
+
+function updateCompanyLeadStatus_(ss, payload) {
+  var admin = isAuthorizedAdminHash_(ss, payload);
+  if (!admin) return { status: "error", message: "Unauthorized." };
+  var id = String((payload && payload.id) || "").trim();
+  var newStatus = String((payload && payload.status) || "Contacted").trim();
+  if (!id) return { status: "error", message: "Lead id required." };
+  var leads = sheetToObjects(ss.getSheetByName("Company_Leads"));
+  var found = null;
+  for (var i = 0; i < leads.length; i++) {
+    if (String(leads[i].id) === id) {
+      leads[i].status = newStatus;
+      found = leads[i];
+      break;
+    }
+  }
+  if (!found) return { status: "error", message: "Lead not found." };
+  upsertRow(ss, "Company_Leads", SHEET_HEADERS.companyLeads, "id", found);
+  bumpSheetVersion();
+  return { status: "success", lead: found };
+}
+
+function deleteCompanyLead_(ss, payload) {
+  var admin = isAuthorizedAdminHash_(ss, payload);
+  if (!admin) return { status: "error", message: "Unauthorized." };
+  var id = String((payload && payload.id) || "").trim();
+  if (!id) return { status: "error", message: "Lead id required." };
+  var sheet = ss.getSheetByName("Company_Leads");
+  if (!sheet) return { status: "success" };
+  var data = sheet.getDataRange().getValues();
+  if (data.length < 2) return { status: "success" };
+  var idCol = data[0].indexOf("id");
+  if (idCol === -1) idCol = 0;
+  for (var r = data.length - 1; r >= 1; r--) {
+    if (String(data[r][idCol]) === id) {
+      sheet.deleteRow(r + 1);
+      break;
+    }
+  }
+  bumpSheetVersion();
+  return { status: "success" };
 }
 `;
 
@@ -3825,7 +4010,7 @@ function formatOrderDateTimeIST(dateVal, timeVal) {
   return [dStr, tStr].filter(Boolean).join(" • ");
 }
 
-// V31.24.4: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
+// V31.25.0: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
 function getOrderSortTimestampMs(o) {
   if (!o) return 0;
   const rawCreated = String(o.createdAt || "").trim();

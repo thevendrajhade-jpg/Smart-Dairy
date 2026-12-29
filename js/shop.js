@@ -276,7 +276,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       const target = String(rawUrl || "").trim();
       let animData = null;
       if (!target) {
-        const r = await fetch("assets/cow-drink-milk.json");
+        const r = await fetch("../assets/cow-drink-milk.json");
         if (!r.ok) return null;
         animData = await r.json();
       } else if (/drive\.google\.com|^[A-Za-z0-9_-]{20,}$/i.test(target)) {
@@ -450,9 +450,9 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
       if (sunsetEl) sunsetEl.style.display = showTheme ? "block" : "none";
 
       if (showTheme) {
-        const img1 = storeSettings.heroImg1 || "images/hero-milk-pour.jpg";
-        const img2 = storeSettings.heroImg2 || "images/gir-cows-grazing.jpg";
-        const img3 = storeSettings.heroImg3 || "images/evening-cows-return.jpg";
+        const img1 = storeSettings.heroImg1 || "../images/hero-milk-pour.jpg";
+        const img2 = storeSettings.heroImg2 || "../images/gir-cows-grazing.jpg";
+        const img3 = storeSettings.heroImg3 || "../images/evening-cows-return.jpg";
         const setBg = (id, url) => { const el = document.getElementById(id); if (el) el.style.backgroundImage = `url('${url}')`; };
         setBg("heroSlide0", img1);
         setBg("heroSlide1", img2);
@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.24.4: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.25.0: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -2271,7 +2271,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.24.4 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.25.0 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2451,7 +2451,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.24.4 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.25.0 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2611,7 +2611,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.24.4: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.25.0: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2925,7 +2925,7 @@ function buildOrderProgressTracker(liveStatus) {
 function initShopPwa() {
   if ("serviceWorker" in navigator) {
     try {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     } catch (e) {}
   }
   if (safeGet("dairy_pwa_dismissed") === "1") return;
@@ -2963,7 +2963,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.24.4 BUYER PORTAL UI/UX ENGINE
+ * V31.25.0 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3485,7 +3485,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================================================
-// DAIRY MITRA BUYER PORTAL — V31.24.4 ENGINE
+// DAIRY MITRA BUYER PORTAL — V31.25.0 ENGINE
 // Solid BookMyShow GPS + Manual Dropdown + 5 Odisha Cities + Paused City UX +
 // Clean 2-Row Mobile Header + Vedaaz 7-Day Rolling Cart Chips + Holiday Lock +
 // 9:00 PM IST Cutoff (No Same-Day) + Prepaid Wallet + Admin-Only Postpaid + delivery_calendar

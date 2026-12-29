@@ -1013,7 +1013,7 @@ if (typeof window !== "undefined") {
 
 
 // ============================================================================
-// V31.24.4: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
+// V31.25.0: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
 // ============================================================================
 let _riderPollTimer = null;
 let _riderLastVersion = "";

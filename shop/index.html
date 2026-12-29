@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dairy Mitra Fresh - Online Dairy Store</title>
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dairy Mitra">
+  <link rel="manifest" href="../manifest.json?v=31.25.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="../images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../images/icon-192x192.png">
+  <link rel="stylesheet" href="../css/shop.css?v=31.25.0">
+  <link rel="stylesheet" href="../modules/support/support.css">
+  <link rel="stylesheet" href="../modules/payment/payment.css">
+</head>
+<body>
+
+  <!-- V31.17: INSTANT BUYER LOTTIE LOADING OVERLAY -->
+  <div id="shopLottieOverlay" class="shop-lottie-overlay" aria-live="polite">
+    <div class="shop-lottie-card">
+      <div id="shopLottieStage" class="shop-lottie-stage">
+        <div id="shopLottieFallback" class="shop-lottie-fallback">🐄🥛</div>
+      </div>
+      <div id="shopLottieText" class="shop-lottie-text">Pure Farm Milk Loading...</div>
+    </div>
+  </div>
+
+  <div id="announceBar" class="announce-bar">Fresh Farm Milk &amp; Pure Dairy Delivered Daily!</div>
+
+  <header class="header">
+    <div class="brand" onclick="switchShopView('catalog')">
+      <div class="brand-logo" id="brandLogoBox">🥛</div>
+      <div>
+        <div class="brand-name" id="brandTitleText">Dairy Mitra Fresh</div>
+        <div class="brand-tagline" id="headerTaglineText">100% Pure Farm Fresh Dairy</div>
+        <div style="font-size:0.72rem;color:var(--muted);" id="buyerGreetingText">Guest Buyer</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a id="headerCallLink" href="#" class="btn btn-outline btn-sm header-contact-pill" style="display:none;">📞 Call Us</a>
+      <button type="button" id="shopThemeToggle" class="btn btn-outline btn-sm hdr-icon-btn" onclick="toggleShopDarkMode()" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">🌙</button>
+      <button type="button" id="shopLangToggle" class="btn btn-outline btn-sm lang-toggle-btn" onclick="toggleShopLang()" title="Switch Hindi / English" aria-label="Switch Language">हिं</button>
+      <button type="button" id="authBtn" class="btn btn-outline btn-sm hdr-auth-btn" onclick="openAuthModal('login')" title="Buyer Account / Login" aria-label="Account or Login"><span class="hdr-icon" aria-hidden="true">👤</span><span class="hdr-label">Login / Signup</span><span id="authOnlineDot" class="auth-online-dot" style="display:none;" aria-hidden="true"></span></button>
+      <button type="button" id="headerCartBtn" class="btn btn-primary btn-sm hdr-cart-btn" onclick="openCartDrawer()" title="Open Cart" aria-label="Open Cart"><span class="hdr-icon" aria-hidden="true">🛒</span><span class="hdr-cart-label"> Cart (</span><span id="cartCountBadge" class="hdr-cart-badge">0</span><span class="hdr-cart-label">)</span></button>
+    </div>
+  </header>
+
+  <nav class="nav-strip">
+    <button type="button" class="nav-pill active" onclick="switchShopView('catalog')">🛍️ Shop Products</button>
+    <button type="button" class="nav-pill" onclick="switchShopView('orders')">📦 My Orders</button>
+    <button type="button" class="nav-pill" id="navSubsBtn" onclick="switchShopView('subscriptions')">🥛 Subscriptions</button>
+    <button type="button" class="nav-pill" onclick="switchShopView('account')">👤 My Account &amp; Addresses</button>
+    <button type="button" id="shopRefreshBtn" class="nav-pill" onclick="syncShopData(false)">🔄 Refresh</button>
+  </nav>
+
+  <main class="container">
+    <!-- VIEW 1: PRODUCT CATALOG -->
+    <section id="view-catalog" class="view-pane active">
+      <!-- NATIVE-MILK STYLE HERO SLIDESHOW -->
+      <div id="heroShowcase" class="hero-showcase">
+        <div class="hero-slides" id="heroSlidesWrap">
+          <div class="hero-slide active" id="heroSlide0" style="background-image: url('../images/hero-milk-pour.jpg');"></div>
+          <div class="hero-slide" id="heroSlide1" style="background-image: url('../images/gir-cows-grazing.jpg');"></div>
+          <div class="hero-slide" id="heroSlide2" style="background-image: url('../images/evening-cows-return.jpg');"></div>
+        </div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-pill-badge">
+            <span class="milk-drop-anim">🥛</span>
+            <span>100% Pure • Hormone-Free • Farm to Glass</span>
+          </div>
+          <h1 id="heroTitleDisplay" class="hero-title">Pure Farm-Fresh A2 Milk</h1>
+          <p id="heroSubtitleDisplay" class="hero-sub">From free-grazing Gir cows straight to your glass every morning.</p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('shopCatalogAnchor').scrollIntoView({behavior:'smooth'})">🛍️ Shop Fresh Dairy</button>
+            <button type="button" class="btn btn-outline hero-sub-btn" onclick="switchShopView('subscriptions')">🥛 Start Daily Milk Plan</button>
+          </div>
+        </div>
+        <button type="button" class="hero-arrow hero-prev" onclick="stepHeroSlide(-1)" aria-label="Previous slide">‹</button>
+        <button type="button" class="hero-arrow hero-next" onclick="stepHeroSlide(1)" aria-label="Next slide">›</button>
+        <div class="hero-dots" id="heroDotsWrap">
+          <button type="button" class="hero-dot active" onclick="goHeroSlide(0)"></button>
+          <button type="button" class="hero-dot" onclick="goHeroSlide(1)"></button>
+          <button type="button" class="hero-dot" onclick="goHeroSlide(2)"></button>
+        </div>
+      </div>
+
+      <!-- TRUST HIGHLIGHTS STRIP -->
+      <div id="farmTrustStrip" class="trust-strip">
+        <div class="trust-item"><span>🐄</span><div><strong>Desi Gir Cows</strong><small>Free-grazing open pasture</small></div></div>
+        <div class="trust-item"><span>❄️</span><div><strong>4°C Instant Chill</strong><small>Zero preservatives or additives</small></div></div>
+        <div class="trust-item"><span>🌅</span><div><strong>Morning &amp; Evening</strong><small>Doorstep delivery in 12 hrs</small></div></div>
+        <div class="trust-item"><span>🧪</span><div><strong>Daily Fat &amp; SNF Test</strong><small>Lab-checked purity every batch</small></div></div>
+      </div>
+
+      <!-- V31.25.0: PWA INSTALL BANNER -->
+      <div id="pwaInstallBanner" class="pwa-install-banner" style="display:none;">
+        <div class="pwa-install-copy">
+          <span class="pwa-install-icon">📲</span>
+          <div>
+            <strong id="pwaInstallTitle">Install Dairy Mitra App</strong>
+            <small id="pwaInstallSub">1-tap home screen access for faster daily milk orders</small>
+          </div>
+        </div>
+        <div class="pwa-install-actions">
+          <button type="button" id="pwaInstallBtn" class="btn btn-primary btn-sm" onclick="promptPwaInstall()">Install</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="dismissPwaInstallBanner()" aria-label="Dismiss install banner">✕</button>
+        </div>
+      </div>
+
+      <!-- V31.25.0: SWIPEABLE OFFER BANNER CAROUSEL -->
+      <section id="shopOfferCarousel" class="offer-carousel" aria-label="Featured Dairy Offers"></section>
+
+      <!-- V31.25.0: ORDER AGAIN QUICK STRIP (LOGGED-IN BUYERS) -->
+      <section id="orderAgainSection" class="order-again-section" style="display:none;">
+        <div class="order-again-head">
+          <h3 id="orderAgainHeading">🔁 Order Again</h3>
+          <small id="orderAgainSub">Your recent favourites — 1 tap to add</small>
+        </div>
+        <div id="orderAgainStrip" class="order-again-strip"></div>
+      </section>
+
+      <!-- V31.25.0: RECENTLY VIEWED QUICK STRIP -->
+      <section id="recentlyViewedSection" class="recent-viewed-section" style="display:none;">
+        <div class="order-again-head">
+          <h3 id="recentViewedHeading">👀 Recently Viewed</h3>
+          <small id="recentViewedSub">Products you just checked</small>
+        </div>
+        <div id="recentlyViewedStrip" class="order-again-strip"></div>
+      </section>
+
+      <div id="shopCatalogAnchor" class="toolbar sticky-search-bar">
+        <div class="search-input-wrap">
+          <span class="search-input-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="shopSearchInput" class="form-control" placeholder="Search milk, ghee, paneer..." oninput="renderCatalog()" autocomplete="off">
+          <button type="button" id="shopSearchClearBtn" class="search-clear-btn" onclick="clearShopSearch()" aria-label="Clear search" style="display:none;">✕</button>
+        </div>
+        <div class="cat-pills" id="categoryPills"></div>
+        <div class="sort-filter-bar" id="catalogSortFilterBar" aria-label="Sort and filter products"></div>
+      </div>
+      <div class="product-grid" id="shopProductGrid"></div>
+
+      <!-- FARM STORY & VISUALIZATION SHOWCASE -->
+      <section id="farmStorySection" class="farm-story-section">
+        <div class="farm-story-header">
+          <h2>🌾 Why Our Farm Milk?</h2>
+          <p>See how your daily glass of milk travels naturally from open green pastures to your home.</p>
+        </div>
+        <div class="farm-story-grid">
+          <div class="story-card">
+            <div class="story-img" id="storyImg0" style="background-image: url('../images/hero-milk-pour.jpg');"></div>
+            <div class="story-body">
+              <h3>🥛 Poured Fresh, Never Reconstituted</h3>
+              <p>Rich, creamy natural milk with full cream &amp; intact A2 nutrients—poured straight from chilled stainless vessels.</p>
+            </div>
+          </div>
+          <div class="story-card">
+            <div class="story-img" id="storyImg1" style="background-image: url('../images/gir-cows-grazing.jpg');"></div>
+            <div class="story-body">
+              <h3>🐄 Happy Grazing Gir Cows</h3>
+              <p>Our indigenous Gir herd grazes freely on natural green fodder in open sunlight, keeping every drop pure and wholesome.</p>
+            </div>
+          </div>
+          <div class="story-card">
+            <div class="story-img" id="storyImg2" style="background-image: url('../images/evening-cows-return.jpg');"></div>
+            <div class="story-body">
+              <h3>🌇 Evening Return &amp; Morning Dispatch</h3>
+              <p>As the herd returns at sunset, evening &amp; morning milk is hygienically collected and delivered to your doorstep.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- VIEW 2: MY ORDERS -->
+    <section id="view-orders" class="view-pane">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>📦</span> <span>My Order History &amp; Live Status</span></h3>
+          <button type="button" id="ordersRefreshBtn" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Check Status</button>
+        </div>
+        <div class="card-body" id="myOrdersContainer"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: OFFERS & DAILY MILK SUBSCRIPTIONS -->
+    <section id="view-subscriptions" class="view-pane">
+      <div id="shopOffersCard" class="card offers-card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h3><span>🎁</span> <span>Active Offers &amp; Discount Coupons</span></h3>
+        </div>
+        <div class="card-body">
+          <div id="shopOffersGrid" class="offers-grid"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🥛</span> <span>New Daily Milk / Dairy Subscription</span></h3>
+        </div>
+        <div class="card-body">
+          <form id="subForm" onsubmit="handleCreateSubscription(event)">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
+              <div class="form-group">
+                <label for="subProduct">Select Product</label>
+                <select id="subProduct" class="form-control" required onchange="updateSubPricePreview()"></select>
+              </div>
+              <div class="form-group">
+                <label for="subQty">Daily Quantity</label>
+                <input type="number" step="0.5" min="0.5" id="subQty" class="form-control" value="1" required oninput="updateSubPricePreview()">
+              </div>
+              <div class="form-group">
+                <label for="subFreq">Frequency</label>
+                <select id="subFreq" class="form-control" onchange="onSubFreqChange()">
+                  <option value="Daily">Daily (Every Day)</option>
+                  <option value="Alternate Days">Alternate Days</option>
+                  <option value="Weekends">Weekends Only</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="subSlot">Delivery Slot</label>
+                <select id="subSlot" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label for="subDays">Pre-Paid Duration (Auto by Frequency)</label>
+                <input type="number" min="1" id="subDays" class="form-control" value="30" readonly style="background:#f8fafc; font-weight:700;">
+              </div>
+              <div class="form-group">
+                <label>Payment Plan</label>
+                <input type="text" class="form-control" value="💳 Pre-Paid Only (No Cash)" readonly style="background:#eff6ff; color:#1e40af; font-weight:700;">
+              </div>
+            </div>
+
+            <!-- Live Pre-Paid Calculation & Discount Summary -->
+            <div id="subPriceBox" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:14px; margin:12px 0;">
+              <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:#334155; margin-bottom:4px;">
+                <span id="subCalcFormulaText">30 Days × ₹0.00</span>
+                <strong id="subGrossTotal">₹0.00</strong>
+              </div>
+              <div id="subDiscRow" style="display:flex; justify-content:space-between; font-size:0.88rem; color:#059669; margin-bottom:6px;">
+                <span id="subDiscLabel">Subscription Discount (10% OFF)</span>
+                <strong id="subDiscAmount">-₹0.00</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #86efac; padding-top:8px; font-size:1.08rem; font-weight:800;">
+                <span>Final Pre-Paid Payable:</span>
+                <span id="subFinalPayable" style="color:var(--secondary); font-size:1.22rem;">₹0.00</span>
+              </div>
+            </div>
+
+            <button type="submit" id="subSubmitBtn" class="btn btn-secondary">🛒 Add Subscription to Cart &amp; Pay Pre-Paid</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- V31.25.0: VISUAL MONTHLY MILK CALENDAR & VACATION PAUSE -->
+      <div class="card" id="milkCalendarCard" style="display:none; margin-bottom:16px;">
+        <div class="card-header milk-cal-header">
+          <h3><span>🗓️</span> <span id="milkCalHeading">Monthly Milk Calendar</span></h3>
+          <div class="milk-cal-nav">
+            <button type="button" class="btn btn-outline btn-sm" onclick="changeMilkCalendarMonth(-1)" aria-label="Previous month">◀</button>
+            <span id="milkCalMonthLabel" class="milk-cal-month-lbl"></span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="changeMilkCalendarMonth(1)" aria-label="Next month">▶</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="milkCalendarSubSelectWrap" style="margin-bottom:10px; display:none;">
+            <select id="milkCalSubSelect" class="form-control" onchange="renderMilkCalendar()"></select>
+          </div>
+          <div class="milk-cal-legend">
+            <span><i class="cal-dot cal-dot-delivered"></i> Delivered</span>
+            <span><i class="cal-dot cal-dot-paused"></i> Paused</span>
+            <span><i class="cal-dot cal-dot-upcoming"></i> Upcoming</span>
+          </div>
+          <div id="milkCalendarGrid" class="milk-cal-grid"></div>
+          <div class="vacation-pause-box">
+            <div class="vacation-pause-title">✈️ Quick Vacation Pause (Date Range)</div>
+            <div class="vacation-pause-row">
+              <input type="date" id="vacPauseStart" class="form-control" aria-label="Vacation start date">
+              <span class="vac-sep">to</span>
+              <input type="date" id="vacPauseEnd" class="form-control" aria-label="Vacation end date">
+              <button type="button" class="btn btn-outline btn-sm" onclick="applyVacationPauseRange()">⏸️ Pause Dates</button>
+            </div>
+            <small class="vacation-pause-hint">Tip: Tap any upcoming date on the calendar to pause or resume that day.</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><span>📅</span> <span>My Active Subscriptions &amp; Vacation Pause</span></h3></div>
+        <div class="card-body" id="mySubsContainer"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MY ACCOUNT & ADDRESSES -->
+    <section id="view-account" class="view-pane">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>👤</span> <span>My Profile</span></h3>
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm" style="display:none;" onclick="logoutBuyer()">Logout</button>
+        </div>
+        <div class="card-body" id="profileBody"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><span>📍</span> <span>Saved Delivery Addresses</span></h3></div>
+        <div class="card-body">
+          <form id="addressForm" onsubmit="handleAddAddress(event)" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:16px;">
+            <input type="hidden" id="editAddrIndex" value="">
+            <input type="hidden" id="addrGpsLink" value="">
+            <input type="text" id="addrLabel" class="form-control" placeholder="Label (e.g. Home, Office)" required>
+            <input type="text" id="addrFull" class="form-control" placeholder="House No, Street, Landmark" required>
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <button type="button" class="btn btn-outline btn-sm" id="addrGpsBtn" onclick="captureSavedAddressGps()">📍 Save GPS Pin (Optional)</button>
+              <div id="addrGpsStatus" style="font-size:0.75rem; color:var(--secondary);"></div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="submit" id="saveAddrBtn" class="btn btn-primary" style="flex:1;">+ Save Address</button>
+              <button type="button" id="cancelAddrEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelAddressEdit()">Cancel</button>
+            </div>
+          </form>
+          <div id="savedAddressesList"></div>
+        </div>
+      </div>
+
+      <div class="card" id="buyerSupportCard" style="margin-top:16px;">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3><span>🎫</span> <span>Support &amp; Helpdesk</span></h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="syncShopData(false)">🔄 Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="toggleRaiseTicketForm()">+ Raise New Ticket</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <form id="raiseTicketFormWrap" onsubmit="submitBuyerTicket(event)" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:10px;">
+              <div>
+                <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Order / Subscription (Optional)</label>
+                <select id="supOrderSelect" class="form-control">
+                  <option value="">General Inquiry / Other</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Issue Subject *</label>
+                <select id="supSubjectSelect" class="form-control" required>
+                  <option value="Late / Missed Delivery">Late / Missed Delivery</option>
+                  <option value="Milk Quality / Leakage">Milk Quality / Leakage</option>
+                  <option value="Wrong Item / Quantity">Wrong Item / Quantity</option>
+                  <option value="Payment / UPI / Cashfree Issue">Payment / UPI / Cashfree Issue</option>
+                  <option value="Subscription Billing">Subscription Billing</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Describe Your Issue / Reason *</label>
+              <textarea id="supDescInput" class="form-control" rows="3" placeholder="Please share details so our team can resolve it quickly..." required></textarea>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">📷 Attach Photo (JPG, Auto-Compressed)</label>
+                <input type="file" id="supPhotoInput" accept="image/*" onchange="handleBuyerSupportPhoto(event)" style="font-size:12px;">
+                <div id="supPhotoPreview"></div>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleRaiseTicketForm(false)">Cancel</button>
+                <button type="submit" id="supSubmitBtn" class="btn btn-primary btn-sm">📤 Submit Ticket</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="mySupportTicketsContainer"></div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- EVENING SUNSET FARM RETURN BANNER -->
+  <section id="eveningSunsetBanner" class="sunset-banner" style="background-image: url('../images/evening-cows-return.jpg');">
+    <div class="sunset-overlay"></div>
+    <div class="sunset-inner">
+      <h2>🌇 Pure Dairy, Every Morning &amp; Evening</h2>
+      <p>Subscribe once and wake up to farm-fresh Gir cow milk, bilona ghee, and malai paneer.</p>
+      <button type="button" class="btn btn-secondary" onclick="switchShopView('subscriptions'); window.scrollTo({top:0,behavior:'smooth'});">📅 Subscribe for Daily Delivery</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4 id="footerBrandTitle">🥛 Dairy Mitra Fresh</h4>
+        <p id="footerAboutText" class="footer-muted">Farm-fresh pure cow &amp; buffalo milk, desi ghee, and paneer delivered daily.</p>
+        <div class="footer-badges" id="footerLegalBadges"></div>
+      </div>
+      <div class="footer-col">
+        <h4>Customer Policies</h4>
+        <ul class="footer-links">
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('contact')">📞 Contact Us</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('return')">↩️ Return &amp; Refund Policy</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('terms')">📜 Terms &amp; Conditions</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openPolicyModal('privacy')">🔒 Privacy Policy</button></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Store &amp; Location</h4>
+        <div id="footerContactDetails" class="footer-contact-list"></div>
+        <div id="footerWaWrap" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div id="footerTextDisplay">© 2026 Dairy Mitra Fresh. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <!-- POLICY & CONTACT MODAL -->
+  <div id="policyModal" class="modal-backdrop" onclick="if(event.target===this) closePolicyModal()">
+    <div class="modal-box" style="max-width:540px;">
+      <div class="modal-header">
+        <h3 id="policyModalTitle">Policy</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePolicyModal()">✕</button>
+      </div>
+      <div class="modal-body" id="policyModalBody" style="line-height:1.65; color:#334155; font-size:0.93rem;"></div>
+    </div>
+  </div>
+
+  <!-- CART & CHECKOUT DRAWER -->
+  <div id="cartBackdrop" class="drawer-backdrop" onclick="if(event.target===this) closeCartDrawer()">
+    <div class="cart-drawer">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="cart-head">
+        <h3>🛒 Your Cart &amp; Checkout</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeCartDrawer()">✕</button>
+      </div>
+      <div class="cart-body">
+        <!-- V31.25.0: FREE DELIVERY PROGRESS BAR -->
+        <div id="freeDeliveryBar" class="free-delivery-bar" style="display:none;"></div>
+        <div id="cartItemsList"></div>
+        <div id="cartUpsellSection" class="cart-upsell-section" style="display:none;"></div>
+
+        <div id="couponSection" style="margin-top:14px; display:flex; gap:8px;">
+          <input type="text" id="couponInput" class="form-control" placeholder="Coupon Code (e.g. MILK10)">
+          <button type="button" class="btn btn-outline btn-sm" onclick="applyCoupon()">Apply</button>
+        </div>
+
+        <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+          <div class="form-group">
+            <label for="checkoutAddressSelect">Delivery Address</label>
+            <select id="checkoutAddressSelect" class="form-control" onchange="onCheckoutAddrChange()"></select>
+            <input type="text" id="checkoutManualAddr" class="form-control" style="margin-top:6px;" placeholder="Or type delivery address...">
+          </div>
+          <div class="form-group">
+            <button type="button" id="checkoutGpsBtn" class="btn btn-outline btn-sm" onclick="captureGpsLocation()">📍 Use Current GPS Location (Optional)</button>
+            <div id="gpsStatusText" style="font-size:0.78rem; color:var(--secondary); margin-top:4px;"></div>
+          </div>
+          <div class="form-group">
+            <label for="checkoutSlot">Delivery Slot</label>
+            <div id="checkoutSlotChips" class="slot-chips" role="group" aria-label="Delivery Slot Options"></div>
+            <select id="checkoutSlot" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label for="checkoutPayment">Payment Method</label>
+            <select id="checkoutPayment" class="form-control" onchange="onPaymentMethodChange()"></select>
+          </div>
+          <div id="upiQrBox" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px; margin-bottom:12px; text-align:center;">
+            <div style="font-weight:700; margin-bottom:6px;">Scan or Tap to Pay via UPI</div>
+            <div id="upiIdDisplay" style="font-size:0.9rem; font-weight:700; color:var(--primary); margin-bottom:8px;"></div>
+            <a id="upiDeepLink" href="#" class="btn btn-primary btn-sm" style="margin-bottom:8px;">📱 Open UPI App</a>
+            <input type="text" id="checkoutUtr" class="form-control" placeholder="Enter UPI Ref / UTR Number (optional)">
+          </div>
+        </div>
+      </div>
+      <div class="cart-foot">
+        <div style="font-size:0.85rem; color:var(--muted); display:flex; justify-content:space-between;"><span>Subtotal:</span><strong id="cartSubtotal">₹0.00</strong></div>
+        <div style="font-size:0.85rem; color:var(--muted); display:flex; justify-content:space-between;"><span>Delivery:</span><strong id="cartDeliveryFee">₹0.00</strong></div>
+        <div id="cartDiscountRow" style="font-size:0.85rem; color:var(--secondary); display:none; justify-content:space-between;"><span>Discount:</span><strong id="cartDiscountAmt">-₹0.00</strong></div>
+        <div style="font-size:1.1rem; font-weight:800; display:flex; justify-content:space-between; margin:8px 0 12px;"><span>Grand Total:</span><span id="cartGrandTotal" style="color:var(--secondary);">₹0.00</span></div>
+        <button type="button" class="btn btn-secondary" style="width:100%; padding:12px;" id="placeOrderBtn" onclick="placeOnlineOrder()">✅ Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUYER LOGIN / SIGNUP MODAL -->
+  <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="authModalTitle">👤 Buyer Login / Quick Signup</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="authModeTabs" class="auth-seg-tabs" role="tablist" aria-label="Login or Sign Up">
+          <button type="button" id="authTabLogin" class="auth-seg-tab active" role="tab" aria-selected="true" onclick="switchAuthMode('login')">🔐 Login</button>
+          <button type="button" id="authTabSignup" class="auth-seg-tab" role="tab" aria-selected="false" onclick="switchAuthMode('signup')">✨ Sign Up</button>
+        </div>
+
+        <form id="buyerAuthForm" onsubmit="handleBuyerAuth(event)">
+          <div id="authNameGroup" class="form-group" style="display:none;">
+            <label for="authName">Full Name</label>
+            <input type="text" id="authName" class="form-control" placeholder="e.g. Amit Sharma">
+          </div>
+          <div class="form-group">
+            <label for="authPhone">Mobile Number (10 Digits)</label>
+            <input type="tel" id="authPhone" class="form-control" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="e.g. 9876543210" required>
+          </div>
+          <div class="form-group">
+            <label for="authPin">4-Digit PIN</label>
+            <div class="pin-input-wrap">
+              <input type="password" id="authPin" class="form-control" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" placeholder="e.g. 1234" required>
+              <button type="button" class="pin-eye-btn" onclick="togglePinVisibility('authPin', this)" aria-label="Show or hide PIN">👁️</button>
+            </div>
+          </div>
+          <div id="authEmailGroup" class="form-group" style="display:none;">
+            <label for="authEmail">Gmail Address (For PIN Reset &amp; PDF Receipt)</label>
+            <input type="email" id="authEmail" class="form-control" placeholder="e.g. name@gmail.com">
+          </div>
+          <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width:100%;">🔐 Login to Shop</button>
+          <div class="auth-link-row" id="authForgotRow">
+            <span style="font-size:0.78rem;color:var(--muted);">Forgot your 4-digit PIN?</span>
+            <button type="button" class="auth-text-btn" onclick="toggleForgotPinMode(true)">🔑 Forgot PIN?</button>
+          </div>
+        </form>
+
+        <div id="forgotPinPanel" style="display:none;">
+          <div class="otp-stepper" aria-label="PIN reset steps">
+            <span id="otpStepPill1" class="otp-step-pill active">1. Send OTP</span>
+            <span class="otp-step-arrow">→</span>
+            <span id="otpStepPill2" class="otp-step-pill">2. Verify &amp; New PIN</span>
+          </div>
+          <div id="otpStatusBox" class="otp-status-box"></div>
+          <div id="otpStep1">
+            <div class="form-group">
+              <label for="resetPhone">Registered Mobile Number (10 Digits)</label>
+              <input type="tel" id="resetPhone" class="form-control" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210">
+            </div>
+            <div class="form-group">
+              <label for="resetEmail">Registered Gmail Address</label>
+              <input type="email" id="resetEmail" class="form-control" placeholder="e.g. name@gmail.com">
+            </div>
+            <button type="button" id="sendOtpBtn" class="btn btn-primary" style="width:100%;" onclick="sendBuyerOtpCode()">📧 Send Gmail OTP</button>
+          </div>
+          <div id="otpStep2" style="display:none;">
+            <div class="form-group">
+              <label for="resetOtpCode">6-Digit Gmail OTP</label>
+              <input type="text" id="resetOtpCode" class="form-control" inputmode="numeric" maxlength="6" placeholder="e.g. 482910">
+            </div>
+            <div class="form-group">
+              <label for="resetNewPin">New 4-Digit PIN</label>
+              <div class="pin-input-wrap">
+                <input type="password" id="resetNewPin" class="form-control" inputmode="numeric" maxlength="4" placeholder="e.g. 1234">
+                <button type="button" class="pin-eye-btn" onclick="togglePinVisibility('resetNewPin', this)" aria-label="Show or hide new PIN">👁️</button>
+              </div>
+            </div>
+            <button type="button" id="verifyOtpBtn" class="btn btn-secondary" style="width:100%;" onclick="verifyAndResetBuyerPin()">✅ Verify OTP &amp; Reset PIN</button>
+            <div class="auth-link-row">
+              <span id="otpResendTimer" style="font-size:0.78rem;color:var(--muted);"></span>
+              <button type="button" id="resendOtpBtn" class="auth-text-btn" onclick="resetOtpStepBack()">↻ Resend / Change Details</button>
+            </div>
+          </div>
+          <div class="auth-link-row" style="margin-top:12px;">
+            <button type="button" class="auth-text-btn" onclick="toggleForgotPinMode(false)">← Back to Login</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDER SUCCESS MODAL -->
+  <div id="orderSuccessModal" class="modal-backdrop" onclick="if(event.target===this) closeSuccessModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🎉 Order Placed Successfully!</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeSuccessModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center; position:relative; overflow:hidden;">
+        <div id="orderConfettiLayer" class="order-confetti-layer" aria-hidden="true"></div>
+        <div id="successOrderEta" class="success-order-eta" style="display:none;"></div>
+        <p id="successOrderSummary" style="margin-bottom:16px; color:#334155;"></p>
+        <a id="successWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width:100%; margin-bottom:10px;">💬 Send Order on WhatsApp</a>
+        <button type="button" class="btn btn-outline" style="width:100%;" onclick="closeSuccessModal()">Track in My Orders</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- BUYER ORDER RECEIPT MODAL -->
+  <div id="buyerReceiptModal" class="modal-backdrop" onclick="if(event.target===this) closeBuyerReceiptModal()">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3>🧾 Order Receipt / Tax Invoice</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeBuyerReceiptModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="buyerReceiptContent" class="buyer-receipt-paper"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="printBuyerOrderReceiptNow()">🖨️ Print Receipt</button>
+          <button type="button" class="btn btn-secondary" style="flex:1;" id="buyerReceiptPdfBtn">📥 Download PDF</button>
+          <button type="button" class="btn btn-outline" onclick="closeBuyerReceiptModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="buyerReceiptPrintArea" class="buyer-receipt-print-only"></div>
+
+  <!-- V31.25.0: PRODUCT QUICK-VIEW & DIRECT SHARE MODAL (DEEP-LINK) -->
+  <div id="productDetailModal" class="modal-backdrop" onclick="if(event.target===this) closeProductDetailModal()">
+    <div class="modal-card pd-modal-card">
+      <div class="modal-header">
+        <h3 id="pdModalHeaderTitle">🥛 Product Details</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeProductDetailModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pdImgBox" class="pd-img-box">🥛</div>
+        <div class="pd-meta-row">
+          <span id="pdCategory" class="pd-cat-pill">Dairy</span>
+          <span id="pdStockBadge" class="stock-badge in-stock">In Stock</span>
+        </div>
+        <h2 id="pdTitle" class="pd-title">Product Name</h2>
+        <p id="pdDesc" class="pd-desc"></p>
+        <div class="pd-price-box">
+          <span id="pdPrice" class="prod-price">₹0.00</span>
+          <small id="pdUnit" style="color:var(--muted);">/ Unit</small>
+        </div>
+        <div class="pd-actions-grid">
+          <button type="button" id="pdAddCartBtn" class="btn btn-primary" style="grid-column: 1 / -1;">🛒 Add to Cart</button>
+          <button type="button" id="pdWhatsappBtn" class="btn btn-secondary">💬 WhatsApp Share</button>
+          <button type="button" id="pdCopyLinkBtn" class="btn btn-outline">📋 Copy Link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- V31.25.0: FLOATING CART INDICATOR BAR -->
+  <button type="button" id="floatingCartBar" class="floating-cart-bar" onclick="openCartDrawer()" style="display:none;" aria-label="View Cart and Checkout">
+    <span class="floating-cart-meta" id="floatingCartMeta">🛒 0 Items • ₹0.00</span>
+    <span class="floating-cart-cta">View Cart →</span>
+  </button>
+
+  <!-- V31.25.0: MOBILE APP FIXED BOTTOM NAVIGATION (<= 768px) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" class="mob-nav-btn active" data-mob-view="catalog" onclick="switchShopView('catalog')">
+      <span class="mob-nav-icon">🏠</span>
+      <span class="mob-nav-label">Home</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="categories" onclick="openCategoriesSheet()">
+      <span class="mob-nav-icon">📂</span>
+      <span class="mob-nav-label">Categories</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="orders" onclick="switchShopView('orders')">
+      <span class="mob-nav-icon">📦</span>
+      <span class="mob-nav-label">Orders</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="subscriptions" onclick="switchShopView('subscriptions')">
+      <span class="mob-nav-icon">🎁</span>
+      <span class="mob-nav-label">Offers</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-view="account" onclick="switchShopView('account')">
+      <span class="mob-nav-icon">👤</span>
+      <span class="mob-nav-label">Profile</span>
+    </button>
+  </nav>
+
+  <!-- V31.25.0: MOBILE CATEGORIES BOTTOM SHEET -->
+  <div id="mobileCategoriesSheet" class="modal-backdrop mobile-sheet-backdrop" onclick="if(event.target===this) closeCategoriesSheet()">
+    <div class="mobile-sheet-card">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="modal-header" style="padding: 8px 16px 12px;">
+        <h3 style="margin:0; font-size:1.05rem;">📂 Browse Categories</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeCategoriesSheet()">✕</button>
+      </div>
+      <div id="mobileCategoriesList" class="mob-cat-grid"></div>
+    </div>
+  </div>
+
+  <!-- V31.25.0: FLOATING WHATSAPP HELP & BACK TO TOP -->
+  <a id="floatingWaHelpBtn" class="floating-wa-btn" href="#" target="_blank" rel="noopener noreferrer" title="Chat on WhatsApp" aria-label="WhatsApp Help" style="display:none;">💬</a>
+  <button type="button" id="shopBackToTopBtn" class="back-to-top-btn" onclick="scrollShopToTop()" aria-label="Back to top">↑ Top</button>
+
+  <div id="shopToast" class="toast"></div>
+
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+
+  <!-- BUYER SUPPORT PHOTO LIGHTBOX -->
+  <div id="buyerPhotoLightbox" class="modal-backdrop" onclick="if(event.target===this) closeBuyerPhotoZoom()" style="z-index:10050;">
+    <div class="modal-card" style="max-width:92vw; width:auto; background:#0f172a; padding:12px; text-align:center;">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+        <button type="button" class="btn btn-outline btn-sm" style="color:#fff;border-color:#475569;" onclick="closeBuyerPhotoZoom()">✕ Close</button>
+      </div>
+      <img id="buyerZoomImg" src="" alt="Support Photo" style="max-width:86vw; max-height:78vh; border-radius:8px; object-fit:contain;">
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_svg.min.js"></script>
+  <script src="../js/config.js?v=31.25.0"></script>
+  <script src="../js/shop.js?v=31.25.0"></script>
+  <script src="../modules/support/buyer-support.js"></script>
+  <script src="../modules/payment/buyer-payment.js?v=31.25.0"></script>
+  <!-- V31.07: UNIVERSAL OK, SUCCESSFULLY MODAL (BUYER) -->
+  <div id="buyerOkModal" class="modal-backdrop" onclick="if(event.target===this) closeBuyerOkPopup()" style="z-index:10060;">
+    <div class="modal-card" style="max-width:340px; text-align:center; padding:24px 20px 18px; background:#fff; border-radius:14px;">
+      <div style="width:54px;height:54px;border-radius:999px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;margin:0 auto 10px;">✓</div>
+      <h3 style="margin:0 0 8px;color:#14532d;font-size:18px;">OK, Successfully!</h3>
+      <p id="buyerOkModalMsg" style="margin:0 0 16px;color:#334155;font-size:14px;line-height:1.45;"></p>
+      <button type="button" class="btn btn-primary" style="min-width:110px;font-weight:700;background:#16a34a;border-color:#16a34a;" onclick="closeBuyerOkPopup()">✓ OK</button>
+    </div>
+  </div>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
