@@ -1,5 +1,5 @@
-// Smart Dairy Mitra Fresh — Service Worker (V31.25.0)
-const CACHE_NAME = "dairy-mitra-v31.25.0";
+// Smart Dairy Mitra Fresh — Service Worker (V31.26.0)
+const CACHE_NAME = "dairy-mitra-v31.26.0";
 const CORE_ASSETS = [
   "/",
   "/erp/",
@@ -8,6 +8,9 @@ const CORE_ASSETS = [
   "/css/company.css",
   "/css/shop.css",
   "/js/config.js",
+  "/js/offline-vault.js",
+  "/js/admin.js",
+  "/js/delivery.js",
   "/js/company.js",
   "/js/shop.js",
   "/manifest.json",

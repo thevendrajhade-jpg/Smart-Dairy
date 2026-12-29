@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxYnHpg8AegMEsFM
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.25.0 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.26.0 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -166,7 +166,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.25.0: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.26.0: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -185,7 +185,7 @@ var SEC_MAX_ATTEMPTS = 5;
 var SEC_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 // ============================================================================
-// V31.25.0: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
+// V31.26.0: GOOGLE SHEET CUSTOM MENU — 🔐 ERP Sheet Control
 // ============================================================================
 function onOpen(e) {
   try {
@@ -421,7 +421,7 @@ function menuCleanLegacyCodDuplicatesWithBackup() {
 }
 
 // ============================================================================
-// V31.25.0: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
+// V31.26.0: SHA-256 PASSCODE, 5-TRY / 15-MIN LOCKOUT & SECURITY_AUDIT_LOG
 // ============================================================================
 function computeSha256Hex_(text) {
   var rawBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ""), Utilities.Charset.UTF_8);
@@ -790,7 +790,7 @@ function setupAllSheetHeaders() {
   ensureDefaultServiceLocations_(ss);
   ensureAdminPasscodesInStoreSettings_(ss);
   lockAllHeadersAndTabs(false);
-  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.25.0)!");
+  Logger.log("ALL SHEET HEADERS READY & LOCKED (V31.26.0)!");
 }
 
 function getCashfreeConfig(overrideMode) {
@@ -1057,9 +1057,21 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var action = payload.action || "syncAll";
 
+    // V31.26.0: Idempotent Offline Replay Guard (prevents duplicate writes on flaky mobile reconnect)
+    var incomingOpId = String((payload && payload.opId) || "").trim();
+    if (incomingOpId && incomingOpId.indexOf("erp_syncAll_latest") !== 0) {
+      try {
+        var opCache = CacheService.getScriptCache();
+        if (opCache.get("OP_" + incomingOpId)) {
+          return jsonResponse({ status: "success", deduplicated: true, opId: incomingOpId, version: getSheetVersion() });
+        }
+        opCache.put("OP_" + incomingOpId, "1", 21600); // 6-hour idempotency window
+      } catch (opErr) {}
+    }
+
     if (action === "syncAll") {
       var data = payload.data || {};
-      // V31.25.0 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
+      // V31.26.0 EMPTY-PAYLOAD GUARD: Block blank browser from wiping populated Sheet
       var coreIncomingCount =
         (Array.isArray(data.members) ? data.members.length : 0) +
         (Array.isArray(data.milkCollections) ? data.milkCollections.length : 0) +
@@ -1259,7 +1271,7 @@ function doPost(e) {
     }
 
     if (action === "placeOrder" && payload.order) {
-      // V31.25.0: Server-side Paused City Guard (Service_Locations)
+      // V31.26.0: Server-side Paused City Guard (Service_Locations)
       var reqCity = String(payload.order.city || "").trim();
       if (reqCity) {
         var allSvcLocs = ensureDefaultServiceLocations_(ss);
@@ -1276,7 +1288,7 @@ function doPost(e) {
           }
         }
       }
-      // V31.25.0: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
+      // V31.26.0: Server-side IST Cutoff Enforcement (No Same-Day Delivery)
       var cutoffMeta = getCutoffMetaIst_(ss, payload.order.city || "");
       var reqDelDate = String(payload.order.deliveryDate || "").slice(0, 10);
       if (!reqDelDate || reqDelDate < cutoffMeta.earliestDeliveryDate) {
@@ -1293,7 +1305,7 @@ function doPost(e) {
         var maxAllowedDate = addDaysIso_(cutoffMeta.earliestDeliveryDate, (cutoffMeta.advanceOrderDays || 7) - 1);
         payload.order.deliveryDate = (reqDelDate > maxAllowedDate) ? maxAllowedDate : reqDelDate;
       }
-      // V31.25.0: Strict Prepaid Milk Wallet Guard (Column I walletBalance — separate from Column H khataPaid)
+      // V31.26.0: Strict Prepaid Milk Wallet Guard (Column I walletBalance — separate from Column H khataPaid)
       var reqPmLower = String(payload.order.paymentMode || "").toLowerCase();
       if (reqPmLower.indexOf("wallet") !== -1) {
         ensureSheetHeader(ss, "Buyers", "walletBalance");
@@ -1527,7 +1539,7 @@ function doPost(e) {
     }
 
     // ========================================================================
-    // V31.25.0 ACTIONS: Fastgrow.online Company Profile CMS & Leads (Server-Verified)
+    // V31.26.0 ACTIONS: Fastgrow.online Company Profile CMS & Leads (Server-Verified)
     // ========================================================================
     if (action === "submitCompanyLead") {
       return jsonResponse(submitCompanyLead_(ss, payload));
@@ -1559,7 +1571,7 @@ function doPost(e) {
     }
 
     // ========================================================================
-    // V31.25.0 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
+    // V31.26.0 ACTIONS: Odisha Locations, Holidays, Delivery Calendar, Wallet, Smart Subscriptions
     // ========================================================================
     if (action === "saveServiceLocation" && payload.location) {
       ensureDefaultServiceLocations_(ss);
@@ -1788,12 +1800,12 @@ function writeKeyValue(ss, sheetName, obj, opts) {
 
 function writeObjects(ss, sheetName, headers, list, opts) {
   var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
-  // V31.25.0 PERMANENT EMPTY-SHEET WIPE PROTECTION:
+  // V31.26.0 PERMANENT EMPTY-SHEET WIPE PROTECTION:
   // Never wipe a populated Google Sheet tab with an empty array [] unless opts.forceWipe === true
   var forceWipe = Boolean(opts && opts.forceWipe === true);
   if (!forceWipe && (!list || list.length === 0) && sheet.getLastRow() > 1) {
     try {
-      Logger.log("V31.25.0 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
+      Logger.log("V31.26.0 EMPTY_WIPE_BLOCKED on tab: " + sheetName + " (existing rows: " + (sheet.getLastRow() - 1) + ")");
     } catch (logErr) {}
     return;
   }
@@ -2235,7 +2247,7 @@ function sendOrderDeliveredEmail(ss, order) {
 
 
 // ============================================================================
-// V31.25.0: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
+// V31.26.0: 100% FREE GOOGLE DRIVE PDF SLIP GENERATOR (Dairy_Mitra_Slips)
 //         + FREE GMAIL NEW ORDER CONFIRMATION EMAIL (Buyer + Admin)
 // ============================================================================
 function getOrCreateSlipFolder_() {
@@ -2590,7 +2602,7 @@ function sendNewOrderConfirmationEmail_(ss, order) {
 }
 
 // ============================================================================
-// V31.25.0: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
+// V31.26.0: GOOGLE DRIVE JSON PROXY FOR BUYER LOTTIE LOADER (CORS-FREE, 100% FREE)
 // ============================================================================
 function extractDriveFileId_(input) {
   var s = String(input || "").trim();
@@ -2835,7 +2847,7 @@ function updateDeliveryStage(ss, payload) {
     if (payload.codCollected === true || String(payload.codCollected || "").toLowerCase() === "true") {
       updateFieldById(ss, "Online_Orders", "id", orderId, "codCollected", "true");
       order.codCollected = "true";
-      // V31.25.0: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
+      // V31.26.0: Post idempotent COD Receivable JE under Sundry Debtors (LH-SNDBT -> LH-COD-RECV)
       // Skipped from LH-SALES sum to avoid double-count with Online_Orders Delivered revenue.
       try {
         var riderStaff = (typeof auth !== "undefined" && auth && auth.rider) ? auth.rider : findStaffByIdOrName_(ss, order.deliveryBoyId, order.deliveryBoy);
@@ -3261,7 +3273,7 @@ function receiveRiderCashDirectly(ss, payload) {
   };
 }
 
-// V31.25.0: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
+// V31.26.0: Auto-remove legacy ONLINE-ORD-xxxx (AUTO-xxxx) Journal_Entries row for a COD order so it never double-counts in LH-SALES or ACC-CASH
 function removeLegacyOnlineCodJe_(ss, orderId) {
   var oid = String(orderId || "").trim();
   if (!oid) return 0;
@@ -3304,7 +3316,7 @@ function cleanupLegacyCodDuplicates() {
   return { status: "success", deletedCount: totalDeleted };
 }
 
-// V31.25.0: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
+// V31.26.0: Restore any missing Contra Journal Entries (Dr ACC-CASH / Cr LH-COD-RECV) for already-Verified Rider_Cash_Deposits rows
 function backfillMissingVerifiedDepositJes() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
@@ -3358,7 +3370,7 @@ function backfillMissingVerifiedDepositJes() {
 
 
 // ============================================================================
-// V31.25.0 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
+// V31.26.0 SMART SUBSCRIPTION ENGINE, ODISHA LOCATIONS, 9 PM IST CUTOFF & WALLET
 // ============================================================================
 function getDefaultOdishaLocations_() {
   var nowIst = getNowIstGs();
@@ -3731,7 +3743,7 @@ function setupNightlySubscriptionTrigger() {
     .nearMinute(30)
     .inTimezone("Asia/Kolkata")
     .create();
-  Logger.log("V31.25.0 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
+  Logger.log("V31.26.0 Nightly Subscription Trigger installed for 9:30 PM IST daily!");
 }
 
 function runNightlySubscriptionEngine() {
@@ -3743,7 +3755,7 @@ function runNightlySubscriptionEngine() {
 
 
 // ============================================================================
-// V31.25.0: FASTGROW.ONLINE COMPANY PROFILE CMS & LEADS HELPERS
+// V31.26.0: FASTGROW.ONLINE COMPANY PROFILE CMS & LEADS HELPERS
 // ============================================================================
 function isAuthorizedAdminHash_(ss, payload) {
   var raw = payload && (payload.passcodeHash || payload.passcode || "");
@@ -4010,7 +4022,7 @@ function formatOrderDateTimeIST(dateVal, timeVal) {
   return [dStr, tStr].filter(Boolean).join(" • ");
 }
 
-// V31.25.0: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
+// V31.26.0: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
 function getOrderSortTimestampMs(o) {
   if (!o) return 0;
   const rawCreated = String(o.createdAt || "").trim();

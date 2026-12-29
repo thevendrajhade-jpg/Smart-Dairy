@@ -98,15 +98,36 @@ async function fetchRiderData(phone, pin) {
 async function postRiderAction(payload) {
   const apiUrl = getApiUrl();
   if (!apiUrl) throw new Error("Google Sheet Web App URL is not configured.");
-  const res = await fetch(apiUrl, {
-    method: "POST",
-    body: JSON.stringify(payload)
-  });
-  const json = await res.json();
-  if (json.status !== "success") {
-    throw new Error(json.message || "Action failed.");
+  const offlineSafeActions = ["updateDeliveryStage", "setRiderMode"];
+  const canQueueOffline = offlineSafeActions.includes(String(payload && payload.action || ""));
+  const opId = (payload && payload.orderId && payload.deliveryStage)
+    ? ("deliv_" + String(payload.orderId) + "_" + String(payload.deliveryStage).replace(/\s+/g, "_"))
+    : ("deliv_" + String((payload && payload.action) || "act") + "_" + Date.now());
+  const enrichedPayload = Object.assign({}, payload, { opId });
+
+  if (canQueueOffline && typeof navigator !== "undefined" && navigator.onLine === false && window.FastgrowOfflineVault && window.FastgrowOfflineVault.isUnlocked("delivery")) {
+    await window.FastgrowOfflineVault.enqueue("delivery", enrichedPayload.action, enrichedPayload, opId);
+    showRiderToast("🟠 Offline: Saved encrypted — auto-sync when 4G returns!");
+    return { status: "success", queuedOffline: true };
   }
-  return json;
+  try {
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify(enrichedPayload)
+    });
+    const json = await res.json();
+    if (json.status !== "success") {
+      throw new Error(json.message || "Action failed.");
+    }
+    return json;
+  } catch (err) {
+    if (canQueueOffline && window.FastgrowOfflineVault && window.FastgrowOfflineVault.isUnlocked("delivery")) {
+      await window.FastgrowOfflineVault.enqueue("delivery", enrichedPayload.action, enrichedPayload, opId);
+      showRiderToast("🟠 Network slow/offline: Saved encrypted in Vault (auto-sync on reconnect)!");
+      return { status: "success", queuedOffline: true };
+    }
+    throw err;
+  }
 }
 
 async function handleRiderLogin(e) {
@@ -150,6 +171,14 @@ function applyRiderPayload(data) {
   populateRouteFilter();
   updateHeaderUi();
   renderRiderDashboard();
+  if (window.FastgrowOfflineVault && riderSession && riderSession.phone && riderSession.pin) {
+    window.FastgrowOfflineVault.unlock(riderSession.phone + ":" + riderSession.pin, "delivery").then(function(ok) {
+      if (ok) {
+        window.FastgrowOfflineVault.saveEncryptedCache("rider_snapshot", data, "delivery");
+        window.FastgrowOfflineVault.flushQueue("delivery");
+      }
+    });
+  }
 }
 
 function showPortalScreen() {
@@ -166,6 +195,10 @@ function handleRiderLogout() {
   riderDeposits = [];
   riderServiceLocations = [];
   safeDelStore(RIDER_SESSION_KEY);
+  if (window.FastgrowOfflineVault) {
+    window.FastgrowOfflineVault.clearEncryptedCache("rider_snapshot", "delivery");
+    window.FastgrowOfflineVault.lock("delivery");
+  }
   const login = document.getElementById("riderLoginScreen");
   const app = document.getElementById("riderAppScreen");
   if (app) app.style.display = "none";
@@ -808,10 +841,26 @@ window.addEventListener("DOMContentLoaded", async () => {
       const parsed = JSON.parse(saved);
       if (parsed && parsed.phone && parsed.pin) {
         riderSession = parsed;
-        const data = await fetchRiderData(parsed.phone, parsed.pin);
-        applyRiderPayload(data);
-        showPortalScreen();
-        return;
+        try {
+          const data = await fetchRiderData(parsed.phone, parsed.pin);
+          applyRiderPayload(data);
+          showPortalScreen();
+          return;
+        } catch (netErr) {
+          if (window.FastgrowOfflineVault) {
+            const ok = await window.FastgrowOfflineVault.unlock(parsed.phone + ":" + parsed.pin, "delivery");
+            if (ok) {
+              const cached = await window.FastgrowOfflineVault.loadEncryptedCache("rider_snapshot", "delivery");
+              if (cached) {
+                applyRiderPayload(cached);
+                showPortalScreen();
+                showRiderToast("🟠 Offline Mode: Loaded encrypted route snapshot!");
+                return;
+              }
+            }
+          }
+          throw netErr;
+        }
       }
     } catch (e) {
       safeDelStore(RIDER_SESSION_KEY);
@@ -1013,7 +1062,7 @@ if (typeof window !== "undefined") {
 
 
 // ============================================================================
-// V31.25.0: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
+// V31.26.0: LIVE 8-SECOND SMART SEQUENTIAL AUTO-SYNC FOR DELIVERY PORTAL
 // ============================================================================
 let _riderPollTimer = null;
 let _riderLastVersion = "";
@@ -1071,3 +1120,16 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) checkRiderVersionAndSync();
 });
 window.addEventListener("DOMContentLoaded", scheduleRiderNextPoll);
+
+
+// ============================================================================
+// V31.26.0: ENCRYPTED OFFLINE VAULT MOUNT (DELIVERY PORTAL)
+// ============================================================================
+window.addEventListener("DOMContentLoaded", function () {
+  if (window.FastgrowOfflineVault) {
+    window.FastgrowOfflineVault.mountStatusPill("delivery", function (syncedCount) {
+      showRiderToast("☁️ " + syncedCount + " offline delivery update(s) synced!");
+      refreshRiderData(false);
+    });
+  }
+});

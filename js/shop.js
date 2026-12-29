@@ -749,7 +749,7 @@ function safeGet(k, fb = null) { try { return localStorage.getItem(k) || fb; } c
         `).join("");
       }
 
-      // Slots & Payments (V31.25.0: preserve selected slot + render thumb-friendly chips)
+      // Slots & Payments (V31.26.0: preserve selected slot + render thumb-friendly chips)
       const slotSel = document.getElementById("checkoutSlot");
       const prevSlot = slotSel ? slotSel.value : "";
       if (slotSel) {
@@ -2271,7 +2271,7 @@ function closeBuyerOkPopup() {
 
 
 // ============================================================================
-// V31.25.0 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
+// V31.26.0 UPGRADE: DIRECT PRODUCT SHARE LINK (?product=ID) & QUICK-VIEW MODAL
 // ============================================================================
 let _deepLinkHandledForId = "";
 
@@ -2451,7 +2451,7 @@ function checkDeepLinkProduct(searchOverride) {
 
 
 // ============================================================================
-// V31.25.0 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
+// V31.26.0 UPGRADE: MOBILE APP-LIKE EXPERIENCE (BOTTOM NAV, FLOATING CART,
 // STICKY SEARCH CLEAR, CATEGORIES SHEET, OFFERS STRIP & SKELETON LOADER)
 // ============================================================================
 function updateFloatingCartBar() {
@@ -2611,7 +2611,7 @@ function applyOfferCouponAndShop(code) {
 
 
 // ============================================================================
-// V31.25.0: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
+// V31.26.0: SMART PRODUCT CARDS, OFFER CAROUSEL, ORDER AGAIN, FREE DELIVERY BAR,
 //         TAPPABLE SLOT CHIPS, 4-STEP ORDER TRACKER, PWA & HINDI/ENGLISH TOGGLE
 // ============================================================================
 
@@ -2963,7 +2963,7 @@ function dismissPwaInstallBanner() {
 
 
 /* ============================================================================
- * V31.25.0 BUYER PORTAL UI/UX ENGINE
+ * V31.26.0 BUYER PORTAL UI/UX ENGINE
  * Compact Mobile Header, 2-Tab Auth & 2-Step Forgot PIN, Sort/Filter/Wishlist,
  * Recently Viewed, Visual Monthly Milk Calendar & Vacation Pause, Dark Mode,
  * Floating WhatsApp Help, Cart Bounce, Cart Upsell, Order Confetti & Back-to-Top
@@ -3485,7 +3485,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================================================
-// DAIRY MITRA BUYER PORTAL — V31.25.0 ENGINE
+// DAIRY MITRA BUYER PORTAL — V31.26.0 ENGINE
 // Solid BookMyShow GPS + Manual Dropdown + 5 Odisha Cities + Paused City UX +
 // Clean 2-Row Mobile Header + Vedaaz 7-Day Rolling Cart Chips + Holiday Lock +
 // 9:00 PM IST Cutoff (No Same-Day) + Prepaid Wallet + Admin-Only Postpaid + delivery_calendar
@@ -4384,5 +4384,78 @@ document.addEventListener("DOMContentLoaded", () => {
       renderBuyerWalletBox();
       renderSmartDeliveryCalendar();
     }, 500);
+  });
+})();
+
+
+// ============================================================================
+// V31.26.0: BUYER SHOP OFFLINE CATALOG CACHE + ONLINE-ONLY FINANCIAL GUARD
+// ============================================================================
+(function () {
+  "use strict";
+
+  function wrapOnlineOnlyFinancialGuards() {
+    if (typeof window.placeOnlineOrder === "function" && !window.placeOnlineOrder._v3126OfflineGuarded) {
+      const origPlace = window.placeOnlineOrder;
+      window.placeOnlineOrder = function () {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          if (typeof showToast === "function") {
+            showToast("📶 Internet offline hai — catalog browse kar sakte hain, lekin Order / UPI / Wallet ke liye internet zaroori hai.");
+          }
+          return;
+        }
+        return origPlace.apply(this, arguments);
+      };
+      window.placeOnlineOrder._v3126OfflineGuarded = true;
+    }
+
+    if (typeof window.rechargeBuyerWallet === "function" && !window.rechargeBuyerWallet._v3126OfflineGuarded) {
+      const origRech = window.rechargeBuyerWallet;
+      window.rechargeBuyerWallet = function () {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          if (typeof showToast === "function") {
+            showToast("📶 Wallet recharge ke liye internet connection zaroori hai.");
+          }
+          return;
+        }
+        return origRech.apply(this, arguments);
+      };
+      window.rechargeBuyerWallet._v3126OfflineGuarded = true;
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(wrapOnlineOnlyFinancialGuards, 250);
+    if (window.FastgrowOfflineVault) {
+      window.FastgrowOfflineVault.mountStatusPill("shop");
+      // Hydrate public catalog from IndexedDB if offline or fast startup
+      window.FastgrowOfflineVault.loadPublicCache("catalog_snapshot").then(function (snap) {
+        if (!snap) return;
+        if (Array.isArray(snap.catalogItems) && snap.catalogItems.length && (!Array.isArray(catalogItems) || catalogItems.length <= 5)) {
+          catalogItems = snap.catalogItems;
+          if (snap.storeSettings) storeSettings = Object.assign({}, storeSettings, snap.storeSettings);
+          if (typeof applyStoreBranding === "function") applyStoreBranding();
+          if (typeof renderCatalog === "function") renderCatalog();
+        }
+      }).catch(function () {});
+
+      // Save fresh public catalog snapshot to IndexedDB after sync
+      if (typeof window.syncShopData === "function" && !window.syncShopData._v3126CacheHooked) {
+        const origSync = window.syncShopData;
+        window.syncShopData = async function () {
+          const res = await origSync.apply(this, arguments);
+          try {
+            if (Array.isArray(catalogItems) && catalogItems.length > 0 && window.FastgrowOfflineVault) {
+              window.FastgrowOfflineVault.savePublicCache("catalog_snapshot", {
+                catalogItems: catalogItems,
+                storeSettings: storeSettings
+              });
+            }
+          } catch (e) {}
+          return res;
+        };
+        window.syncShopData._v3126CacheHooked = true;
+      }
+    }
   });
 })();
