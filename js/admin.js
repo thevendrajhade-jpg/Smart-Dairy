@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.26.0 (Sheet Sync)",
+        footerVer: "संस्करण: v31.26.1 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.26.0 (Sheet Sync)",
+        footerVer: "Version: v31.26.1 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -1028,6 +1028,7 @@
       if (tabId === 'accounts') renderAccountsTab();
       if (tabId === 'hrm' && typeof renderHrmTab === 'function') renderHrmTab();
       if (tabId === 'settings') renderSettingsTab();
+      if (typeof syncMobileAppNavState === 'function') syncMobileAppNavState(tabId);
     }
 
     // --- UNIFIED MILK RATE CALCULATOR & PURCHASE FORMULA ---
@@ -3566,6 +3567,7 @@
       setLanguage(getCurrentLang());
       updateSyncBadge();
       checkPasscodeLock();
+      if (typeof initMobileShopAdminLayout === "function") initMobileShopAdminLayout();
       if (!hasInitialPulled) {
         hasInitialPulled = true;
         const cfg = getSyncConfig();
@@ -7083,6 +7085,10 @@ function applyAdminBranding() {
   }
 
   document.title = `${title} - ${subtitle}`;
+  const mobLogo = document.getElementById("mobileAppLogo");
+  const mobTitle = document.getElementById("mobileAppTitle");
+  if (mobLogo) mobLogo.innerHTML = renderLogoHtml(logo);
+  if (mobTitle) mobTitle.innerText = title.replace(/\s*ERP$/i, "");
 }
 
 function updateAdminBrandingPreview() {
@@ -8830,7 +8836,7 @@ if (typeof window !== "undefined") {
         renderV3124AdminTab("locations");
         if (typeof showToast === "function") showToast(`✅ ${city} ${existing ? "updated" : "added"} in Service_Locations!`);
       } else {
-        const errMsg = (res && res.message) ? res.message : "Apps Script did not confirm save (deploy Code_gs_v31.26.0.txt as New version).";
+        const errMsg = (res && res.message) ? res.message : "Apps Script did not confirm save (deploy Code_gs_v31.26.1.txt as New version).";
         if (typeof showToast === "function") showToast("⚠️ " + errMsg, "⚠️");
       }
     } catch (e) {
@@ -8862,7 +8868,7 @@ if (typeof window !== "undefined") {
       } else {
         loc.status = prevStatus;
         renderV3124AdminTab("locations");
-        const errMsg = (res && res.message) ? res.message : "Failed — deploy Code_gs_v31.26.0.txt as New version.";
+        const errMsg = (res && res.message) ? res.message : "Failed — deploy Code_gs_v31.26.1.txt as New version.";
         if (typeof showToast === "function") showToast("⚠️ " + errMsg, "⚠️");
       }
     } catch (e) {
@@ -8896,7 +8902,7 @@ if (typeof window !== "undefined") {
         renderV3124AdminTab("engine");
       }
     } catch (e) {
-      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.26.0.txt first.</div>`;
+      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.26.1.txt first.</div>`;
     }
   };
 
@@ -9050,3 +9056,139 @@ window.addEventListener("DOMContentLoaded", function () {
     });
   }
 });
+
+
+// ============================================================================
+// V31.26.1: RESPONSIVE MOBILE-FIRST SHOP-STYLE ADMIN ERP CONTROLLER (<= 768px)
+// ============================================================================
+const MOBILE_ERP_MODE_KEY = "dairy_erp_mobile_full_mode";
+
+function isMobileViewport() {
+  return typeof window !== "undefined" && window.innerWidth <= 768;
+}
+
+function syncMobileAppNavState(tabId) {
+  const nav = document.getElementById("mobileBottomNav");
+  if (nav) {
+    nav.querySelectorAll(".mob-nav-btn").forEach((btn) => btn.classList.remove("active"));
+    let activeKey = "";
+    if (tabId === "purchase") activeKey = "purchase";
+    else if (tabId === "store") activeKey = "store";
+    else if (tabId === "members" || tabId === "statement") activeKey = "members";
+    else if (tabId === "accounts") activeKey = "accounts";
+    else if (tabId === "calculator" || tabId === "settings") activeKey = "tools";
+    if (activeKey) {
+      const targetBtn = nav.querySelector(`.mob-nav-btn[data-mob-tab="${activeKey}"]`);
+      if (targetBtn) targetBtn.classList.add("active");
+    }
+  }
+
+  // 1-Tap Members <-> Statement Sub-Switch Bar
+  const switchBar = document.getElementById("mobileMembersSwitchBar");
+  if (switchBar) {
+    const showSwitch = tabId === "members" || tabId === "statement";
+    switchBar.classList.toggle("visible", showSwitch);
+    const mBtn = document.getElementById("mobSwitchMembersBtn");
+    const sBtn = document.getElementById("mobSwitchStatementBtn");
+    if (mBtn) mBtn.classList.toggle("active", tabId === "members");
+    if (sBtn) sBtn.classList.toggle("active", tabId === "statement");
+  }
+
+  // Compact mobile header subtitle
+  const subEl = document.getElementById("mobileAppSub");
+  if (subEl) {
+    const labels = {
+      purchase: "Milk Purchase & Collection",
+      store: "In-House Counter (POS)",
+      members: "Members Directory",
+      statement: "Member Passbook",
+      accounts: "Accounts & Ledgers",
+      calculator: "Milk Rate Calculator",
+      settings: "Settings & Security",
+      dashboard: "Dashboard Overview"
+    };
+    subEl.textContent = labels[tabId] || "Smart Dairy ERP";
+  }
+
+  // Scroll smoothly to top on mobile tab change
+  if (isMobileViewport() && !document.body.classList.contains("mobile-full-erp-mode")) {
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+  }
+}
+
+function openMobileToolsSheet() {
+  const bd = document.getElementById("mobileToolsSheetBackdrop");
+  const sh = document.getElementById("mobileToolsSheet");
+  const langVal = document.getElementById("mobToolsLangVal");
+  if (langVal && typeof getCurrentLang === "function") {
+    langVal.textContent = getCurrentLang() === "hi" ? "हिंदी" : "EN";
+  }
+  if (bd) bd.classList.add("open");
+  if (sh) {
+    sh.classList.add("open");
+    sh.setAttribute("aria-hidden", "false");
+  }
+}
+
+function closeMobileToolsSheet() {
+  const bd = document.getElementById("mobileToolsSheetBackdrop");
+  const sh = document.getElementById("mobileToolsSheet");
+  if (bd) bd.classList.remove("open");
+  if (sh) {
+    sh.classList.remove("open");
+    sh.setAttribute("aria-hidden", "true");
+  }
+}
+
+function toggleMobileLangQuick() {
+  if (typeof getCurrentLang === "function" && typeof setLanguage === "function") {
+    const next = getCurrentLang() === "hi" ? "en" : "hi";
+    setLanguage(next);
+    const langVal = document.getElementById("mobToolsLangVal");
+    if (langVal) langVal.textContent = next === "hi" ? "हिंदी" : "EN";
+  }
+  closeMobileToolsSheet();
+}
+
+async function handleMobileVaultPillTap() {
+  try {
+    if (window.FastgrowOfflineVault) {
+      const pending = await window.FastgrowOfflineVault.getPendingCount("erp");
+      if (pending > 0 && window.FastgrowOfflineVault.isUnlocked("erp")) {
+        await window.FastgrowOfflineVault.flushQueue("erp");
+        return;
+      }
+    }
+  } catch (e) {}
+  if (typeof openSyncModal === "function") openSyncModal();
+}
+
+function toggleMobileFullErpMode(enable) {
+  const isFull = !!enable;
+  document.body.classList.toggle("mobile-full-erp-mode", isFull);
+  try { localStorage.setItem(MOBILE_ERP_MODE_KEY, isFull ? "1" : "0"); } catch (e) {}
+  if (!isFull && isMobileViewport()) {
+    const liteTabs = ["purchase", "store", "members", "statement", "accounts", "calculator", "settings"];
+    if (!liteTabs.includes(currentTab)) {
+      switchTab("purchase");
+    } else {
+      syncMobileAppNavState(currentTab);
+    }
+  }
+}
+
+function initMobileShopAdminLayout() {
+  let savedFull = false;
+  try { savedFull = localStorage.getItem(MOBILE_ERP_MODE_KEY) === "1"; } catch (e) {}
+  if (savedFull) {
+    document.body.classList.add("mobile-full-erp-mode");
+  }
+  if (isMobileViewport() && !savedFull && currentTab === "dashboard") {
+    switchTab("purchase");
+  } else {
+    syncMobileAppNavState(currentTab);
+  }
+  if (window.FastgrowOfflineVault && typeof window.FastgrowOfflineVault.refreshStatusPill === "function") {
+    window.FastgrowOfflineVault.refreshStatusPill();
+  }
+}

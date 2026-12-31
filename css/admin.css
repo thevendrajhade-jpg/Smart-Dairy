@@ -1543,3 +1543,458 @@
   opacity: 1;
   background: rgba(15, 23, 42, 0.06);
 }
+
+
+/* ============================================================================
+   V31.26.1: RESPONSIVE MOBILE-FIRST SHOP-STYLE ADMIN ERP LAYOUT (<= 768px)
+   Desktop (> 768px) stays 100% unchanged; Mobile gets clean 5-Tab App UX.
+   ============================================================================ */
+.mob-app-header,
+.mob-full-erp-banner,
+.mob-members-switch,
+.mob-bottom-nav,
+.mob-sheet-backdrop,
+.mob-tools-sheet {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Hide desktop chrome & floating bottom-left vault pill in Lite Mobile App Mode */
+  body:not(.mobile-full-erp-mode) .sidebar,
+  body:not(.mobile-full-erp-mode) .topbar,
+  body:not(.mobile-full-erp-mode) #fgVaultStatusPill {
+    display: none !important;
+  }
+
+  /* Compact Fixed Top App Header */
+  body:not(.mobile-full-erp-mode) .mob-app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 58px;
+    padding: 0 12px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    box-shadow: 0 3px 14px rgba(15, 23, 42, 0.22);
+    z-index: 960;
+  }
+
+  .mob-app-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .mob-app-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .mob-app-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .mob-app-titles {
+    min-width: 0;
+    line-height: 1.18;
+  }
+
+  .mob-app-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 135px;
+  }
+
+  .mob-app-sub {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #93c5fd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 135px;
+  }
+
+  .mob-app-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .mob-vault-pill {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.15s ease;
+  }
+
+  .mob-vault-pill:active {
+    transform: scale(0.95);
+  }
+
+  .mob-vault-pill.online {
+    background: rgba(16, 185, 129, 0.22);
+    color: #a7f3d0;
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+
+  .mob-vault-pill.offline {
+    background: rgba(245, 158, 11, 0.25);
+    color: #fde68a;
+    border-color: rgba(245, 158, 11, 0.5);
+  }
+
+  .mob-vault-pill.syncing {
+    background: rgba(59, 130, 246, 0.28);
+    color: #bfdbfe;
+    border-color: rgba(96, 165, 250, 0.55);
+  }
+
+  .mob-lock-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+
+  .mob-lock-btn:active {
+    transform: scale(0.92);
+    background: rgba(239, 68, 68, 0.35);
+  }
+
+  /* Content padding so top header & bottom nav never overlap forms/tables */
+  body:not(.mobile-full-erp-mode) .main-wrapper {
+    padding-top: 58px !important;
+    min-height: 100vh;
+  }
+
+  body:not(.mobile-full-erp-mode) .content-area {
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom, 0px)) 12px !important;
+  }
+
+  /* Clean mobile card & input ergonomics */
+  body:not(.mobile-full-erp-mode) .card {
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+
+  body:not(.mobile-full-erp-mode) .form-control,
+  body:not(.mobile-full-erp-mode) .btn {
+    min-height: 42px;
+  }
+
+  /* 1-Tap Members <-> Statement Sub-Switch Pill Bar */
+  body:not(.mobile-full-erp-mode) .mob-members-switch.visible {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    position: sticky;
+    top: 64px;
+    z-index: 40;
+  }
+
+  .mob-switch-pill {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 9px 8px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .mob-switch-pill.active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  }
+
+  /* 5-Tab Fixed Bottom Navigation Bar */
+  body:not(.mobile-full-erp-mode) .mob-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+    padding: 6px 4px calc(7px + env(safe-area-inset-bottom, 0px)) 4px;
+    z-index: 950;
+  }
+
+  .mob-nav-btn {
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    color: #64748b;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+  }
+
+  .mob-nav-btn:active {
+    transform: scale(0.93);
+  }
+
+  .mob-nav-icon {
+    font-size: 1.25rem;
+    line-height: 1.1;
+  }
+
+  .mob-nav-label {
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .mob-nav-btn.active {
+    color: #1d4ed8;
+    background: #eff6ff;
+  }
+
+  .mob-nav-btn.active::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    width: 26px;
+    height: 3px;
+    border-radius: 999px;
+    background: #2563eb;
+  }
+
+  /* Lift floating scroll buttons & toast above bottom nav */
+  body:not(.mobile-full-erp-mode) .erp-scroll-float {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
+  }
+
+  body:not(.mobile-full-erp-mode) .toast {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Tools Bottom Sheet Drawer */
+  .mob-sheet-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 980;
+  }
+
+  .mob-tools-sheet {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #ffffff;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)) 16px;
+    z-index: 990;
+    transform: translateY(105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    max-height: 84vh;
+    overflow-y: auto;
+  }
+
+  .mob-tools-sheet.open {
+    transform: translateY(0);
+  }
+
+  .mob-sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    margin: 0 auto 12px auto;
+  }
+
+  .mob-sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .mob-sheet-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .mob-sheet-sub {
+    font-size: 0.76rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  .mob-sheet-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mob-tools-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .mob-tool-tile {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    border-radius: 14px;
+    padding: 12px 10px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .mob-tool-tile:active {
+    transform: scale(0.97);
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .mob-tool-ico {
+    font-size: 1.35rem;
+    margin-bottom: 2px;
+  }
+
+  .mob-tool-name {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .mob-tool-desc {
+    font-size: 0.71rem;
+    color: #64748b;
+  }
+
+  .mob-sheet-footer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mob-sheet-lock-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 0.86rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .mob-sheet-full-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px dashed #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-size: 0.79rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Emergency Full ERP Return Banner */
+  body.mobile-full-erp-mode .mob-full-erp-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .mob-back-lite-btn {
+    border: none;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+}
+
+@media print {
+  .mob-app-header,
+  .mob-full-erp-banner,
+  .mob-members-switch,
+  .mob-bottom-nav,
+  .mob-sheet-backdrop,
+  .mob-tools-sheet {
+    display: none !important;
+  }
+}

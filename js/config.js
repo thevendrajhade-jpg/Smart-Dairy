@@ -116,7 +116,7 @@ const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbxYnHpg8AegMEsFM
 
 // --- GOOGLE SHEET AUTO-SYNC ENGINE ---
     const APPS_SCRIPT_CODE = `// ============================================================================
-// DAIRY MITRA ERP & BUYER PORTAL (V31.26.0 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
+// DAIRY MITRA ERP & BUYER PORTAL (V31.26.1 - ERP Sheet Control Lock/Unlock Menu + Strong SHA-256 Passcode + 5-Try/15-Min Lockout + Security_Audit_Log + 3-Way Live Status Sync + Cancel on Not Received + Auto Header Lock/Unlock/Re-Lock + Delivery Boy Portal + LH-SALES Delivered Revenue Rule + ProductSales/OnlineOrders Audit Columns + Automated Member/Ledger Audit Columns + Safe Editor Guards + Auto Header Setup + COD Cash Deposit + Saved GPS + Gmail OTP)
 // Google Sheet: https://docs.google.com/spreadsheets/d/1cJVSsJ-kX-FJa1OjajIslq5-Nktr-jMwNA3EXXpJ_Q0/edit?gid=636360224#gid=636360224
 //
 // Cashfree Setup (One-Time):
@@ -166,7 +166,7 @@ function authorizeMailPermissions() {
   Logger.log("MailApp authorized. Remaining daily email quota: " + quota);
 }
 
-// V31.26.0: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
+// V31.26.1: Run this function once in the editor to authorize BOTH Google Drive (Dairy_Mitra_Slips PDFs) & Gmail (MailApp)
 function authorizeDriveAndMailPermissions() {
   var quota = MailApp.getRemainingDailyQuota();
   var folder = getOrCreateSlipFolder_();
@@ -4022,7 +4022,7 @@ function formatOrderDateTimeIST(dateVal, timeVal) {
   return [dStr, tStr].filter(Boolean).join(" • ");
 }
 
-// V31.26.0: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
+// V31.26.1: Shared Newest-First Order Sorter across Admin, Buyer & Delivery Portals
 function getOrderSortTimestampMs(o) {
   if (!o) return 0;
   const rawCreated = String(o.createdAt || "").trim();

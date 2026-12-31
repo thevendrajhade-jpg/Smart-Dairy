@@ -1,5 +1,5 @@
 /* ============================================================================
- * FASTGROW.ONLINE — ENCRYPTED OFFLINE VAULT & AUTO-SYNC QUEUE (V31.26.0)
+ * FASTGROW.ONLINE — ENCRYPTED OFFLINE VAULT & AUTO-SYNC QUEUE (V31.26.1)
  * Reusable across /erp/, /delivery/, and /shop/
  *
  * Security Architecture:
@@ -412,9 +412,28 @@
   function updatePillText(mode, text) {
     if (typeof document === "undefined") return;
     const el = document.getElementById("fgVaultStatusPill");
-    if (!el) return;
-    el.className = "fg-vault-pill " + mode;
-    el.textContent = text;
+    if (el) {
+      el.className = "fg-vault-pill " + mode;
+      el.textContent = text;
+    }
+    const mobEl = document.getElementById("mobileVaultStatusPill");
+    if (mobEl) {
+      mobEl.className = "mob-vault-pill " + mode;
+      let shortTxt = text;
+      if (mode === "online") {
+        shortTxt = "🟢 Synced";
+      } else if (text.indexOf("Pending") !== -1) {
+        const m = text.match(/(\d+)\s+Pending/i);
+        const cnt = m ? m[1] : "";
+        shortTxt = (mode === "syncing" ? "🔄 " : (text.indexOf("🔒") !== -1 ? "🔒 " : "🟠 ")) + (cnt ? cnt + " Pending" : "Pending");
+      } else if (mode === "offline") {
+        shortTxt = "🟠 Offline";
+      } else if (mode === "syncing") {
+        shortTxt = "🔄 Syncing";
+      }
+      mobEl.textContent = shortTxt;
+      mobEl.title = text;
+    }
   }
 
   async function refreshStatusPill() {
@@ -478,7 +497,7 @@
   }
 
   global.FastgrowOfflineVault = {
-    version: "31.26.0",
+    version: "31.26.1",
     unlock,
     lock,
     lockAll,
