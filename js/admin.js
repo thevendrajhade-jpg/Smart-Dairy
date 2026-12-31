@@ -153,7 +153,7 @@
         lblRatePerLitre: "दर प्रति लीटर (Rate per litre)",
         btnUseInPurchase: "📥 दूध खरीद में उपयोग करें",
 
-        footerVer: "संस्करण: v31.26.1 (Sheet Sync)",
+        footerVer: "संस्करण: v31.26.2 (Sheet Sync)",
         footerStorage: "डेटा: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "बैकअप डेटा",
@@ -415,7 +415,7 @@
         lblRatePerLitre: "Rate per litre",
         btnUseInPurchase: "📥 Use in Milk Purchase",
 
-        footerVer: "Version: v31.26.1 (Sheet Sync)",
+        footerVer: "Version: v31.26.2 (Sheet Sync)",
         footerStorage: "Data: Local + Google Sheet",
         btnSheetSync: "Google Sheet",
         btnBackup: "Backup JSON",
@@ -8836,7 +8836,7 @@ if (typeof window !== "undefined") {
         renderV3124AdminTab("locations");
         if (typeof showToast === "function") showToast(`✅ ${city} ${existing ? "updated" : "added"} in Service_Locations!`);
       } else {
-        const errMsg = (res && res.message) ? res.message : "Apps Script did not confirm save (deploy Code_gs_v31.26.1.txt as New version).";
+        const errMsg = (res && res.message) ? res.message : "Apps Script did not confirm save (deploy Code_gs_v31.26.2.txt as New version).";
         if (typeof showToast === "function") showToast("⚠️ " + errMsg, "⚠️");
       }
     } catch (e) {
@@ -8868,7 +8868,7 @@ if (typeof window !== "undefined") {
       } else {
         loc.status = prevStatus;
         renderV3124AdminTab("locations");
-        const errMsg = (res && res.message) ? res.message : "Failed — deploy Code_gs_v31.26.1.txt as New version.";
+        const errMsg = (res && res.message) ? res.message : "Failed — deploy Code_gs_v31.26.2.txt as New version.";
         if (typeof showToast === "function") showToast("⚠️ " + errMsg, "⚠️");
       }
     } catch (e) {
@@ -8902,7 +8902,7 @@ if (typeof window !== "undefined") {
         renderV3124AdminTab("engine");
       }
     } catch (e) {
-      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.26.1.txt first.</div>`;
+      if (box) box.innerHTML = `<div style="color:#dc2626;">⚠️ Could not run engine. Redeploy Code_gs_v31.26.2.txt first.</div>`;
     }
   };
 
@@ -9059,7 +9059,7 @@ window.addEventListener("DOMContentLoaded", function () {
 
 
 // ============================================================================
-// V31.26.1: RESPONSIVE MOBILE-FIRST SHOP-STYLE ADMIN ERP CONTROLLER (<= 768px)
+// V31.26.2: RESPONSIVE MOBILE-FIRST SHOP-STYLE ADMIN ERP CONTROLLER (<= 768px)
 // ============================================================================
 const MOBILE_ERP_MODE_KEY = "dairy_erp_mobile_full_mode";
 

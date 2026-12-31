@@ -1,5 +1,5 @@
 /* ============================================================================
- * FASTGROW.ONLINE — ENCRYPTED OFFLINE VAULT & AUTO-SYNC QUEUE (V31.26.1)
+ * FASTGROW.ONLINE — ENCRYPTED OFFLINE VAULT & AUTO-SYNC QUEUE (V31.26.2)
  * Reusable across /erp/, /delivery/, and /shop/
  *
  * Security Architecture:
@@ -497,7 +497,7 @@
   }
 
   global.FastgrowOfflineVault = {
-    version: "31.26.1",
+    version: "31.26.2",
     unlock,
     lock,
     lockAll,

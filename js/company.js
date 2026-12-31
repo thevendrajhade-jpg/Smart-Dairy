@@ -696,6 +696,7 @@ async function submitLead(e) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'submitCompanyLead', lead })
       });
+      if (window.FastgrowMasterGate && typeof window.FastgrowMasterGate.submitInquiry === 'function') { window.FastgrowMasterGate.submitInquiry(lead); }
     } catch (err) {}
   }
 

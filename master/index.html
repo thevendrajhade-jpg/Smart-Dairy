@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>fastgrow Master Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       1. DESIGN SYSTEM & TOKENS (8-Point Grid, Light & True Dark Mode)
+       ========================================================================= */
+    :root {
+      --primary: #1D4ED8;
+      --primary-hover: #1E40AF;
+      --primary-soft: rgba(29, 78, 216, 0.08);
+      --secondary: #059669;
+      --secondary-soft: rgba(5, 150, 105, 0.09);
+
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --glass-bg: rgba(255, 255, 255, 0.86);
+      --glass-border: rgba(226, 232, 240, 0.85);
+      --border: #E2E8F0;
+
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --logo-wordmark: #1E40AF;
+
+      --success: #059669;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+      --warning: #B45309;
+      --warning-bg: #FFFBEB;
+      --warning-border: #FDE68A;
+      --error: #DC2626;
+      --error-bg: #FEF2F2;
+      --error-border: #FECACA;
+      --violet: #6D28D9;
+      --violet-bg: #F5F3FF;
+      --violet-border: #DDD6FE;
+      --cyan: #0891B2;
+      --cyan-bg: #ECFEFF;
+
+      --sidebar-w: 256px;
+      --sidebar-collapsed-w: 76px;
+      --header-h: 64px;
+      --bottom-nav-h: 64px;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -6px rgba(15, 23, 42, 0.06);
+      --shadow-elevated: 0 12px 32px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-theme="dark"] {
+      --primary: #3B82F6;
+      --primary-hover: #2563EB;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --secondary: #10B981;
+      --secondary-soft: rgba(16, 185, 129, 0.16);
+
+      --bg: #0B1120;
+      --surface: #111827;
+      --surface-alt: #1E293B;
+      --glass-bg: rgba(17, 24, 39, 0.86);
+      --glass-border: rgba(51, 65, 85, 0.72);
+      --border: #1E293B;
+
+      --text-primary: #F1F5F9;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --logo-wordmark: #60A5FA;
+
+      --success: #34D399;
+      --success-bg: rgba(16, 185, 129, 0.14);
+      --success-border: rgba(16, 185, 129, 0.32);
+      --warning: #FBBF24;
+      --warning-bg: rgba(245, 158, 11, 0.14);
+      --warning-border: rgba(245, 158, 11, 0.32);
+      --error: #F87171;
+      --error-bg: rgba(239, 68, 68, 0.14);
+      --error-border: rgba(239, 68, 68, 0.32);
+      --violet: #A78BFA;
+      --violet-bg: rgba(139, 92, 246, 0.14);
+      --violet-border: rgba(139, 92, 246, 0.32);
+      --cyan: #22D3EE;
+      --cyan-bg: rgba(6, 182, 212, 0.14);
+
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.45);
+      --shadow-elevated: 0 16px 40px -8px rgba(0, 0, 0, 0.7);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background-color: var(--bg);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 200ms var(--ease), color 200ms var(--ease);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(640px circle at 0% 0%, rgba(29, 78, 216, 0.075), transparent 60%),
+        radial-gradient(640px circle at 100% 100%, rgba(5, 150, 105, 0.07), transparent 60%);
+    }
+    [data-theme="dark"] body::before {
+      background:
+        radial-gradient(640px circle at 0% 0%, rgba(59, 130, 246, 0.14), transparent 60%),
+        radial-gradient(640px circle at 100% 100%, rgba(16, 185, 129, 0.12), transparent 60%);
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .icon {
+      width: 18px; height: 18px; fill: none; stroke: currentColor;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
+    }
+    .icon-sm { width: 15px; height: 15px; }
+    .icon-lg { width: 22px; height: 22px; }
+
+    .flex { display: flex; }
+    .flex-col { display: flex; flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 8px; }
+    .gap-2 { gap: 16px; }
+    .flex-1 { flex: 1; }
+    .w-full { width: 100%; }
+
+    .t-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+    .t-section { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+    .t-body-m { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .t-support { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    /* Highlight newly converted member */
+    @keyframes flashHighlight {
+      0% { background-color: rgba(16, 185, 129, 0.25); box-shadow: 0 0 0 2px var(--success); }
+      70% { background-color: rgba(16, 185, 129, 0.14); box-shadow: 0 0 0 2px var(--success); }
+      100% { background-color: transparent; box-shadow: none; }
+    }
+    .row-highlight td { animation: flashHighlight 2.6s var(--ease); }
+    .card-highlight { animation: flashHighlight 2.6s var(--ease); border-color: var(--success) !important; }
+
+    /* =========================================================================
+       2. LAYOUT SHELL
+       ========================================================================= */
+    .app-shell { display: flex; min-height: 100vh; width: 100%; }
+
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
+      background: var(--glass-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-right: 1px solid var(--glass-border); display: flex; flex-direction: column;
+      z-index: 40; transition: width 220ms var(--ease), transform 220ms var(--ease);
+    }
+    .sidebar.collapsed { width: var(--sidebar-collapsed-w); }
+    .sidebar-header {
+      height: var(--header-h); padding: 0 16px; display: flex; align-items: center;
+      justify-content: space-between; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .sidebar.collapsed .brand-wordmark,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-pill,
+    .sidebar.collapsed .sidebar-footer-text { display: none; }
+    .sidebar.collapsed .sidebar-header { justify-content: center; padding: 0 8px; }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 10px; }
+
+    .fg-brand { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .fg-wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.04em; color: var(--logo-wordmark); line-height: 1; }
+    .fg-logo-mark { width: 32px; height: 32px; flex-shrink: 0; }
+
+    .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    .nav-item {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent;
+      background: transparent; color: var(--text-secondary); font-weight: 500; cursor: pointer;
+      transition: all 150ms var(--ease); text-align: left;
+    }
+    .nav-item:hover { background: var(--surface-alt); color: var(--text-primary); }
+    .nav-item.active { background: var(--primary-soft); color: var(--primary); border-color: rgba(29, 78, 216, 0.16); font-weight: 600; }
+    .nav-item-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .nav-pill {
+      font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+      background: var(--error); color: #FFFFFF; line-height: 1.5;
+    }
+    .sidebar-footer {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .main-wrap {
+      flex: 1; margin-left: var(--sidebar-w); min-width: 0; display: flex; flex-direction: column;
+      transition: margin-left 220ms var(--ease);
+    }
+    .main-wrap.expanded { margin-left: var(--sidebar-collapsed-w); }
+
+    .topbar {
+      position: sticky; top: 0; height: var(--header-h); padding: 0 24px;
+      background: var(--glass-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--glass-border); display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; z-index: 30;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .mobile-logo { display: none; }
+
+    .quick-search-bar {
+      display: none; position: sticky; top: var(--header-h); z-index: 29;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 10px 16px; box-shadow: var(--shadow-elevated);
+    }
+    .quick-search-bar.open { display: block; }
+    .qs-results { margin-top: 8px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .qs-item {
+      width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid transparent;
+      background: transparent; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; text-align: left; cursor: pointer;
+    }
+    .qs-item:hover { background: var(--surface-alt); border-color: var(--border); }
+
+    .content { padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; }
+    .tab-panel { display: none; flex-direction: column; gap: 16px; }
+    .tab-panel.active { display: flex; animation: fadeIn 180ms var(--ease); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* =========================================================================
+       3. COMPONENTS
+       ========================================================================= */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; padding: 0 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
+      font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: all 150ms var(--ease);
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn:active { transform: scale(0.98); }
+    .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-primary-soft { background: var(--primary-soft); border-color: rgba(29, 78, 216, 0.25); color: var(--primary); }
+    .btn-primary-soft:hover { background: rgba(29, 78, 216, 0.14); }
+    .btn-success-soft { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
+    .btn-danger-soft { background: var(--error-bg); border-color: var(--error-border); color: var(--error); }
+    .btn-warning-soft { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning); }
+
+    .btn-icon {
+      width: 36px; height: 36px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-secondary); display: inline-flex;
+      align-items: center; justify-content: center; cursor: pointer; position: relative;
+      transition: all 150ms var(--ease);
+    }
+    .btn-icon:hover { background: var(--surface-alt); color: var(--text-primary); }
+    .btn-icon-sm { width: 30px; height: 30px; }
+
+    .bell-dot {
+      position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: 999px; background: var(--error); color: #FFFFFF; font-size: 10px;
+      font-weight: 700; display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--surface);
+    }
+
+    .input, .select, .textarea {
+      width: 100%; height: 38px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
+      font-size: 13px; outline: none; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+    .textarea { height: auto; padding: 10px 12px; resize: vertical; }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .badge-success { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .badge-warning { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+    .badge-error { background: var(--error-bg); color: var(--error); border-color: var(--error-border); }
+    .badge-primary { background: var(--primary-soft); color: var(--primary); border-color: rgba(29, 78, 216, 0.25); }
+    .badge-neutral { background: var(--surface-alt); color: var(--text-secondary); border-color: var(--border); }
+
+    .mod-pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted);
+      cursor: pointer; transition: all 140ms var(--ease);
+    }
+    .mod-pill.on-erp { background: rgba(79, 70, 229, 0.12); color: #4338CA; border-color: rgba(79, 70, 229, 0.35); }
+    .mod-pill.on-shop { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .mod-pill.on-delivery { background: var(--cyan-bg); color: var(--cyan); border-color: rgba(8, 145, 178, 0.35); }
+    [data-theme="dark"] .mod-pill.on-erp { color: #818CF8; border-color: rgba(129, 140, 248, 0.4); }
+
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #CBD5E1; border-radius: 999px;
+      cursor: pointer; transition: 180ms var(--ease);
+    }
+    [data-theme="dark"] .slider { background: #334155; }
+    .slider::before {
+      content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background: #FFFFFF; border-radius: 50%; transition: 180ms var(--ease);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .switch input:checked + .slider { background: var(--secondary); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px; box-shadow: var(--shadow-card);
+    }
+
+    .greeting-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .pulse-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; background: var(--success-bg); color: var(--success);
+      border: 1px solid var(--success-border); font-size: 12px; font-weight: 600;
+    }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulseRing 1.8s infinite; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .smart-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .smart-pills::-webkit-scrollbar { display: none; }
+    .smart-pill {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+      background: var(--surface); cursor: pointer; transition: transform 150ms var(--ease);
+    }
+    .smart-pill:hover { transform: translateY(-1px); }
+    .smart-pill-amber { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning); }
+    .smart-pill-blue { background: var(--primary-soft); border-color: rgba(29, 78, 216, 0.28); color: var(--primary); }
+    .smart-pill-green { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
+
+    .ov-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .ov-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    .kpi-card {
+      padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+      border-top-width: 3px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow-card);
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    .kpi-icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+
+    .kpi-blue { background: #EFF6FF; border-color: #BFDBFE; border-top-color: #2563EB; }
+    .kpi-blue .kpi-val { color: #1D4ED8; } .kpi-blue .kpi-icon { background: #DBEAFE; color: #1D4ED8; }
+    .kpi-green { background: #ECFDF5; border-color: #A7F3D0; border-top-color: #059669; }
+    .kpi-green .kpi-val { color: #047857; } .kpi-green .kpi-icon { background: #D1FAE5; color: #047857; }
+    .kpi-amber { background: #FFFBEB; border-color: #FDE68A; border-top-color: #D97706; }
+    .kpi-amber .kpi-val { color: #B45309; } .kpi-amber .kpi-icon { background: #FEF3C7; color: #B45309; }
+    .kpi-violet { background: #F5F3FF; border-color: #DDD6FE; border-top-color: #7C3AED; }
+    .kpi-violet .kpi-val { color: #6D28D9; } .kpi-violet .kpi-icon { background: #EDE9FE; color: #6D28D9; }
+
+    [data-theme="dark"] .kpi-blue { background: rgba(37,99,235,0.14); border-color: rgba(59,130,246,0.32); border-top-color: #3B82F6; }
+    [data-theme="dark"] .kpi-blue .kpi-val { color: #60A5FA; } [data-theme="dark"] .kpi-blue .kpi-icon { background: rgba(59,130,246,0.22); color: #60A5FA; }
+    [data-theme="dark"] .kpi-green { background: rgba(5,150,105,0.14); border-color: rgba(16,185,129,0.32); border-top-color: #10B981; }
+    [data-theme="dark"] .kpi-green .kpi-val { color: #34D399; } [data-theme="dark"] .kpi-green .kpi-icon { background: rgba(16,185,129,0.22); color: #34D399; }
+    [data-theme="dark"] .kpi-amber { background: rgba(217,119,6,0.14); border-color: rgba(245,158,11,0.32); border-top-color: #F59E0B; }
+    [data-theme="dark"] .kpi-amber .kpi-val { color: #FBBF24; } [data-theme="dark"] .kpi-amber .kpi-icon { background: rgba(245,158,11,0.22); color: #FBBF24; }
+    [data-theme="dark"] .kpi-violet { background: rgba(124,58,237,0.14); border-color: rgba(139,92,246,0.32); border-top-color: #8B5CF6; }
+    [data-theme="dark"] .kpi-violet .kpi-val { color: #A78BFA; } [data-theme="dark"] .kpi-violet .kpi-icon { background: rgba(139,92,246,0.22); color: #A78BFA; }
+
+    .plat-card {
+      padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+      border-top-width: 3px; background: var(--surface); display: flex; flex-direction: column;
+      gap: 8px; box-shadow: var(--shadow-card);
+    }
+    .plat-main { border-top-color: #2563EB; }
+    .plat-erp { border-top-color: #4F46E5; }
+    .plat-shop { border-top-color: #059669; }
+    .plat-delivery { border-top-color: #0891B2; }
+
+    .bar-track { width: 100%; height: 8px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563EB, #7C3AED); }
+    .queue-row {
+      padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-card); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    th {
+      text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--text-muted); padding: 12px 14px; background: var(--surface-alt);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+
+    .mobile-list { display: none; flex-direction: column; gap: 12px; }
+    .m-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-card);
+    }
+
+    .subtabs {
+      display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .subtab {
+      padding: 6px 12px; border-radius: 6px; border: none; background: transparent;
+      color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .subtab.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+    .price-box {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px; font-size: 12px;
+    }
+    .price-strike { text-decoration: line-through; color: var(--text-muted); font-size: 11px; margin-right: 4px; }
+
+    .disc-toggle {
+      display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      overflow: hidden; flex-shrink: 0; height: 38px;
+    }
+    .disc-toggle button {
+      border: none; background: var(--surface-alt); color: var(--text-secondary);
+      padding: 0 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .disc-toggle button.active { background: var(--primary); color: #FFFFFF; }
+
+    /* Mobile Bottom Navigation */
+    .bottom-nav {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; height: var(--bottom-nav-h);
+      background: var(--glass-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--glass-border); z-index: 45; grid-template-columns: repeat(5, 1fr);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .bnav-btn {
+      border: none; background: transparent; color: var(--text-muted); display: flex;
+      flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-size: 11px; font-weight: 600; cursor: pointer; position: relative;
+    }
+    .bnav-btn.active { color: var(--primary); }
+    .bnav-badge {
+      position: absolute; top: 6px; right: calc(50% - 16px); min-width: 15px; height: 15px;
+      padding: 0 4px; border-radius: 999px; background: var(--error); color: #FFFFFF;
+      font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* FAB */
+    .fab-wrap { position: fixed; right: 20px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+    .fab-btn {
+      width: 54px; height: 54px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); color: #FFFFFF;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45); transition: transform 180ms var(--ease);
+    }
+    .fab-btn svg { transition: transform 180ms var(--ease); }
+    .fab-btn.open svg { transform: rotate(45deg); }
+    .fab-menu { display: none; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .fab-menu.open { display: flex; }
+    .fab-item {
+      padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-primary); font-size: 13px; font-weight: 600;
+      cursor: pointer; box-shadow: var(--shadow-elevated); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .fab-item:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Modals & Mobile Bottom Sheets */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 70;
+      background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(6px);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 20px; box-shadow: var(--shadow-elevated); display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .drag-handle { display: none; width: 40px; height: 4px; border-radius: 999px; background: #CBD5E1; margin: 0 auto 4px; }
+    [data-theme="dark"] .drag-handle { background: #475569; }
+
+    /* Toasts */
+    .toast-container {
+      position: fixed; top: 76px; right: 16px; z-index: 90;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none; max-width: calc(100vw - 32px);
+    }
+    .toast {
+      pointer-events: auto; padding: 10px 14px; border-radius: var(--radius-sm);
+      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      box-shadow: var(--shadow-elevated); font-size: 13px; font-weight: 500;
+      color: var(--text-primary); animation: slideIn 180ms var(--ease);
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--error); }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+
+    @media (max-width: 960px) {
+      .sidebar { transform: translateX(-100%); }
+      .main-wrap, .main-wrap.expanded { margin-left: 0; }
+      .mobile-logo { display: inline-flex; }
+      .desktop-only { display: none !important; }
+      .topbar { padding: 0 16px; }
+      .content { padding: 16px 16px 96px; }
+      .ov-grid-2 { grid-template-columns: 1fr; }
+      .bottom-nav { display: grid; }
+      .fab-wrap { bottom: 80px; right: 16px; }
+      .desktop-table { display: none; }
+      .mobile-list { display: flex; }
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal { max-width: 100%; border-radius: 22px 22px 0 0; padding: 12px 16px 24px; animation: sheetUp 220ms var(--ease); }
+      .drag-handle { display: block; }
+      @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    }
+    @media (max-width: 640px) {
+      .ov-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi-card, .plat-card { padding: 10px 12px; gap: 6px; }
+      .kpi-val { font-size: 20px; }
+      .kpi-label { font-size: 11px; }
+      .kpi-icon { width: 24px; height: 24px; }
+      .plat-url { font-size: 11px; }
+    }
+  </style>
+  <link rel="icon" type="image/png" sizes="192x192" href="../images/icon-192x192.png" />
+  <script src="../js/config.js?v=31.26.2"></script>
+  <style>
+    .master-lock-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(11, 17, 32, 0.94); backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .master-lock-overlay.unlocked { display: none !important; }
+    .master-lock-card {
+      width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px; box-shadow: var(--shadow-elevated); text-align: center;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .sync-pill-btn {
+      display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--surface-alt);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sync-pill-btn.live { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .sync-pill-btn.local { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  </style>
+</head>
+<body>
+  <!-- V31.26.2: SHA-256 MASTER CONTROL PANEL PASSCODE LOCK -->
+  <div id="masterLockOverlay" class="master-lock-overlay" role="dialog" aria-modal="true" aria-label="Master Control Lock">
+    <form id="masterLockForm" class="master-lock-card">
+      <div style="font-size:34px;">🛡️</div>
+      <h2 class="t-section" style="font-size:19px;">Fastgrow Master Control</h2>
+      <p class="t-support">Enter your Master Admin Passcode (SHA-256 protected) to manage licenses, pricing &amp; platforms.</p>
+      <input id="masterPassInput" class="input" type="password" minlength="8" maxlength="64" required placeholder="Enter Master Passcode" autocomplete="current-password" />
+      <div id="masterPassErr" style="color:var(--error); font-size:12px; font-weight:600; min-height:16px;"></div>
+      <button type="submit" id="masterUnlockBtn" class="btn btn-primary w-full">🔓 Unlock Master Panel</button>
+    </form>
+  </div>
+
+  <div class="app-shell">
+    <!-- ==================== DESKTOP SIDEBAR ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="fg-brand" data-nav="overview" role="button" tabindex="0" aria-label="fastgrow home">
+          <svg class="fg-logo-mark" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="fgTopS" x1="4" y1="6" x2="36" y2="14" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#1D4ED8"/><stop offset="1" stop-color="#2563EB"/>
+              </linearGradient>
+              <linearGradient id="fgMidS" x1="4" y1="18" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0EA5E9"/><stop offset="1" stop-color="#10B981"/>
+              </linearGradient>
+              <linearGradient id="fgBotS" x1="4" y1="29" x2="20" y2="38" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#22C55E"/><stop offset="1" stop-color="#16A34A"/>
+              </linearGradient>
+            </defs>
+            <path d="M5 15.5C5 9.8 10 6 16.5 6H29.5C32.5 6 35 4.8 36.8 3.2C36 8.8 32.5 14 25.5 14H13.5C9.2 14 6.5 14.8 5 15.5Z" fill="url(#fgTopS)"/>
+            <path d="M5 26.5C5 21.5 9.2 18.5 15.2 18.5H25.8C27.8 18.5 29.4 17.8 30.4 16.8C29.6 21.8 26 26 20 26H12C8.6 26 6.2 26.2 5 26.5Z" fill="url(#fgMidS)"/>
+            <path d="M5 38C5 32.6 9 29.5 14.5 29.5H18C19 29.5 19.7 29 20.2 28.5C19.5 33.8 15.6 38 9.8 38H5Z" fill="url(#fgBotS)"/>
+          </svg>
+          <span class="fg-wordmark brand-wordmark">fastgrow</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-nav="overview">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-label">Master Overview</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-nav="members">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label">Members &amp; Licenses</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-nav="inquiries">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            <span class="nav-label">New Inquiries</span>
+          </span>
+          <span id="nav-pill-inquiries" class="nav-pill hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="stopped">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg>
+            <span class="nav-label">Expired &amp; Stopped</span>
+          </span>
+          <span id="nav-pill-stopped" class="nav-pill hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="alerts">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="nav-label">Expiry Alerts</span>
+          </span>
+          <span id="nav-pill-alerts" class="nav-pill hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="simulator">
+          <span class="nav-item-left">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span class="nav-label">Website Simulator</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="t-support sidebar-footer-text">Enterprise Control</span>
+        <button type="button" id="btn-collapse-sidebar" class="btn-icon btn-icon-sm" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT WRAP ==================== -->
+    <div id="main-wrap" class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="fg-brand mobile-logo" data-nav="overview" role="button" tabindex="0" aria-label="fastgrow home">
+            <svg class="fg-logo-mark" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="fgTopM" x1="4" y1="6" x2="36" y2="14" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#1D4ED8"/><stop offset="1" stop-color="#2563EB"/>
+                </linearGradient>
+                <linearGradient id="fgMidM" x1="4" y1="18" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0EA5E9"/><stop offset="1" stop-color="#10B981"/>
+                </linearGradient>
+                <linearGradient id="fgBotM" x1="4" y1="29" x2="20" y2="38" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#22C55E"/><stop offset="1" stop-color="#16A34A"/>
+                </linearGradient>
+              </defs>
+              <path d="M5 15.5C5 9.8 10 6 16.5 6H29.5C32.5 6 35 4.8 36.8 3.2C36 8.8 32.5 14 25.5 14H13.5C9.2 14 6.5 14.8 5 15.5Z" fill="url(#fgTopM)"/>
+              <path d="M5 26.5C5 21.5 9.2 18.5 15.2 18.5H25.8C27.8 18.5 29.4 17.8 30.4 16.8C29.6 21.8 26 26 20 26H12C8.6 26 6.2 26.2 5 26.5Z" fill="url(#fgMidM)"/>
+              <path d="M5 38C5 32.6 9 29.5 14.5 29.5H18C19 29.5 19.7 29 20.2 28.5C19.5 33.8 15.6 38 9.8 38H5Z" fill="url(#fgBotM)"/>
+            </svg>
+            <span class="fg-wordmark">fastgrow</span>
+          </div>
+          <span id="topbar-title" class="t-section desktop-only">Master Overview</span>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="btn-toggle-search" class="btn-icon" title="Quick search" aria-label="Quick search">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+          <button type="button" id="btn-toggle-theme" class="btn-icon" title="Toggle dark mode" aria-label="Toggle dark mode">
+            <svg id="icon-moon" class="icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg id="icon-sun" class="icon hidden" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+          <button type="button" id="btn-bell" class="btn-icon" title="Expiry Alerts" aria-label="Expiry Alerts">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span id="bell-badge" class="bell-dot hidden">0</span>
+          </button>
+          <button type="button" id="btn-cloud-sync" class="sync-pill-btn local" title="Connect Master Google Sheet">🟡 Local</button><button type="button" id="btn-lock-master" class="btn-icon" title="Lock Master Panel" aria-label="Lock Master Panel">🔒</button><button type="button" id="btn-header-pricing" class="btn btn-sm desktop-only">Pricing</button>
+          <button type="button" id="btn-header-reset" class="btn btn-sm desktop-only">Reset Demo</button>
+          <button type="button" id="btn-header-add" class="btn btn-primary btn-sm desktop-only">+ Add Member</button>
+        </div>
+      </header>
+
+      <!-- Slide-Down Live Quick Search Bar -->
+      <div id="quick-search-bar" class="quick-search-bar">
+        <div class="flex items-center gap-1">
+          <input id="quick-search-input" class="input" type="search" placeholder="Search members, FG-ID, phone, or inquiries..." autocomplete="off" />
+          <button type="button" id="btn-close-search" class="btn-icon" aria-label="Close search">
+            <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="quick-search-results" class="qs-results"></div>
+      </div>
+
+      <!-- Main Workspace -->
+      <main class="content">
+        <!-- TAB 1: MASTER OVERVIEW -->
+        <section id="tab-overview" class="tab-panel active">
+          <div class="greeting-bar">
+            <div>
+              <h1 class="t-title">Good Afternoon, Thevendra</h1>
+              <p class="t-support">Unified control of fastgrow.online, ERP, Shop, and Delivery.</p>
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" id="btn-overview-pricing" class="btn btn-sm">Plan &amp; Pricing</button>
+              <span id="live-pulse-badge" class="pulse-pill"><span class="pulse-dot"></span>4 Systems Live</span>
+            </div>
+          </div>
+
+          <div id="smart-pills" class="smart-pills"></div>
+
+          <!-- 2x2 Mobile / 4-col Desktop KPI Grid -->
+          <div class="ov-grid-4">
+            <div class="kpi-card kpi-blue">
+              <div class="kpi-top">
+                <span class="kpi-label">Active Members</span>
+                <span class="kpi-icon"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+              </div>
+              <div id="kpi-active" class="kpi-val">0</div>
+            </div>
+            <div class="kpi-card kpi-green">
+              <div class="kpi-top">
+                <span class="kpi-label">Monthly Revenue</span>
+                <span class="kpi-icon"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M6 3h12"/><path d="M6 8h12"/><path d="M6 13l8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg></span>
+              </div>
+              <div id="kpi-revenue" class="kpi-val">₹0</div>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <div class="kpi-top">
+                <span class="kpi-label">Expiring Soon (&le;7d)</span>
+                <span class="kpi-icon"><svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+              </div>
+              <div id="kpi-expiring" class="kpi-val">0</div>
+            </div>
+            <div class="kpi-card kpi-violet">
+              <div class="kpi-top">
+                <span class="kpi-label">Expired / Stopped</span>
+                <span class="kpi-icon"><svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></span>
+              </div>
+              <div id="kpi-stopped" class="kpi-val">0</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="t-support" style="font-weight:700; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Platform Endpoints</div>
+            <div id="platforms-grid" class="ov-grid-4"></div>
+          </div>
+
+          <div class="ov-grid-2">
+            <div class="card flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <h2 class="t-section">Top Churn Reasons</h2>
+                <button type="button" class="btn btn-sm" data-nav="stopped">View List</button>
+              </div>
+              <div id="churn-chart" class="flex-col gap-1" style="margin-top:4px;"></div>
+            </div>
+
+            <div class="card flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <h2 class="t-section">Today's Follow-up Queue</h2>
+                <button type="button" class="btn btn-sm" data-nav="alerts">All Alerts</button>
+              </div>
+              <div id="followup-queue" class="flex-col gap-1" style="margin-top:4px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: MEMBERS & LICENSES -->
+        <section id="tab-members" class="tab-panel">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div>
+              <h1 class="t-title">Members &amp; Licenses</h1>
+              <p class="t-support">Adjust validity (-30d / +30d / Edit), modules, prices, discounts, and churn.</p>
+            </div>
+            <div class="flex gap-1 flex-wrap">
+              <button type="button" id="btn-members-pricing" class="btn">Plan &amp; Pricing</button>
+              <button type="button" id="btn-members-add" class="btn btn-primary">+ Add Member</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <input id="members-search" class="input" style="max-width:300px;" type="search" placeholder="Search business, owner, ID, phone..." />
+            <select id="members-filter" class="select" style="max-width:190px;">
+              <option value="All">Status: All Active/Expiring</option>
+              <option value="Active">Active</option>
+              <option value="Expiring Soon">Expiring Soon</option>
+              <option value="Suspended">Suspended</option>
+            </select>
+          </div>
+
+          <div class="table-wrap desktop-table">
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Member / Business</th>
+                    <th>ID &amp; Password</th>
+                    <th>Modules</th>
+                    <th>Validity</th>
+                    <th>Price / mo</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="members-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="members-mobile-list" class="mobile-list"></div>
+        </section>
+
+        <!-- TAB 3: NEW INQUIRIES (LEADS CRM) -->
+        <section id="tab-inquiries" class="tab-panel">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div>
+              <h1 class="t-title">New Inquiries</h1>
+              <p class="t-support">Track leads from fastgrow.online and convert directly to active licensed members.</p>
+            </div>
+            <button type="button" id="btn-inquiries-add" class="btn btn-primary">+ Add Inquiry</button>
+          </div>
+
+          <div class="table-wrap desktop-table">
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lead / Business</th>
+                    <th>Phone</th>
+                    <th>Interested Modules</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="inquiries-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="inquiries-mobile-list" class="mobile-list"></div>
+        </section>
+
+        <!-- TAB 4: EXPIRED & STOPPED -->
+        <section id="tab-stopped" class="tab-panel">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div>
+              <h1 class="t-title">Expired &amp; Stopped</h1>
+              <p class="t-support">Record exit reasons, editable feedback notes, and run win-back follow-ups.</p>
+            </div>
+            <div class="subtabs">
+              <button type="button" class="subtab active" data-stop-filter="All">All</button>
+              <button type="button" class="subtab" data-stop-filter="Expired">Expired</button>
+              <button type="button" class="subtab" data-stop-filter="Stopped">Service Stopped</button>
+            </div>
+          </div>
+          <div id="stopped-list" class="flex-col gap-2"></div>
+        </section>
+
+        <!-- TAB 5: EXPIRY ALERTS -->
+        <section id="tab-alerts" class="tab-panel">
+          <div>
+            <h1 class="t-title">Expiry Alerts</h1>
+            <p class="t-support">Customize your WhatsApp reminder template and notify expiring/expired clients in one click.</p>
+          </div>
+
+          <div class="card flex-col gap-1">
+            <div class="flex items-center justify-between flex-wrap gap-1">
+              <label for="wa-template" class="t-body-m">WhatsApp Reminder Template</label>
+              <span class="t-support">Placeholders: <span class="mono">{name} {business} {days} {id} {password}</span></span>
+            </div>
+            <textarea id="wa-template" class="textarea" rows="3"></textarea>
+          </div>
+
+          <div id="alerts-list" class="flex-col gap-1"></div>
+        </section>
+
+        <!-- TAB 6: WEBSITE SIMULATOR -->
+        <section id="tab-simulator" class="tab-panel">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div>
+              <h1 class="t-title">Website Simulator (fastgrow.online)</h1>
+              <p class="t-support">Prices automatically sync from your official Plan &amp; Pricing Settings.</p>
+            </div>
+            <button type="button" id="btn-sim-pricing" class="btn btn-sm">Edit Base Pricing</button>
+          </div>
+
+          <div class="ov-grid-2">
+            <form id="sim-inquiry-form" class="card flex-col gap-2">
+              <div>
+                <h2 class="t-section">Submit Inquiry Form</h2>
+                <p class="t-support">Adds directly to New Inquiries tab.</p>
+              </div>
+              <div class="field"><label for="sim-inq-name">Full Name</label><input id="sim-inq-name" class="input" required placeholder="e.g. Rajesh Patel" /></div>
+              <div class="field"><label for="sim-inq-biz">Business / Dairy Name</label><input id="sim-inq-biz" class="input" required placeholder="e.g. Patel Fresh Dairy" /></div>
+              <div class="field"><label for="sim-inq-phone">WhatsApp Number</label><input id="sim-inq-phone" class="input" required placeholder="919876543210" /></div>
+              <div class="flex flex-wrap gap-1">
+                <label class="badge badge-primary" style="cursor:pointer;"><input type="checkbox" id="sim-inq-erp" checked /> ERP</label>
+                <label class="badge badge-success" style="cursor:pointer;"><input type="checkbox" id="sim-inq-shop" checked /> Shop</label>
+                <label class="badge badge-neutral" style="cursor:pointer;"><input type="checkbox" id="sim-inq-del" /> Delivery</label>
+              </div>
+              <button type="submit" class="btn btn-primary w-full">Send Inquiry to Panel</button>
+            </form>
+
+            <form id="sim-buy-form" class="card flex-col gap-2">
+              <div>
+                <h2 class="t-section">Purchase Bundle</h2>
+                <p class="t-support">Instantly creates an active Member with ID &amp; password.</p>
+              </div>
+              <div class="field"><label for="sim-buy-name">Owner Name</label><input id="sim-buy-name" class="input" required placeholder="e.g. Vikram Singh" /></div>
+              <div class="field"><label for="sim-buy-biz">Business Name</label><input id="sim-buy-biz" class="input" required placeholder="e.g. Singh Dairy Hub" /></div>
+              <div class="field"><label for="sim-buy-phone">Phone Number</label><input id="sim-buy-phone" class="input" required placeholder="919988776655" /></div>
+              <div class="flex flex-wrap gap-1">
+                <label class="badge badge-primary" style="cursor:pointer;"><input type="checkbox" id="sim-buy-erp" checked /> <span id="sim-lbl-erp">ERP (₹999/mo)</span></label>
+                <label class="badge badge-success" style="cursor:pointer;"><input type="checkbox" id="sim-buy-shop" checked /> <span id="sim-lbl-shop">Shop (₹499/mo)</span></label>
+                <label class="badge badge-neutral" style="cursor:pointer;"><input type="checkbox" id="sim-buy-del" checked /> <span id="sim-lbl-del">Delivery (₹499/mo)</span></label>
+              </div>
+              <div id="sim-bundle-note" class="t-support" style="color:var(--success); font-weight:600;"></div>
+              <div class="field">
+                <label for="sim-buy-days">Plan Duration</label>
+                <select id="sim-buy-days" class="select">
+                  <option value="30">1 Month (30 Days)</option>
+                  <option value="90">3 Months (90 Days)</option>
+                  <option value="365">1 Year (365 Days)</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between" style="padding:10px 12px; border-radius:8px; background:var(--surface-alt);">
+                <span class="t-support" style="font-weight:600;">Total Payable</span>
+                <span id="sim-buy-total" class="t-section" style="color:var(--primary);">₹1,499</span>
+              </div>
+              <button type="submit" class="btn btn-primary w-full">Complete Purchase &amp; Generate License</button>
+              <div id="sim-buy-result" class="hidden" style="padding:10px 12px; border-radius:8px; background:var(--success-bg); border:1px solid var(--success-border); color:var(--success); font-size:12px;"></div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <button type="button" class="bnav-btn active" data-bnav="overview">
+      <svg class="icon" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="members">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      <span>Members</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="inquiries">
+      <svg class="icon" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span>Leads</span>
+      <span id="bnav-badge-inq" class="bnav-badge hidden">0</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="alerts">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span>Alerts</span>
+      <span id="bnav-badge-alt" class="bnav-badge hidden">0</span>
+    </button>
+    <button type="button" id="btn-bnav-more" class="bnav-btn">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <!-- Floating Quick-Action Button (+) -->
+  <div class="fab-wrap">
+    <div id="fab-menu" class="fab-menu">
+      <button type="button" id="fab-add-member" class="fab-item">+ Add Member</button>
+      <button type="button" id="fab-add-inquiry" class="fab-item">+ Add Inquiry</button>
+      <button type="button" id="fab-edit-pricing" class="fab-item">Edit Base Pricing</button>
+      <button type="button" id="fab-reset" class="fab-item">Reset Demo Data</button>
+    </div>
+    <button type="button" id="fab-btn" class="fab-btn" aria-label="Quick actions">
+      <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== MODALS (Bottom Sheets on Mobile) ==================== -->
+  <!-- Add / Edit Member Modal (with Editable Base Price & Discount) -->
+  <div id="modal-member" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-member-title">
+    <form id="form-member" class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-member-title" class="t-section">Add New Member</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-member" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input type="hidden" id="m-edit-id" value="" />
+      <div class="field"><label for="m-biz">Business / Dairy Name</label><input id="m-biz" class="input" required placeholder="e.g. Kisan Dairy Mitra" /></div>
+      <div class="ov-grid-2">
+        <div class="field"><label for="m-owner">Owner Name</label><input id="m-owner" class="input" required placeholder="e.g. Amit Verma" /></div>
+        <div class="field"><label for="m-phone">WhatsApp Number</label><input id="m-phone" class="input" required placeholder="919876543210" /></div>
+      </div>
+      <div class="field">
+        <label>Enabled Modules (auto-calculates Base Price)</label>
+        <div class="flex flex-wrap gap-1">
+          <label class="badge badge-primary" style="cursor:pointer;"><input type="checkbox" id="m-erp" checked /> ERP</label>
+          <label class="badge badge-success" style="cursor:pointer;"><input type="checkbox" id="m-shop" checked /> Shop</label>
+          <label class="badge badge-neutral" style="cursor:pointer;"><input type="checkbox" id="m-del" /> Delivery</label>
+        </div>
+      </div>
+      <div class="ov-grid-2">
+        <div class="field"><label for="m-expiry-date">Exact Expiry Date</label><input id="m-expiry-date" class="input" type="date" required /></div>
+        <div class="field"><label for="m-base-price">Base Price (₹/mo)</label><input id="m-base-price" class="input" type="number" min="0" required /></div>
+      </div>
+      <div class="ov-grid-2">
+        <div class="field">
+          <label for="m-discount-val">Discount</label>
+          <div class="flex gap-1">
+            <input id="m-discount-val" class="input" type="number" min="0" value="0" />
+            <div class="disc-toggle" role="group" aria-label="Discount type">
+              <button type="button" id="disc-flat-btn" class="active" data-disc-type="flat">₹</button>
+              <button type="button" id="disc-pct-btn" data-disc-type="percent">%</button>
+            </div>
+          </div>
+        </div>
+        <div class="field"><label for="m-sheet">Google Sheet Link (Optional)</label><input id="m-sheet" class="input" type="url" placeholder="https://docs.google.com/..." /></div>
+      </div>
+      <div class="field"><label for="m-gs-url">Client Apps Script Web App URL (Auto-Routes Client ERP/Shop)</label><input id="m-gs-url" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+      <div style="display:none;">
+      </div>
+      <div class="price-box">
+        <div class="flex items-center justify-between"><span>Base Price</span><strong id="m-sum-base">₹1,498</strong></div>
+        <div class="flex items-center justify-between" style="color:var(--success);"><span>Discount</span><strong id="m-sum-disc">-₹0</strong></div>
+        <div class="flex items-center justify-between" style="border-top:1px solid var(--border); padding-top:4px; font-size:13px;">
+          <span><strong>Final Payable Price</strong></span>
+          <strong id="m-sum-final" style="color:var(--primary);">₹1,498/mo</strong>
+        </div>
+      </div>
+      <button type="submit" id="m-submit-btn" class="btn btn-primary w-full">Create Member &amp; Generate Credentials</button>
+    </form>
+  </div>
+
+  <!-- Plan & Pricing Settings Modal -->
+  <div id="modal-pricing" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-pricing-title">
+    <form id="form-pricing" class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-pricing-title" class="t-section">Plan &amp; Pricing Settings (fastgrow.online)</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-pricing" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="t-support">Single source of truth for Add Member, Convert Inquiry, and Website Simulator.</p>
+      <div class="ov-grid-2">
+        <div class="field"><label for="p-erp">Base ERP (₹/month)</label><input id="p-erp" class="input" type="number" min="0" required /></div>
+        <div class="field"><label for="p-shop">eCommerce Shop Add-on (₹/mo)</label><input id="p-shop" class="input" type="number" min="0" required /></div>
+        <div class="field"><label for="p-del">Delivery App Add-on (₹/mo)</label><input id="p-del" class="input" type="number" min="0" required /></div>
+        <div class="field"><label for="p-bundle">All-in-One Bundle (ERP+Shop+Del)</label><input id="p-bundle" class="input" type="number" min="0" required /></div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full">Save Official Pricing</button>
+    </form>
+  </div>
+
+  <!-- Stop / Churn Feedback Modal -->
+  <div id="modal-churn" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-churn-title">
+    <form id="form-churn" class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-churn-title" class="t-section">Mark Service as Stopped</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-churn" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input type="hidden" id="churn-member-id" />
+      <p id="churn-member-label" class="t-support"></p>
+      <div class="field">
+        <label for="churn-reason">Exit Reason</label>
+        <select id="churn-reason" class="select" required>
+          <option value="Price Issue">Price Issue</option>
+          <option value="Features Missing">Features Missing</option>
+          <option value="Technical/Support Issue">Technical/Support Issue</option>
+          <option value="Business Closed">Business Closed</option>
+          <option value="Switched Competitor">Switched Competitor</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="churn-notes">Detailed Feedback Notes</label>
+        <textarea id="churn-notes" class="textarea" rows="3" required placeholder="e.g. Client asked for lower price or WhatsApp auto-bill feature..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-danger-soft w-full">Confirm &amp; Move to Expired / Stopped</button>
+    </form>
+  </div>
+
+  <!-- Add Inquiry Modal -->
+  <div id="modal-inquiry" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-inquiry-title">
+    <form id="form-inquiry" class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-inquiry-title" class="t-section">Add New Inquiry</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-inquiry" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="field"><label for="inq-name">Lead Name</label><input id="inq-name" class="input" required placeholder="e.g. Manoj Kumar" /></div>
+      <div class="field"><label for="inq-biz">Business Name</label><input id="inq-biz" class="input" required placeholder="e.g. Ganga Dairy Farm" /></div>
+      <div class="field"><label for="inq-phone">Phone / WhatsApp</label><input id="inq-phone" class="input" required placeholder="919800112233" /></div>
+      <div class="field">
+        <label>Interested Modules</label>
+        <div class="flex flex-wrap gap-1">
+          <label class="badge badge-primary" style="cursor:pointer;"><input type="checkbox" id="inq-erp" checked /> ERP</label>
+          <label class="badge badge-success" style="cursor:pointer;"><input type="checkbox" id="inq-shop" /> Shop</label>
+          <label class="badge badge-neutral" style="cursor:pointer;"><input type="checkbox" id="inq-del" /> Delivery</label>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full">Save Inquiry</button>
+    </form>
+  </div>
+
+  <!-- Mobile More Sheet -->
+  <div id="modal-more" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-more-title">
+    <div class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-more-title" class="t-section">More Tools</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-more" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="flex-col gap-1">
+        <button type="button" class="btn w-full" style="justify-content:flex-start;" id="btn-more-cloud">☁️ Master Cloud Sheet Sync</button>
+        <button type="button" class="btn w-full" style="justify-content:flex-start;" id="btn-more-pricing">Plan &amp; Pricing Settings</button>
+        <button type="button" class="btn w-full" style="justify-content:flex-start;" data-more-nav="stopped">Expired &amp; Stopped Clients</button>
+        <button type="button" class="btn w-full" style="justify-content:flex-start;" data-more-nav="simulator">Website Simulator (fastgrow.online)</button>
+        <button type="button" id="btn-more-reset" class="btn btn-danger-soft w-full" style="justify-content:flex-start;">Reset Demo Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V31.26.2: Master Google Sheet Cloud Sync Modal -->
+  <div id="modal-cloud" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-title">
+    <form id="form-cloud" class="modal">
+      <div class="drag-handle"></div>
+      <div class="modal-header">
+        <h2 id="modal-cloud-title" class="t-section">☁️ Master Google Sheet Sync</h2>
+        <button type="button" class="btn-icon btn-icon-sm" data-close-modal="modal-cloud" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="t-support">Deploy <strong>Master_Code_gs_v31.26.2.txt</strong> in a dedicated Google Sheet and paste the Web App URL below to sync Platforms, Licenses, Pricing &amp; Inquiries live across fastgrow.online.</p>
+      <div class="field">
+        <label for="cloud-master-url">Master Apps Script Web App URL</label>
+        <input id="cloud-master-url" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label for="cloud-support-wa">Support / Renewal WhatsApp (with 91)</label>
+        <input id="cloud-support-wa" class="input" type="text" placeholder="919876543210" />
+      </div>
+      <div id="cloud-sync-status" class="t-support" style="padding:8px 10px;border-radius:8px;background:var(--surface-alt);">Status: Local Mode</div>
+      <div class="flex gap-1 flex-wrap">
+        <button type="submit" class="btn btn-primary flex-1">💾 Save &amp; Pull from Sheet</button>
+        <button type="button" id="btn-cloud-push" class="btn btn-success-soft flex-1">⬆️ Push Current Data</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'fastgrow_master_panel_v4';
+      var THEME_KEY = 'fastgrow_theme_v4';
+
+      function safeGet(key) {
+        try { return window.localStorage.getItem(key); } catch (err) { return null; }
+      }
+      function safeSet(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (err) {}
+      }
+
+      function addDaysIso(days) {
+        var d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + days);
+        return d.toISOString().split('T')[0];
+      }
+
+      function shiftIsoDate(iso, deltaDays) {
+        var d = new Date(iso + 'T00:00:00');
+        if (isNaN(d.getTime())) d = new Date();
+        d.setDate(d.getDate() + deltaDays);
+        return d.toISOString().split('T')[0];
+      }
+
+      function daysLeft(iso) {
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        var exp = new Date(iso + 'T00:00:00');
+        if (isNaN(exp.getTime())) return 0;
+        return Math.round((exp.getTime() - today.getTime()) / 86400000);
+      }
+
+      function genId() { return 'FG-' + Math.floor(1000 + Math.random() * 9000); }
+      function genPass() {
+        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        var out = '';
+        for (var i = 0; i < 6; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+        return out;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function defaultState() {
+        return {
+          pricing: { erp: 999, shop: 499, delivery: 499, bundle: 1499 },
+          platforms: [
+            { id: 'main', name: 'Main Website', url: 'fastgrow.online', cls: 'plat-main', active: true },
+            { id: 'erp', name: 'Dairy ERP', url: 'fastgrow.online/ERP', cls: 'plat-erp', active: true },
+            { id: 'shop', name: 'eCommerce Shop', url: 'fastgrow.online/shop', cls: 'plat-shop', active: true },
+            { id: 'delivery', name: 'Delivery App', url: 'fastgrow.online/delivery', cls: 'plat-delivery', active: true }
+          ],
+          members: [
+            {
+              id: 'm1', status: 'active', businessName: 'Shree Krishna Dairy', ownerName: 'Ramesh Sharma', phone: '919822001122',
+              memberId: 'FG-2041', password: 'KRM78P', modules: { erp: true, shop: true, delivery: true },
+              expiryDate: addDaysIso(24), basePrice: 1499, discountType: 'flat', discountValue: 0, finalPrice: 1499,
+              suspended: false, stopped: false, sheetUrl: 'https://docs.google.com/spreadsheets',
+              exitReason: '', feedback: '', lastContacted: addDaysIso(-2)
+            },
+            {
+              id: 'm2', status: 'active', businessName: 'Gokul Fresh Milk', ownerName: 'Suresh Yadav', phone: '919811223344',
+              memberId: 'FG-3182', password: 'GKL44Q', modules: { erp: true, shop: true, delivery: false },
+              expiryDate: addDaysIso(4), basePrice: 1498, discountType: 'flat', discountValue: 200, finalPrice: 1298,
+              suspended: false, stopped: false, sheetUrl: 'https://docs.google.com/spreadsheets',
+              exitReason: '', feedback: '', lastContacted: addDaysIso(-1)
+            },
+            {
+              id: 'm3', status: 'active', businessName: 'Anand Dairy Mitra', ownerName: 'Mahesh Verma', phone: '919765432100',
+              memberId: 'FG-4095', password: 'AND92X', modules: { erp: true, shop: false, delivery: true },
+              expiryDate: addDaysIso(6), basePrice: 1498, discountType: 'percent', discountValue: 10, finalPrice: 1348,
+              suspended: false, stopped: false, sheetUrl: 'https://docs.google.com/spreadsheets',
+              exitReason: '', feedback: '', lastContacted: ''
+            },
+            {
+              id: 'm4', status: 'active', businessName: 'Nandini Milk Hub', ownerName: 'Prakash Nair', phone: '919890123456',
+              memberId: 'FG-5510', password: 'NND61Z', modules: { erp: true, shop: true, delivery: true },
+              expiryDate: addDaysIso(52), basePrice: 1499, discountType: 'flat', discountValue: 0, finalPrice: 1499,
+              suspended: false, stopped: false, sheetUrl: 'https://docs.google.com/spreadsheets',
+              exitReason: '', feedback: '', lastContacted: addDaysIso(-5)
+            },
+            {
+              id: 'm5', status: 'expired', businessName: 'Balaji Dairy Farm', ownerName: 'Deepak Joshi', phone: '919922334455',
+              memberId: 'FG-6012', password: 'BLJ33R', modules: { erp: true, shop: false, delivery: false },
+              expiryDate: addDaysIso(-8), basePrice: 999, discountType: 'flat', discountValue: 0, finalPrice: 999,
+              suspended: false, stopped: false, sheetUrl: 'https://docs.google.com/spreadsheets',
+              exitReason: '', feedback: 'Will renew after month-end billing.', lastContacted: addDaysIso(-3)
+            },
+            {
+              id: 'm6', status: 'stopped', businessName: 'Sagar Milk Agency', ownerName: 'Karan Mehta', phone: '919844556677',
+              memberId: 'FG-7140', password: 'SGR19W', modules: { erp: true, shop: true, delivery: false },
+              expiryDate: addDaysIso(-22), basePrice: 1498, discountType: 'flat', discountValue: 0, finalPrice: 1498,
+              suspended: false, stopped: true, sheetUrl: '', exitReason: 'Price Issue',
+              feedback: 'Asked for a lower annual bundle price around ₹10,000/yr.', lastContacted: addDaysIso(-6)
+            },
+            {
+              id: 'm7', status: 'stopped', businessName: 'Metro Dairy Solutions', ownerName: 'Nitin Kale', phone: '919755443322',
+              memberId: 'FG-8209', password: 'MTR55K', modules: { erp: true, shop: true, delivery: true },
+              expiryDate: addDaysIso(-35), basePrice: 1499, discountType: 'flat', discountValue: 0, finalPrice: 1499,
+              suspended: false, stopped: true, sheetUrl: '', exitReason: 'Features Missing',
+              feedback: 'Requested automated WhatsApp PDF invoice every evening.', lastContacted: addDaysIso(-10)
+            }
+          ],
+          inquiries: [
+            {
+              id: 'inq1', name: 'Harish Deshmukh', businessName: 'Deshmukh Dairy Point', phone: '919823456789',
+              modules: { erp: true, shop: true, delivery: true }, date: addDaysIso(0), status: 'New'
+            },
+            {
+              id: 'inq2', name: 'Sunita Devi', businessName: 'Kamadhenu Fresh Milk', phone: '919877665544',
+              modules: { erp: true, shop: false, delivery: true }, date: addDaysIso(-1), status: 'Follow-up'
+            }
+          ],
+          waTemplate: 'Hello {name} ({business}), your fastgrow software license (ID: {id}) has {days} days remaining. Please renew soon to avoid interruption. Login Pass: {password}'
+        };
+      }
+
+      function computeBasePrice(modules) {
+        var pr = state.pricing;
+        if (modules.erp && modules.shop && modules.delivery) return Number(pr.bundle) || 0;
+        var sum = 0;
+        if (modules.erp) sum += Number(pr.erp) || 0;
+        if (modules.shop) sum += Number(pr.shop) || 0;
+        if (modules.delivery) sum += Number(pr.delivery) || 0;
+        return sum || Number(pr.erp) || 0;
+      }
+
+      function computeDiscountedPrice(basePrice, discountType, discountValue) {
+        var base = Math.max(0, Number(basePrice) || 0);
+        var val = Math.max(0, Number(discountValue) || 0);
+        var discAmt = discountType === 'percent' ? Math.round((base * Math.min(val, 100)) / 100) : Math.min(val, base);
+        return { base: base, discAmt: discAmt, final: Math.max(0, base - discAmt) };
+      }
+
+      function loadState() {
+        var raw = safeGet(STORAGE_KEY);
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.members) && Array.isArray(parsed.platforms)) {
+              if (!parsed.pricing) parsed.pricing = { erp: 999, shop: 499, delivery: 499, bundle: 1499 };
+              return parsed;
+            }
+          } catch (err) {}
+        }
+        return defaultState();
+      }
+
+      var state = loadState();
+      var currentTab = 'overview';
+      var stoppedFilter = 'All';
+      var revealedPasswords = {};
+      var currentDiscType = 'flat';
+      var highlightedMemberId = null;
+
+      var MASTER_PASS_HASH_DEFAULT = 'SHA256:b388cb95df5d049f6da200a115b8ad7fb9499fe04a2a1ddc811e3a96bf86054a';
+      var activeMasterPassHash = '';
+      var cloudSyncTimer = null;
+
+      async function sha256Master(str) {
+        var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(str || '')));
+        var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+        return 'SHA256:' + hex;
+      }
+
+      function getMasterCloudUrl() {
+        if (typeof window.getMasterGsUrl === 'function') return window.getMasterGsUrl();
+        return safeGet('fastgrow_master_gs_url') || '';
+      }
+
+      function updateCloudPillUi(mode, label) {
+        var btn = document.getElementById('btn-cloud-sync');
+        if (!btn) return;
+        btn.className = 'sync-pill-btn ' + (mode === 'live' ? 'live' : 'local');
+        btn.textContent = label || (mode === 'live' ? '🟢 Sheet Synced' : '🟡 Local');
+      }
+
+      async function pushMasterToCloud(manual) {
+        var url = getMasterCloudUrl();
+        if (!url || !activeMasterPassHash) return false;
+        try {
+          var res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'saveMasterState', masterPasscode: activeMasterPassHash, state: state })
+          });
+          var data = await res.json();
+          if (data && data.status === 'success') {
+            updateCloudPillUi('live', '🟢 Sheet Synced');
+            if (manual) showToast('Master Sheet synced!', 'success');
+            return true;
+          }
+          if (manual) showToast((data && data.message) || 'Cloud push failed', 'error');
+        } catch (err) {
+          if (manual) showToast('Network error pushing to Master Sheet', 'error');
+        }
+        return false;
+      }
+
+      async function pullMasterFromCloud(silent) {
+        var url = getMasterCloudUrl();
+        if (!url || !activeMasterPassHash) {
+          updateCloudPillUi('local', '🟡 Local');
+          return false;
+        }
+        try {
+          var res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'getMasterState', masterPasscode: activeMasterPassHash })
+          });
+          var data = await res.json();
+          if (data && data.status === 'success' && data.state) {
+            if (Array.isArray(data.state.platforms) && data.state.platforms.length) state.platforms = data.state.platforms;
+            if (data.state.pricing) state.pricing = data.state.pricing;
+            if (Array.isArray(data.state.members) && data.state.members.length) state.members = data.state.members;
+            if (Array.isArray(data.state.inquiries)) state.inquiries = data.state.inquiries;
+            if (data.state.waTemplate) state.waTemplate = data.state.waTemplate;
+            if (data.state.supportWhatsapp) state.supportWhatsapp = data.state.supportWhatsapp;
+            safeSet(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            updateCloudPillUi('live', '🟢 Sheet Synced');
+            if (!silent) showToast('Pulled live data from Master Sheet!', 'success');
+            return true;
+          }
+          if (!silent) showToast((data && data.message) || 'Could not pull Master Sheet', 'error');
+        } catch (err) {
+          updateCloudPillUi('local', '🟠 Offline');
+          if (!silent) showToast('Offline — showing cached data', 'error');
+        }
+        return false;
+      }
+
+      function saveState() {
+        safeSet(STORAGE_KEY, JSON.stringify(state));
+        if (getMasterCloudUrl() && activeMasterPassHash) {
+          clearTimeout(cloudSyncTimer);
+          cloudSyncTimer = setTimeout(function () { pushMasterToCloud(false); }, 600);
+        }
+      }
+
+      function showToast(msg, type) {
+        var container = document.getElementById('toast-container');
+        if (!container) return;
+        var el = document.createElement('div');
+        el.className = 'toast' + (type ? ' ' + type : '');
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3400);
+      }
+
+      function copyText(text, label) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () {
+              showToast((label || 'Copied') + ' to clipboard', 'success');
+            }).catch(function () { fallbackCopy(text, label); });
+          } else { fallbackCopy(text, label); }
+        } catch (err) { fallbackCopy(text, label); }
+      }
+      function fallbackCopy(text, label) {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast((label || 'Copied') + ' to clipboard', 'success');
+      }
+
+      function getMemberFinalPrice(m) {
+        if (typeof m.finalPrice === 'number') return m.finalPrice;
+        if (typeof m.price === 'number') return m.price;
+        return computeBasePrice(m.modules);
+      }
+
+      function getMemberStatus(m) {
+        if (m.stopped) return 'Stopped';
+        var d = daysLeft(m.expiryDate);
+        if (d < 0) return 'Expired';
+        if (m.suspended) return 'Suspended';
+        if (d <= 7) return 'Expiring Soon';
+        return 'Active';
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        var isDark = theme === 'dark';
+        var moon = document.getElementById('icon-moon');
+        var sun = document.getElementById('icon-sun');
+        if (moon && sun) {
+          moon.classList.toggle('hidden', isDark);
+          sun.classList.toggle('hidden', !isDark);
+        }
+      }
+      function toggleTheme() {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        safeSet(THEME_KEY, next); applyTheme(next);
+        showToast((next === 'dark' ? 'Dark' : 'Light') + ' mode enabled');
+      }
+
+      var TAB_TITLES = {
+        overview: 'Master Overview',
+        members: 'Members & Licenses',
+        inquiries: 'New Inquiries',
+        stopped: 'Expired & Stopped',
+        alerts: 'Expiry Alerts',
+        simulator: 'Website Simulator'
+      };
+
+      function switchTab(tab) {
+        if (!TAB_TITLES[tab]) return;
+        currentTab = tab;
+        var panels = document.querySelectorAll('.tab-panel');
+        for (var i = 0; i < panels.length; i++) panels[i].classList.toggle('active', panels[i].id === 'tab-' + tab);
+        var navs = document.querySelectorAll('.nav-item[data-nav]');
+        for (var j = 0; j < navs.length; j++) navs[j].classList.toggle('active', navs[j].getAttribute('data-nav') === tab);
+        var bnavs = document.querySelectorAll('.bnav-btn[data-bnav]');
+        for (var k = 0; k < bnavs.length; k++) bnavs[k].classList.toggle('active', bnavs[k].getAttribute('data-bnav') === tab);
+        var titleEl = document.getElementById('topbar-title');
+        if (titleEl) titleEl.textContent = TAB_TITLES[tab];
+        closeFab(); closeQuickSearch(); renderAll();
+      }
+
+      function openModal(id) { var el = document.getElementById(id); if (el) el.classList.add('open'); }
+      function closeModal(id) { var el = document.getElementById(id); if (el) el.classList.remove('open'); }
+      function closeFab() {
+        document.getElementById('fab-menu').classList.remove('open');
+        document.getElementById('fab-btn').classList.remove('open');
+      }
+      function closeQuickSearch() { document.getElementById('quick-search-bar').classList.remove('open'); }
+
+      function buildWaLink(phone, msg) {
+        return 'https://wa.me/' + String(phone || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+      }
+
+      function formatAlertMessage(m) {
+        var d = daysLeft(m.expiryDate);
+        return (state.waTemplate || '')
+          .replace(/\{name\}/g, m.ownerName)
+          .replace(/\{business\}/g, m.businessName)
+          .replace(/\{days\}/g, d < 0 ? Math.abs(d) + ' (Expired)' : d)
+          .replace(/\{id\}/g, m.memberId)
+          .replace(/\{password\}/g, m.password);
+      }
+
+      // ---------- MEMBER MODAL HELPERS ----------
+      function updateMemberPriceSummary() {
+        var base = Number(document.getElementById('m-base-price').value) || 0;
+        var val = Number(document.getElementById('m-discount-val').value) || 0;
+        var res = computeDiscountedPrice(base, currentDiscType, val);
+        document.getElementById('m-sum-base').textContent = '₹' + res.base.toLocaleString('en-IN');
+        document.getElementById('m-sum-disc').textContent = '-₹' + res.discAmt.toLocaleString('en-IN');
+        document.getElementById('m-sum-final').textContent = '₹' + res.final.toLocaleString('en-IN') + '/mo';
+      }
+
+      function setDiscType(type) {
+        currentDiscType = type === 'percent' ? 'percent' : 'flat';
+        document.getElementById('disc-flat-btn').classList.toggle('active', currentDiscType === 'flat');
+        document.getElementById('disc-pct-btn').classList.toggle('active', currentDiscType === 'percent');
+        updateMemberPriceSummary();
+      }
+
+      function recalcMemberBaseFromModules() {
+        var mods = {
+          erp: document.getElementById('m-erp').checked,
+          shop: document.getElementById('m-shop').checked,
+          delivery: document.getElementById('m-del').checked
+        };
+        document.getElementById('m-base-price').value = String(computeBasePrice(mods));
+        updateMemberPriceSummary();
+      }
+
+      function openAddMemberModal() {
+        document.getElementById('m-edit-id').value = '';
+        document.getElementById('modal-member-title').textContent = 'Add New Member';
+        document.getElementById('m-submit-btn').textContent = 'Create Member & Generate Credentials';
+        document.getElementById('m-biz').value = '';
+        document.getElementById('m-owner').value = '';
+        document.getElementById('m-phone').value = '';
+        document.getElementById('m-erp').checked = true;
+        document.getElementById('m-shop').checked = true;
+        document.getElementById('m-del').checked = false;
+        document.getElementById('m-expiry-date').value = addDaysIso(30);
+        document.getElementById('m-discount-val').value = '0';
+        document.getElementById('m-sheet').value = '';
+        document.getElementById('m-gs-url').value = '';
+        setDiscType('flat');
+        recalcMemberBaseFromModules();
+        openModal('modal-member');
+      }
+
+      function openEditMemberModal(m) {
+        document.getElementById('m-edit-id').value = m.id;
+        document.getElementById('modal-member-title').textContent = 'Edit Member (' + m.memberId + ')';
+        document.getElementById('m-submit-btn').textContent = 'Save Changes';
+        document.getElementById('m-biz').value = m.businessName;
+        document.getElementById('m-owner').value = m.ownerName;
+        document.getElementById('m-phone').value = m.phone;
+        document.getElementById('m-erp').checked = !!m.modules.erp;
+        document.getElementById('m-shop').checked = !!m.modules.shop;
+        document.getElementById('m-del').checked = !!m.modules.delivery;
+        document.getElementById('m-expiry-date').value = m.expiryDate;
+        document.getElementById('m-base-price').value = String(typeof m.basePrice === 'number' ? m.basePrice : getMemberFinalPrice(m));
+        document.getElementById('m-discount-val').value = String(Number(m.discountValue) || 0);
+        document.getElementById('m-sheet').value = m.sheetUrl || '';
+        document.getElementById('m-gs-url').value = m.gsUrl || '';
+        setDiscType(m.discountType || 'flat');
+        openModal('modal-member');
+      }
+
+      function openPricingModal() {
+        document.getElementById('p-erp').value = String(state.pricing.erp);
+        document.getElementById('p-shop').value = String(state.pricing.shop);
+        document.getElementById('p-del').value = String(state.pricing.delivery);
+        document.getElementById('p-bundle').value = String(state.pricing.bundle);
+        openModal('modal-pricing');
+      }
+
+      // ---------- RENDER ALL ----------
+      function renderAll() {
+        var activeMembers = state.members.filter(function (m) {
+          var s = getMemberStatus(m);
+          return s === 'Active' || s === 'Expiring Soon';
+        });
+        var expiringMembers = state.members.filter(function (m) { return getMemberStatus(m) === 'Expiring Soon'; });
+        var stoppedMembers = state.members.filter(function (m) {
+          var s = getMemberStatus(m);
+          return s === 'Expired' || s === 'Stopped';
+        });
+        var revenue = activeMembers.reduce(function (sum, m) { return sum + getMemberFinalPrice(m); }, 0);
+        var pendingInq = state.inquiries.filter(function (i) { return i.status !== 'Converted'; }).length;
+        var alertCount = state.members.filter(function (m) { return !m.stopped && daysLeft(m.expiryDate) <= 7; }).length;
+
+        function setBadge(id, count) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = String(count);
+          el.classList.toggle('hidden', count <= 0);
+        }
+        setBadge('nav-pill-inquiries', pendingInq);
+        setBadge('nav-pill-stopped', stoppedMembers.length);
+        setBadge('nav-pill-alerts', alertCount);
+        setBadge('bnav-badge-inq', pendingInq);
+        setBadge('bnav-badge-alt', alertCount);
+        setBadge('bell-badge', pendingInq + alertCount);
+
+        document.getElementById('kpi-active').textContent = String(activeMembers.length);
+        document.getElementById('kpi-revenue').textContent = '₹' + revenue.toLocaleString('en-IN');
+        document.getElementById('kpi-expiring').textContent = String(expiringMembers.length);
+        document.getElementById('kpi-stopped').textContent = String(stoppedMembers.length);
+
+        var liveCount = state.platforms.filter(function (p) { return p.active; }).length;
+        document.getElementById('live-pulse-badge').innerHTML = '<span class="pulse-dot"></span>' + liveCount + ' of ' + state.platforms.length + ' Systems Live';
+
+        var pills = [];
+        if (expiringMembers.length > 0) pills.push('<button type="button" class="smart-pill smart-pill-amber" data-jump="alerts">' + expiringMembers.length + ' expiring soon &rarr; Send Alerts</button>');
+        if (pendingInq > 0) pills.push('<button type="button" class="smart-pill smart-pill-blue" data-jump="inquiries">' + pendingInq + ' new inquiries &rarr; View Leads</button>');
+        if (stoppedMembers.length > 0) pills.push('<button type="button" class="smart-pill smart-pill-green" data-jump="stopped">' + stoppedMembers.length + ' expired/stopped &rarr; Win-Back</button>');
+        document.getElementById('smart-pills').innerHTML = pills.join('');
+
+        renderPlatforms();
+        renderOverviewPanels(expiringMembers);
+        renderMembers();
+        renderInquiries();
+        renderStopped();
+        renderAlerts();
+        renderSimulatorPricing();
+      }
+
+      function renderPlatforms() {
+        document.getElementById('platforms-grid').innerHTML = state.platforms.map(function (p) {
+          return (
+            '<div class="plat-card ' + escapeHtml(p.cls) + '">' +
+              '<div class="flex items-center justify-between gap-1">' +
+                '<span class="badge ' + (p.active ? 'badge-success' : 'badge-warning') + '">' + (p.active ? 'Live' : 'Maintenance') + '</span>' +
+                '<label class="switch" aria-label="Toggle ' + escapeHtml(p.name) + '">' +
+                  '<input type="checkbox" data-toggle-plat="' + escapeHtml(p.id) + '" ' + (p.active ? 'checked' : '') + ' />' +
+                  '<span class="slider"></span>' +
+                '</label>' +
+              '</div>' +
+              '<div>' +
+                '<div class="t-body-m truncate">' + escapeHtml(p.name) + '</div>' +
+                '<div class="t-support mono truncate plat-url">' + escapeHtml(p.url) + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderOverviewPanels(expiringMembers) {
+        var counts = {}, total = 0;
+        state.members.forEach(function (m) {
+          if (m.stopped && m.exitReason) { counts[m.exitReason] = (counts[m.exitReason] || 0) + 1; total++; }
+        });
+        var churnEl = document.getElementById('churn-chart');
+        if (total === 0) {
+          churnEl.innerHTML = '<p class="t-support">No stopped clients recorded yet.</p>';
+        } else {
+          churnEl.innerHTML = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).map(function (reason) {
+            var pct = Math.round((counts[reason] / total) * 100);
+            return (
+              '<div class="flex-col" style="gap:4px;">' +
+                '<div class="flex items-center justify-between t-support"><strong>' + escapeHtml(reason) + '</strong><span>' + counts[reason] + ' (' + pct + '%)</span></div>' +
+                '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        var rows = [];
+        expiringMembers.slice(0, 3).forEach(function (m) {
+          rows.push(
+            '<div class="queue-row">' +
+              '<div class="truncate"><div class="t-body-m truncate">' + escapeHtml(m.businessName) + '</div><div class="t-support">Expires in ' + daysLeft(m.expiryDate) + 'd &bull; ' + escapeHtml(m.ownerName) + '</div></div>' +
+              '<div class="flex gap-1"><a class="btn btn-sm" href="tel:' + escapeHtml(m.phone) + '">Call</a><a class="btn btn-success-soft btn-sm" href="' + buildWaLink(m.phone, formatAlertMessage(m)) + '" target="_blank" rel="noopener noreferrer">WA</a></div>' +
+            '</div>'
+          );
+        });
+        state.inquiries.filter(function (i) { return i.status !== 'Converted'; }).slice(0, 2).forEach(function (inq) {
+          rows.push(
+            '<div class="queue-row">' +
+              '<div class="truncate"><div class="t-body-m truncate">' + escapeHtml(inq.businessName) + ' <span class="badge badge-primary">Lead</span></div><div class="t-support">' + escapeHtml(inq.name) + ' &bull; ' + escapeHtml(inq.status) + '</div></div>' +
+              '<div class="flex gap-1"><a class="btn btn-sm" href="tel:' + escapeHtml(inq.phone) + '">Call</a><a class="btn btn-success-soft btn-sm" href="' + buildWaLink(inq.phone, 'Hello ' + inq.name + ', thanks for inquiring with fastgrow!') + '" target="_blank" rel="noopener noreferrer">WA</a></div>' +
+            '</div>'
+          );
+        });
+        document.getElementById('followup-queue').innerHTML = rows.length ? rows.join('') : '<p class="t-support">All caught up! No urgent follow-ups.</p>';
+      }
+
+      function renderPriceHtml(m) {
+        var finalP = getMemberFinalPrice(m);
+        var baseP = typeof m.basePrice === 'number' ? m.basePrice : finalP;
+        var hasDisc = finalP < baseP && Number(m.discountValue) > 0;
+        var discLabel = m.discountType === 'percent' ? (m.discountValue + '% off') : ('₹' + m.discountValue + ' off');
+        return (
+          '<div>' +
+            (hasDisc ? '<span class="price-strike">₹' + baseP.toLocaleString('en-IN') + '</span>' : '') +
+            '<span class="t-body-m">₹' + finalP.toLocaleString('en-IN') + '</span>' +
+            (hasDisc ? '<div><span class="badge badge-success" style="font-size:10px;">' + escapeHtml(discLabel) + '</span></div>' : '') +
+          '</div>'
+        );
+      }
+
+      function renderMembers() {
+        var q = (document.getElementById('members-search').value || '').trim().toLowerCase();
+        var filter = document.getElementById('members-filter').value || 'All';
+        var list = state.members.filter(function (m) {
+          var s = getMemberStatus(m);
+          if (s === 'Stopped' || s === 'Expired') return false;
+          if (filter !== 'All' && s !== filter) return false;
+          if (q && (m.businessName + m.ownerName + m.memberId + m.phone).toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        });
+
+        var tbody = document.getElementById('members-tbody');
+        var mList = document.getElementById('members-mobile-list');
+
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="t-support" style="text-align:center;">No matching members found.</td></tr>';
+          mList.innerHTML = '<div class="m-card t-support" style="text-align:center;">No matching members found.</div>';
+          return;
+        }
+
+        tbody.innerHTML = list.map(function (m) {
+          var s = getMemberStatus(m);
+          var d = daysLeft(m.expiryDate);
+          var shown = !!revealedPasswords[m.id];
+          var badgeCls = s === 'Active' ? 'badge-success' : s === 'Expiring Soon' ? 'badge-warning' : 'badge-neutral';
+          var hlCls = m.id === highlightedMemberId ? ' row-highlight' : '';
+          var credsMsg = 'fastgrow Login\nBusiness: ' + m.businessName + '\nID: ' + m.memberId + '\nPassword: ' + m.password + '\nValid till: ' + m.expiryDate;
+          return (
+            '<tr class="' + hlCls + '">' +
+              '<td><div class="t-body-m">' + escapeHtml(m.businessName) + '</div><div class="t-support">' + escapeHtml(m.ownerName) + ' &bull; ' + escapeHtml(m.phone) + '</div></td>' +
+              '<td>' +
+                '<div class="flex items-center gap-1"><span class="mono" style="font-weight:700; color:var(--primary);">' + escapeHtml(m.memberId) + '</span>' +
+                '<button type="button" class="btn-icon btn-icon-sm" style="width:24px;height:24px;" data-copy-id="' + escapeHtml(m.id) + '" title="Copy ID & Password"><svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>' +
+                '<div class="flex items-center gap-1 t-support mono">' + (shown ? escapeHtml(m.password) : '••••••') +
+                '<button type="button" class="btn-icon btn-icon-sm" style="width:22px;height:22px;border:none;" data-eye="' + escapeHtml(m.id) + '" title="Show/Hide Password"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>' +
+              '</td>' +
+              '<td><div class="flex flex-wrap gap-1">' +
+                '<button type="button" class="mod-pill ' + (m.modules.erp ? 'on-erp' : '') + '" data-mod="' + escapeHtml(m.id) + ':erp">ERP</button>' +
+                '<button type="button" class="mod-pill ' + (m.modules.shop ? 'on-shop' : '') + '" data-mod="' + escapeHtml(m.id) + ':shop">Shop</button>' +
+                '<button type="button" class="mod-pill ' + (m.modules.delivery ? 'on-delivery' : '') + '" data-mod="' + escapeHtml(m.id) + ':delivery">Delivery</button>' +
+              '</div></td>' +
+              '<td><span class="badge ' + badgeCls + '">' + s + '</span><div class="t-support" style="margin-top:2px;">' + d + 'd left &bull; ' + escapeHtml(m.expiryDate) + '</div></td>' +
+              '<td>' + renderPriceHtml(m) + '</td>' +
+              '<td style="text-align:right;"><div class="flex flex-wrap gap-1" style="justify-content:flex-end;">' +
+                '<button type="button" class="btn btn-warning-soft btn-sm" data-adjust-days="' + escapeHtml(m.id) + ':-30" title="Decrease validity by 30 days">-30d</button>' +
+                '<button type="button" class="btn btn-primary-soft btn-sm" data-adjust-days="' + escapeHtml(m.id) + ':30" title="Increase validity by 30 days">+30d</button>' +
+                '<button type="button" class="btn btn-sm" data-edit="' + escapeHtml(m.id) + '">Edit</button>' +
+                '<a class="btn btn-success-soft btn-sm" href="' + buildWaLink(m.phone, credsMsg) + '" target="_blank" rel="noopener noreferrer">WA</a>' +
+                '<button type="button" class="btn btn-danger-soft btn-sm" data-stop="' + escapeHtml(m.id) + '">Stop</button>' +
+              '</div></td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        mList.innerHTML = list.map(function (m) {
+          var s = getMemberStatus(m);
+          var d = daysLeft(m.expiryDate);
+          var shown = !!revealedPasswords[m.id];
+          var badgeCls = s === 'Active' ? 'badge-success' : s === 'Expiring Soon' ? 'badge-warning' : 'badge-neutral';
+          var hlCls = m.id === highlightedMemberId ? ' card-highlight' : '';
+          var credsMsg = 'fastgrow Login\nBusiness: ' + m.businessName + '\nID: ' + m.memberId + '\nPassword: ' + m.password + '\nValid till: ' + m.expiryDate;
+          return (
+            '<div class="m-card' + hlCls + '">' +
+              '<div class="flex items-center justify-between gap-1">' +
+                '<div class="truncate"><div class="t-body-m truncate">' + escapeHtml(m.businessName) + '</div><div class="t-support truncate">' + escapeHtml(m.ownerName) + ' &bull; ' + escapeHtml(m.phone) + '</div></div>' +
+                '<span class="badge ' + badgeCls + '">' + s + '</span>' +
+              '</div>' +
+              '<div class="flex items-center justify-between flex-wrap gap-1" style="padding:8px 10px; border-radius:8px; background:var(--surface-alt);">' +
+                '<div class="mono" style="font-size:12px;"><strong>' + escapeHtml(m.memberId) + '</strong> &bull; ' + (shown ? escapeHtml(m.password) : '••••••') + '</div>' +
+                '<div class="flex gap-1">' +
+                  '<button type="button" class="btn btn-sm" data-eye="' + escapeHtml(m.id) + '">' + (shown ? 'Hide' : 'Show') + '</button>' +
+                  '<button type="button" class="btn btn-sm" data-copy-id="' + escapeHtml(m.id) + '">Copy</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="flex items-center justify-between flex-wrap gap-1">' +
+                '<div class="flex flex-wrap gap-1">' +
+                  '<button type="button" class="mod-pill ' + (m.modules.erp ? 'on-erp' : '') + '" data-mod="' + escapeHtml(m.id) + ':erp">ERP</button>' +
+                  '<button type="button" class="mod-pill ' + (m.modules.shop ? 'on-shop' : '') + '" data-mod="' + escapeHtml(m.id) + ':shop">Shop</button>' +
+                  '<button type="button" class="mod-pill ' + (m.modules.delivery ? 'on-delivery' : '') + '" data-mod="' + escapeHtml(m.id) + ':delivery">Delivery</button>' +
+                '</div>' +
+                '<div style="text-align:right;">' + renderPriceHtml(m) + '<span class="t-support">' + d + 'd left</span></div>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1" style="border-top:1px solid var(--border); padding-top:10px;">' +
+                '<button type="button" class="btn btn-warning-soft btn-sm flex-1" data-adjust-days="' + escapeHtml(m.id) + ':-30">-30d</button>' +
+                '<button type="button" class="btn btn-primary-soft btn-sm flex-1" data-adjust-days="' + escapeHtml(m.id) + ':30">+30d</button>' +
+                '<button type="button" class="btn btn-sm" data-edit="' + escapeHtml(m.id) + '">Edit</button>' +
+                '<a class="btn btn-success-soft btn-sm" href="' + buildWaLink(m.phone, credsMsg) + '" target="_blank" rel="noopener noreferrer">WA</a>' +
+                '<button type="button" class="btn btn-danger-soft btn-sm" data-stop="' + escapeHtml(m.id) + '">Stop</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderInquiries() {
+        var tbody = document.getElementById('inquiries-tbody');
+        var mList = document.getElementById('inquiries-mobile-list');
+        if (!state.inquiries.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="t-support" style="text-align:center;">No inquiries yet.</td></tr>';
+          mList.innerHTML = '<div class="m-card t-support" style="text-align:center;">No inquiries yet.</div>';
+          return;
+        }
+        var statuses = ['New', 'Demo Given', 'Follow-up', 'Converted'];
+        tbody.innerHTML = state.inquiries.map(function (inq) {
+          var mods = [];
+          if (inq.modules.erp) mods.push('<span class="badge badge-primary">ERP</span>');
+          if (inq.modules.shop) mods.push('<span class="badge badge-success">Shop</span>');
+          if (inq.modules.delivery) mods.push('<span class="badge badge-neutral">Delivery</span>');
+          var opts = statuses.map(function (st) {
+            return '<option value="' + st + '" ' + (inq.status === st ? 'selected' : '') + '>' + st + '</option>';
+          }).join('');
+          return (
+            '<tr>' +
+              '<td><div class="t-body-m">' + escapeHtml(inq.name) + '</div><div class="t-support">' + escapeHtml(inq.businessName) + '</div></td>' +
+              '<td class="mono t-support">' + escapeHtml(inq.phone) + '</td>' +
+              '<td><div class="flex flex-wrap gap-1">' + (mods.join('') || '-') + '</div></td>' +
+              '<td class="t-support">' + escapeHtml(inq.date) + '</td>' +
+              '<td><select class="select" style="height:32px; width:auto;" data-inq-status="' + escapeHtml(inq.id) + '">' + opts + '</select></td>' +
+              '<td style="text-align:right;"><div class="flex gap-1" style="justify-content:flex-end;">' +
+                '<a class="btn btn-sm" href="tel:' + escapeHtml(inq.phone) + '">Call</a>' +
+                '<a class="btn btn-success-soft btn-sm" href="' + buildWaLink(inq.phone, 'Hello ' + inq.name + ', thanks for your fastgrow inquiry for ' + inq.businessName + '!') + '" target="_blank" rel="noopener noreferrer">WA</a>' +
+                (inq.status !== 'Converted' ? '<button type="button" class="btn btn-primary btn-sm" data-convert="' + escapeHtml(inq.id) + '">Convert to Member</button>' : '<span class="badge badge-success">Converted</span>') +
+              '</div></td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        mList.innerHTML = state.inquiries.map(function (inq) {
+          var mods = [];
+          if (inq.modules.erp) mods.push('<span class="badge badge-primary">ERP</span>');
+          if (inq.modules.shop) mods.push('<span class="badge badge-success">Shop</span>');
+          if (inq.modules.delivery) mods.push('<span class="badge badge-neutral">Delivery</span>');
+          var opts = statuses.map(function (st) {
+            return '<option value="' + st + '" ' + (inq.status === st ? 'selected' : '') + '>' + st + '</option>';
+          }).join('');
+          return (
+            '<div class="m-card">' +
+              '<div class="flex items-center justify-between gap-1">' +
+                '<div><div class="t-body-m">' + escapeHtml(inq.name) + '</div><div class="t-support">' + escapeHtml(inq.businessName) + ' &bull; ' + escapeHtml(inq.phone) + '</div></div>' +
+                '<span class="t-support">' + escapeHtml(inq.date) + '</span>' +
+              '</div>' +
+              '<div class="flex items-center justify-between flex-wrap gap-1">' +
+                '<div class="flex flex-wrap gap-1">' + (mods.join('') || '-') + '</div>' +
+                '<select class="select" style="height:30px; width:auto; font-size:12px;" data-inq-status="' + escapeHtml(inq.id) + '">' + opts + '</select>' +
+              '</div>' +
+              '<div class="flex gap-1" style="border-top:1px solid var(--border); padding-top:10px;">' +
+                '<a class="btn btn-sm flex-1" href="tel:' + escapeHtml(inq.phone) + '">Call</a>' +
+                '<a class="btn btn-success-soft btn-sm flex-1" href="' + buildWaLink(inq.phone, 'Hello ' + inq.name + ', thanks for your fastgrow inquiry!') + '" target="_blank" rel="noopener noreferrer">WA</a>' +
+                (inq.status !== 'Converted' ? '<button type="button" class="btn btn-primary btn-sm flex-1" data-convert="' + escapeHtml(inq.id) + '">Convert</button>' : '<span class="badge badge-success">Converted</span>') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderStopped() {
+        var el = document.getElementById('stopped-list');
+        var list = state.members.filter(function (m) {
+          var s = getMemberStatus(m);
+          if (stoppedFilter === 'Expired') return s === 'Expired';
+          if (stoppedFilter === 'Stopped') return s === 'Stopped';
+          return s === 'Expired' || s === 'Stopped';
+        });
+        if (!list.length) {
+          el.innerHTML = '<div class="card t-support" style="text-align:center;">No clients in this category.</div>';
+          return;
+        }
+        el.innerHTML = list.map(function (m) {
+          var s = getMemberStatus(m);
+          var winMsg = 'Hello ' + m.ownerName + ', we miss having ' + m.businessName + ' on fastgrow! We have a special comeback discount ready for you.';
+          return (
+            '<div class="card flex-col gap-1">' +
+              '<div class="flex flex-wrap items-center justify-between gap-1">' +
+                '<div><div class="t-body-m">' + escapeHtml(m.businessName) + ' <span class="mono t-support" style="color:var(--primary);">' + escapeHtml(m.memberId) + '</span></div>' +
+                '<div class="t-support">' + escapeHtml(m.ownerName) + ' &bull; ' + escapeHtml(m.phone) + ' &bull; Expired: ' + escapeHtml(m.expiryDate) + '</div></div>' +
+                '<div class="flex flex-wrap gap-1"><span class="badge ' + (s === 'Stopped' ? 'badge-error' : 'badge-warning') + '">' + s + '</span>' + (m.exitReason ? '<span class="badge badge-neutral">' + escapeHtml(m.exitReason) + '</span>' : '') + '</div>' +
+              '</div>' +
+              '<div class="ov-grid-2">' +
+                '<div class="field"><label>Feedback Notes (Auto-saved)</label><textarea class="textarea" rows="2" data-feedback="' + escapeHtml(m.id) + '" placeholder="Price issue, missing feature, etc.">' + escapeHtml(m.feedback || '') + '</textarea></div>' +
+                '<div class="field"><label>Last Contacted Date</label><input class="input" type="date" data-contacted="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.lastContacted || '') + '" /></div>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1" style="justify-content:flex-end; border-top:1px solid var(--border); padding-top:10px;">' +
+                '<a class="btn btn-sm" href="tel:' + escapeHtml(m.phone) + '">Call</a>' +
+                '<a class="btn btn-success-soft btn-sm" href="' + buildWaLink(m.phone, winMsg) + '" target="_blank" rel="noopener noreferrer">WhatsApp Win-Back</a>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-reactivate="' + escapeHtml(m.id) + '">Reactivate (+30d)</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderAlerts() {
+        var tpl = document.getElementById('wa-template');
+        if (tpl && tpl.value !== state.waTemplate) tpl.value = state.waTemplate;
+        var el = document.getElementById('alerts-list');
+        var list = state.members.filter(function (m) { return !m.stopped && daysLeft(m.expiryDate) <= 7; })
+          .sort(function (a, b) { return daysLeft(a.expiryDate) - daysLeft(b.expiryDate); });
+        if (!list.length) {
+          el.innerHTML = '<div class="card t-support" style="text-align:center;">No members expiring within 7 days!</div>';
+          return;
+        }
+        el.innerHTML = list.map(function (m) {
+          var d = daysLeft(m.expiryDate);
+          return (
+            '<div class="card flex flex-wrap items-center justify-between gap-1">' +
+              '<div><div class="t-body-m">' + escapeHtml(m.businessName) + ' <span class="badge ' + (d < 0 ? 'badge-error' : 'badge-warning') + '">' + (d < 0 ? 'Expired ' + Math.abs(d) + 'd ago' : d + 'd left') + '</span></div>' +
+              '<div class="t-support">' + escapeHtml(m.ownerName) + ' &bull; ' + escapeHtml(m.memberId) + ' &bull; ' + escapeHtml(m.phone) + '</div></div>' +
+              '<div class="flex flex-wrap gap-1"><button type="button" class="btn btn-sm" data-copy-alert="' + escapeHtml(m.id) + '">Copy Message</button>' +
+              '<a class="btn btn-success-soft btn-sm" href="' + buildWaLink(m.phone, formatAlertMessage(m)) + '" target="_blank" rel="noopener noreferrer">Send WhatsApp Alert</a></div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderSimulatorPricing() {
+        document.getElementById('sim-lbl-erp').textContent = 'ERP (₹' + state.pricing.erp + '/mo)';
+        document.getElementById('sim-lbl-shop').textContent = 'Shop (₹' + state.pricing.shop + '/mo)';
+        document.getElementById('sim-lbl-del').textContent = 'Delivery (₹' + state.pricing.delivery + '/mo)';
+        var erp = document.getElementById('sim-buy-erp').checked;
+        var shop = document.getElementById('sim-buy-shop').checked;
+        var del = document.getElementById('sim-buy-del').checked;
+        var monthly = computeBasePrice({ erp: erp, shop: shop, delivery: del });
+        var days = Number(document.getElementById('sim-buy-days').value) || 30;
+        var mult = days === 90 ? 3 : days === 365 ? 12 : 1;
+        document.getElementById('sim-buy-total').textContent = '₹' + (monthly * mult).toLocaleString('en-IN');
+        document.getElementById('sim-bundle-note').textContent = (erp && shop && del)
+          ? 'All-in-One Bundle price applied: ₹' + state.pricing.bundle + '/mo!'
+          : '';
+      }
+
+      function runQuickSearch() {
+        var q = (document.getElementById('quick-search-input').value || '').trim().toLowerCase();
+        var box = document.getElementById('quick-search-results');
+        var mHits = state.members.filter(function (m) {
+          return !q || (m.businessName + m.ownerName + m.memberId + m.phone).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 5);
+        var iHits = state.inquiries.filter(function (i) {
+          return !q || (i.businessName + i.name + i.phone).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 3);
+        var html = mHits.map(function (m) {
+          return '<button type="button" class="qs-item" data-qs-tab="members"><div><div class="t-body-m">' + escapeHtml(m.businessName) + ' <span class="mono t-support" style="color:var(--primary);">' + escapeHtml(m.memberId) + '</span></div><div class="t-support">' + escapeHtml(m.ownerName) + ' &bull; ' + escapeHtml(m.phone) + '</div></div><span class="badge badge-neutral">' + getMemberStatus(m) + '</span></button>';
+        }).concat(iHits.map(function (i) {
+          return '<button type="button" class="qs-item" data-qs-tab="inquiries"><div><div class="t-body-m">' + escapeHtml(i.name) + ' <span class="badge badge-primary">Lead</span></div><div class="t-support">' + escapeHtml(i.businessName) + ' &bull; ' + escapeHtml(i.phone) + '</div></div><span class="t-support">Open &rarr;</span></button>';
+        }));
+        box.innerHTML = html.length ? html.join('') : '<div class="t-support" style="padding:8px; text-align:center;">No matching records.</div>';
+      }
+
+      // ---------- EVENT WIRING ----------
+      document.addEventListener('DOMContentLoaded', function () {
+        applyTheme(safeGet(THEME_KEY) || 'light');
+        renderAll();
+
+        document.addEventListener('click', function (e) {
+          var navBtn = e.target.closest('[data-nav]');
+          if (navBtn) { switchTab(navBtn.getAttribute('data-nav')); return; }
+          var bnavBtn = e.target.closest('[data-bnav]');
+          if (bnavBtn) { switchTab(bnavBtn.getAttribute('data-bnav')); return; }
+          var moreNav = e.target.closest('[data-more-nav]');
+          if (moreNav) { closeModal('modal-more'); switchTab(moreNav.getAttribute('data-more-nav')); return; }
+          var jumpBtn = e.target.closest('[data-jump]');
+          if (jumpBtn) { switchTab(jumpBtn.getAttribute('data-jump')); return; }
+          var closeBtn = e.target.closest('[data-close-modal]');
+          if (closeBtn) { closeModal(closeBtn.getAttribute('data-close-modal')); return; }
+          if (e.target.classList.contains('modal-backdrop')) { e.target.classList.remove('open'); return; }
+          var qsItem = e.target.closest('[data-qs-tab]');
+          if (qsItem) { switchTab(qsItem.getAttribute('data-qs-tab')); return; }
+          var discBtn = e.target.closest('[data-disc-type]');
+          if (discBtn) { setDiscType(discBtn.getAttribute('data-disc-type')); return; }
+
+          var stopFilterBtn = e.target.closest('[data-stop-filter]');
+          if (stopFilterBtn) {
+            stoppedFilter = stopFilterBtn.getAttribute('data-stop-filter');
+            var btns = document.querySelectorAll('[data-stop-filter]');
+            for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i] === stopFilterBtn);
+            renderStopped(); return;
+          }
+
+          var modBtn = e.target.closest('[data-mod]');
+          if (modBtn) {
+            var parts = modBtn.getAttribute('data-mod').split(':');
+            var member = state.members.find(function (x) { return x.id === parts[0]; });
+            if (member) {
+              member.modules[parts[1]] = !member.modules[parts[1]];
+              saveState(); renderAll();
+              showToast(parts[1].toUpperCase() + ' toggled for ' + member.businessName);
+            }
+            return;
+          }
+          var eyeBtn = e.target.closest('[data-eye]');
+          if (eyeBtn) {
+            var mid = eyeBtn.getAttribute('data-eye');
+            revealedPasswords[mid] = !revealedPasswords[mid];
+            renderMembers(); return;
+          }
+          var copyIdBtn = e.target.closest('[data-copy-id]');
+          if (copyIdBtn) {
+            var cm = state.members.find(function (x) { return x.id === copyIdBtn.getAttribute('data-copy-id'); });
+            if (cm) copyText('Fastgrow Login (' + cm.businessName + ')\nERP: https://fastgrow.online/erp/?client=' + cm.memberId + '\nShop: https://fastgrow.online/shop/?client=' + cm.memberId + '\nID: ' + cm.memberId + ' | Password: ' + cm.password, 'Credentials & Links');
+            return;
+          }
+          var adjBtn = e.target.closest('[data-adjust-days]');
+          if (adjBtn) {
+            var ap = adjBtn.getAttribute('data-adjust-days').split(':');
+            var delta = Number(ap[1]);
+            var am = state.members.find(function (x) { return x.id === ap[0]; });
+            if (am) {
+              am.expiryDate = shiftIsoDate(am.expiryDate, delta);
+              am.status = daysLeft(am.expiryDate) < 0 ? 'expired' : 'active';
+              saveState(); renderAll();
+              var msg = am.businessName + (delta > 0 ? ' extended +30d' : ' reduced -30d');
+              if (daysLeft(am.expiryDate) < 0) msg += ' (now Expired)';
+              showToast(msg, delta > 0 ? 'success' : 'error');
+            }
+            return;
+          }
+          var editBtn = e.target.closest('[data-edit]');
+          if (editBtn) {
+            var edm = state.members.find(function (x) { return x.id === editBtn.getAttribute('data-edit'); });
+            if (edm) openEditMemberModal(edm);
+            return;
+          }
+          var stopBtn = e.target.closest('[data-stop]');
+          if (stopBtn) {
+            var stm = state.members.find(function (x) { return x.id === stopBtn.getAttribute('data-stop'); });
+            if (stm) {
+              document.getElementById('churn-member-id').value = stm.id;
+              document.getElementById('churn-member-label').textContent = stm.businessName + ' (' + stm.memberId + ')';
+              document.getElementById('churn-reason').value = stm.exitReason || 'Price Issue';
+              document.getElementById('churn-notes').value = stm.feedback || '';
+              openModal('modal-churn');
+            }
+            return;
+          }
+          var reactBtn = e.target.closest('[data-reactivate]');
+          if (reactBtn) {
+            var rm = state.members.find(function (x) { return x.id === reactBtn.getAttribute('data-reactivate'); });
+            if (rm) {
+              rm.stopped = false; rm.suspended = false; rm.status = 'active';
+              rm.expiryDate = addDaysIso(30);
+              saveState(); renderAll();
+              showToast(rm.businessName + ' reactivated for +30 days!', 'success');
+            }
+            return;
+          }
+          // FIX 1: Convert Inquiry -> Active Member + Switch Tab + Highlight
+          var convBtn = e.target.closest('[data-convert]');
+          if (convBtn) {
+            var inq = state.inquiries.find(function (x) { return x.id === convBtn.getAttribute('data-convert'); });
+            if (inq && inq.status !== 'Converted') {
+              var mods = { erp: !!inq.modules.erp, shop: !!inq.modules.shop, delivery: !!inq.modules.delivery };
+              var baseP = computeBasePrice(mods);
+              var newM = {
+                id: 'm' + Date.now(),
+                status: 'active',
+                businessName: inq.businessName,
+                ownerName: inq.name,
+                phone: inq.phone,
+                memberId: genId(),
+                password: genPass(),
+                modules: mods,
+                expiryDate: addDaysIso(30),
+                basePrice: baseP,
+                discountType: 'flat',
+                discountValue: 0,
+                finalPrice: baseP,
+                suspended: false,
+                stopped: false,
+                sheetUrl: '',
+                exitReason: '',
+                feedback: '',
+                lastContacted: addDaysIso(0)
+              };
+              state.members.unshift(newM);
+              inq.status = 'Converted';
+              highlightedMemberId = newM.id;
+              saveState();
+              document.getElementById('members-search').value = '';
+              document.getElementById('members-filter').value = 'All';
+              switchTab('members');
+              showToast('Converted! ' + newM.businessName + ' — ID: ' + newM.memberId + ' / Pass: ' + newM.password, 'success');
+              setTimeout(function () {
+                highlightedMemberId = null;
+                renderMembers();
+              }, 3000);
+            }
+            return;
+          }
+          var copyAlertBtn = e.target.closest('[data-copy-alert]');
+          if (copyAlertBtn) {
+            var alm = state.members.find(function (x) { return x.id === copyAlertBtn.getAttribute('data-copy-alert'); });
+            if (alm) copyText(formatAlertMessage(alm), 'Reminder message');
+          }
+        });
+
+        document.addEventListener('change', function (e) {
+          if (e.target.hasAttribute('data-toggle-plat')) {
+            var pid = e.target.getAttribute('data-toggle-plat');
+            var plat = state.platforms.find(function (p) { return p.id === pid; });
+            if (plat) { plat.active = e.target.checked; saveState(); renderAll(); showToast(plat.name + ' is now ' + (plat.active ? 'Live' : 'in Maintenance')); }
+          }
+          if (e.target.hasAttribute('data-inq-status')) {
+            var inq = state.inquiries.find(function (i) { return i.id === e.target.getAttribute('data-inq-status'); });
+            if (inq) { inq.status = e.target.value; saveState(); renderAll(); showToast('Lead status updated to ' + inq.status); }
+          }
+          if (e.target.hasAttribute('data-contacted')) {
+            var cm = state.members.find(function (m) { return m.id === e.target.getAttribute('data-contacted'); });
+            if (cm) { cm.lastContacted = e.target.value; saveState(); showToast('Last contacted date saved'); }
+          }
+          if (e.target.id === 'm-erp' || e.target.id === 'm-shop' || e.target.id === 'm-del') {
+            recalcMemberBaseFromModules();
+          }
+          if (e.target.id === 'sim-buy-erp' || e.target.id === 'sim-buy-shop' || e.target.id === 'sim-buy-del' || e.target.id === 'sim-buy-days') {
+            renderSimulatorPricing();
+          }
+        });
+
+        document.addEventListener('input', function (e) {
+          if (e.target.hasAttribute('data-feedback')) {
+            var fm = state.members.find(function (m) { return m.id === e.target.getAttribute('data-feedback'); });
+            if (fm) { fm.feedback = e.target.value; saveState(); }
+          }
+          if (e.target.id === 'wa-template') { state.waTemplate = e.target.value; saveState(); renderAlerts(); }
+          if (e.target.id === 'm-base-price' || e.target.id === 'm-discount-val') { updateMemberPriceSummary(); }
+        });
+
+        // Header & Sidebar Triggers
+        document.getElementById('btn-collapse-sidebar').addEventListener('click', function () {
+          document.getElementById('sidebar').classList.toggle('collapsed');
+          document.getElementById('main-wrap').classList.toggle('expanded');
+        });
+        document.getElementById('btn-toggle-theme').addEventListener('click', toggleTheme);
+        document.getElementById('btn-bell').addEventListener('click', function () { switchTab('alerts'); });
+        document.getElementById('btn-toggle-search').addEventListener('click', function () {
+          var bar = document.getElementById('quick-search-bar');
+          if (bar.classList.toggle('open')) {
+            var inp = document.getElementById('quick-search-input');
+            inp.value = ''; runQuickSearch(); inp.focus();
+          }
+        });
+        document.getElementById('btn-close-search').addEventListener('click', closeQuickSearch);
+        document.getElementById('quick-search-input').addEventListener('input', runQuickSearch);
+
+        document.getElementById('members-search').addEventListener('input', renderMembers);
+        document.getElementById('members-filter').addEventListener('change', renderMembers);
+
+        document.getElementById('btn-header-add').addEventListener('click', openAddMemberModal);
+        document.getElementById('btn-members-add').addEventListener('click', openAddMemberModal);
+        document.getElementById('btn-inquiries-add').addEventListener('click', function () { openModal('modal-inquiry'); });
+        document.getElementById('btn-bnav-more').addEventListener('click', function () { openModal('modal-more'); });
+
+        document.getElementById('btn-header-pricing').addEventListener('click', openPricingModal);
+        document.getElementById('btn-overview-pricing').addEventListener('click', openPricingModal);
+        document.getElementById('btn-members-pricing').addEventListener('click', openPricingModal);
+        document.getElementById('btn-sim-pricing').addEventListener('click', openPricingModal);
+        document.getElementById('btn-more-pricing').addEventListener('click', function () { closeModal('modal-more'); openPricingModal(); });
+
+        function doReset() {
+          state = defaultState(); saveState(); renderAll();
+          closeModal('modal-more'); closeFab();
+          showToast('Demo data restored', 'success');
+        }
+        document.getElementById('btn-header-reset').addEventListener('click', doReset);
+        document.getElementById('btn-more-reset').addEventListener('click', doReset);
+
+        document.getElementById('fab-btn').addEventListener('click', function () {
+          document.getElementById('fab-menu').classList.toggle('open');
+          document.getElementById('fab-btn').classList.toggle('open');
+        });
+        document.getElementById('fab-add-member').addEventListener('click', function () { closeFab(); openAddMemberModal(); });
+        document.getElementById('fab-add-inquiry').addEventListener('click', function () { closeFab(); openModal('modal-inquiry'); });
+        document.getElementById('fab-edit-pricing').addEventListener('click', function () { closeFab(); openPricingModal(); });
+        document.getElementById('fab-reset').addEventListener('click', doReset);
+
+        // Form: Add / Edit Member
+        document.getElementById('form-member').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var editId = document.getElementById('m-edit-id').value;
+          var baseP = Math.max(0, Number(document.getElementById('m-base-price').value) || 0);
+          var discVal = Math.max(0, Number(document.getElementById('m-discount-val').value) || 0);
+          var priceCalc = computeDiscountedPrice(baseP, currentDiscType, discVal);
+          var expDate = document.getElementById('m-expiry-date').value || addDaysIso(30);
+          var mods = {
+            erp: document.getElementById('m-erp').checked,
+            shop: document.getElementById('m-shop').checked,
+            delivery: document.getElementById('m-del').checked
+          };
+
+          if (editId) {
+            var existing = state.members.find(function (x) { return x.id === editId; });
+            if (existing) {
+              existing.businessName = document.getElementById('m-biz').value.trim();
+              existing.ownerName = document.getElementById('m-owner').value.trim();
+              existing.phone = document.getElementById('m-phone').value.trim();
+              existing.modules = mods;
+              existing.expiryDate = expDate;
+              existing.status = daysLeft(expDate) < 0 ? 'expired' : 'active';
+              existing.basePrice = priceCalc.base;
+              existing.discountType = currentDiscType;
+              existing.discountValue = discVal;
+              existing.finalPrice = priceCalc.final;
+              existing.sheetUrl = document.getElementById('m-sheet').value.trim();
+              existing.gsUrl = document.getElementById('m-gs-url').value.trim();
+              saveState(); closeModal('modal-member'); renderAll();
+              showToast('Updated ' + existing.businessName + ' (₹' + priceCalc.final + '/mo)', 'success');
+            }
+          } else {
+            var newM = {
+              id: 'm' + Date.now(),
+              status: daysLeft(expDate) < 0 ? 'expired' : 'active',
+              businessName: document.getElementById('m-biz').value.trim(),
+              ownerName: document.getElementById('m-owner').value.trim(),
+              phone: document.getElementById('m-phone').value.trim(),
+              memberId: genId(),
+              password: genPass(),
+              modules: mods,
+              expiryDate: expDate,
+              basePrice: priceCalc.base,
+              discountType: currentDiscType,
+              discountValue: discVal,
+              finalPrice: priceCalc.final,
+              suspended: false,
+              stopped: false,
+              sheetUrl: document.getElementById('m-sheet').value.trim(),
+              gsUrl: document.getElementById('m-gs-url').value.trim(),
+              exitReason: '', feedback: '', lastContacted: addDaysIso(0)
+            };
+            state.members.unshift(newM);
+            highlightedMemberId = newM.id;
+            saveState(); closeModal('modal-member');
+            switchTab('members');
+            showToast('Added ' + newM.businessName + ' (' + newM.memberId + ')', 'success');
+            setTimeout(function () { highlightedMemberId = null; renderMembers(); }, 3000);
+          }
+        });
+
+        // Form: Official Pricing Settings
+        document.getElementById('form-pricing').addEventListener('submit', function (e) {
+          e.preventDefault();
+          state.pricing = {
+            erp: Math.max(0, Number(document.getElementById('p-erp').value) || 0),
+            shop: Math.max(0, Number(document.getElementById('p-shop').value) || 0),
+            delivery: Math.max(0, Number(document.getElementById('p-del').value) || 0),
+            bundle: Math.max(0, Number(document.getElementById('p-bundle').value) || 0)
+          };
+          saveState(); closeModal('modal-pricing'); renderAll();
+          showToast('Official fastgrow.online pricing updated!', 'success');
+        });
+
+        // Form: Churn
+        document.getElementById('form-churn').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var m = state.members.find(function (x) { return x.id === document.getElementById('churn-member-id').value; });
+          if (m) {
+            m.stopped = true; m.status = 'stopped';
+            m.exitReason = document.getElementById('churn-reason').value;
+            m.feedback = document.getElementById('churn-notes').value.trim();
+            m.lastContacted = addDaysIso(0);
+            saveState(); closeModal('modal-churn'); renderAll();
+            showToast(m.businessName + ' moved to Expired & Stopped', 'error');
+          }
+        });
+
+        // Form: Add Inquiry
+        document.getElementById('form-inquiry').addEventListener('submit', function (e) {
+          e.preventDefault();
+          state.inquiries.unshift({
+            id: 'inq' + Date.now(),
+            name: document.getElementById('inq-name').value.trim(),
+            businessName: document.getElementById('inq-biz').value.trim(),
+            phone: document.getElementById('inq-phone').value.trim(),
+            modules: {
+              erp: document.getElementById('inq-erp').checked,
+              shop: document.getElementById('inq-shop').checked,
+              delivery: document.getElementById('inq-del').checked
+            },
+            date: addDaysIso(0), status: 'New'
+          });
+          saveState(); e.target.reset(); closeModal('modal-inquiry');
+          switchTab('inquiries');
+          showToast('Inquiry added successfully', 'success');
+        });
+
+        // Simulator: Inquiry
+        document.getElementById('sim-inquiry-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          state.inquiries.unshift({
+            id: 'inq' + Date.now(),
+            name: document.getElementById('sim-inq-name').value.trim(),
+            businessName: document.getElementById('sim-inq-biz').value.trim(),
+            phone: document.getElementById('sim-inq-phone').value.trim(),
+            modules: {
+              erp: document.getElementById('sim-inq-erp').checked,
+              shop: document.getElementById('sim-inq-shop').checked,
+              delivery: document.getElementById('sim-inq-del').checked
+            },
+            date: addDaysIso(0), status: 'New'
+          });
+          saveState(); e.target.reset(); renderAll();
+          showToast('Simulated inquiry added to New Inquiries!', 'success');
+        });
+
+        // Simulator: Purchase Bundle
+        document.getElementById('sim-buy-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var mods = {
+            erp: document.getElementById('sim-buy-erp').checked,
+            shop: document.getElementById('sim-buy-shop').checked,
+            delivery: document.getElementById('sim-buy-del').checked
+          };
+          var days = Number(document.getElementById('sim-buy-days').value) || 30;
+          var baseP = computeBasePrice(mods);
+          var newM = {
+            id: 'm' + Date.now(), status: 'active',
+            businessName: document.getElementById('sim-buy-biz').value.trim(),
+            ownerName: document.getElementById('sim-buy-name').value.trim(),
+            phone: document.getElementById('sim-buy-phone').value.trim(),
+            memberId: genId(), password: genPass(), modules: mods,
+            expiryDate: addDaysIso(days), basePrice: baseP,
+            discountType: 'flat', discountValue: 0, finalPrice: baseP,
+            suspended: false, stopped: false, sheetUrl: '', exitReason: '', feedback: '', lastContacted: addDaysIso(0)
+          };
+          state.members.unshift(newM); saveState();
+          var res = document.getElementById('sim-buy-result');
+          res.innerHTML = '<strong>License Activated!</strong> ID: <span class="mono">' + escapeHtml(newM.memberId) + '</span> &bull; Password: <span class="mono">' + escapeHtml(newM.password) + '</span> &bull; Valid till: ' + escapeHtml(newM.expiryDate);
+          res.classList.remove('hidden');
+          e.target.reset(); renderSimulatorPricing(); renderAll();
+          showToast('Purchase complete! License ' + newM.memberId + ' created', 'success');
+        });
+
+        // V31.26.2: SHA-256 Master Passcode Lock & Cloud Sync Wiring
+        var lockOverlay = document.getElementById('masterLockOverlay');
+        var lockForm = document.getElementById('masterLockForm');
+        var lockErr = document.getElementById('masterPassErr');
+        var storedSessHash = '';
+        try { storedSessHash = sessionStorage.getItem('fastgrow_master_sess_hash') || ''; } catch (e) {}
+        if (storedSessHash) {
+          activeMasterPassHash = storedSessHash;
+          if (lockOverlay) lockOverlay.classList.add('unlocked');
+          pullMasterFromCloud(true);
+        }
+
+        if (lockForm) {
+          lockForm.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            var rawPass = (document.getElementById('masterPassInput').value || '').trim();
+            if (rawPass.length < 8) { lockErr.textContent = 'Passcode must be at least 8 characters.'; return; }
+            lockErr.textContent = 'Verifying...';
+            var h = await sha256Master(rawPass);
+            var mUrl = getMasterCloudUrl();
+            var verified = false;
+            if (mUrl) {
+              try {
+                var r = await fetch(mUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ action: 'verifyMasterPasscode', passcode: h })
+                });
+                var d = await r.json();
+                verified = !!(d && d.valid);
+              } catch (err) {
+                verified = (h === MASTER_PASS_HASH_DEFAULT);
+              }
+            } else {
+              verified = (h === MASTER_PASS_HASH_DEFAULT);
+            }
+            if (verified) {
+              activeMasterPassHash = h;
+              try { sessionStorage.setItem('fastgrow_master_sess_hash', h); } catch (e) {}
+              lockErr.textContent = '';
+              document.getElementById('masterPassInput').value = '';
+              lockOverlay.classList.add('unlocked');
+              pullMasterFromCloud(true);
+              showToast('Master Control Panel unlocked', 'success');
+            } else {
+              lockErr.textContent = 'Incorrect Master Passcode.';
+            }
+          });
+        }
+
+        document.getElementById('btn-lock-master').addEventListener('click', function () {
+          activeMasterPassHash = '';
+          try { sessionStorage.removeItem('fastgrow_master_sess_hash'); } catch (e) {}
+          lockOverlay.classList.remove('unlocked');
+          showToast('Master Panel locked');
+        });
+
+        function openCloudModal() {
+          document.getElementById('cloud-master-url').value = getMasterCloudUrl();
+          document.getElementById('cloud-support-wa').value = state.supportWhatsapp || '919876543210';
+          document.getElementById('cloud-sync-status').textContent = getMasterCloudUrl() ? 'Status: Connected to Master Sheet' : 'Status: Local Demo Mode (Paste Master Web App URL)';
+          openModal('modal-cloud');
+        }
+        document.getElementById('btn-cloud-sync').addEventListener('click', openCloudModal);
+        document.getElementById('btn-more-cloud').addEventListener('click', function () { closeModal('modal-more'); openCloudModal(); });
+        document.getElementById('form-cloud').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var u = (document.getElementById('cloud-master-url').value || '').trim();
+          var wa = (document.getElementById('cloud-support-wa').value || '').trim();
+          safeSet('fastgrow_master_gs_url', u);
+          if (wa) { state.supportWhatsapp = wa; safeSet(STORAGE_KEY, JSON.stringify(state)); }
+          closeModal('modal-cloud');
+          if (u) {
+            await pullMasterFromCloud(false);
+          } else {
+            updateCloudPillUi('local', '🟡 Local');
+            showToast('Switched to Local Demo Mode');
+          }
+        });
+        document.getElementById('btn-cloud-push').addEventListener('click', async function () {
+          var u = (document.getElementById('cloud-master-url').value || '').trim();
+          var wa = (document.getElementById('cloud-support-wa').value || '').trim();
+          if (!u) { showToast('Paste Master Web App URL first', 'error'); return; }
+          safeSet('fastgrow_master_gs_url', u);
+          if (wa) state.supportWhatsapp = wa;
+          await pushMasterToCloud(true);
+          closeModal('modal-cloud');
+        });
+        (function(){
+        })();
+      });
+    })();
+  </script>
+</body>
+</html>
